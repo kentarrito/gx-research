@@ -1,0 +1,261 @@
+{
+ "id": "E20261202-02",
+ "date_jst": "2026-12-02",
+ "loop": 2,
+ "goal": "Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU\ncost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX\n3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the\nmagnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the\nboundary condition. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-02T04:02:54+00:00",
+ "plans": [
+  {
+   "title": "E20261202-02a: re-queue approved E20261202-01b unchanged — W7-X linear ITG, linked-BC tube-length convergence (npol = 2,4,6,8)",
+   "hypothesis": "Linear ITG growth rates on W7-X with boundary='linked' are converged to ~3% by npol=6, so npol=6 is a valid reference length for later BC comparisons (exact periodic, continuous drifts, fix aspect) and shorter tubes are not yet converged.",
+   "motivation": "The identical plan was approved in loop 1 (E20261202-01b) but never executed: the GPU instance build failed at apt (held libnccl vs gcc-11 set) and no .out.nc exists. The registry lesson explicitly says 're-queue it unchanged once the instance builds'. Nothing about the plan needs changing; it is the required prerequisite for every BC comparison.",
+   "preregistered": {
+    "metric": "For each npol, gamma(ky) from .out.nc via 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fitted over the last 30% of the time series for each ky (recipe in notes/agents/03_gx_gotchas.md #2; NOT omega_kxkyt). Metric d(npol) = max_ky |gamma(npol) - gamma(npol=8)| / gamma(npol=8), evaluated at the ky with the largest gamma(npol=8).",
+    "success_rule": "d(6) <= 0.05 (i.e. npol=6 converged to 5% of the npol=8 reference) AND d(4) > d(6): shorter tubes are measurably not converged. Then npol=6 is adopted as the reference length.",
+    "fail_rule": "If d(4) <= 0.05 instead, npol=4 is declared the converged (cheaper) reference; if d(8) is not computed (run failed/crashed) or gamma fits are noisy (fit-window spread > 3% of gamma_max), the experiment fails and the length scan must be repeated with longer t_max.",
+    "cases": "4 runs, W7-X VMEC, adiabatic electrons, linear (nonlinear_mode=false), boundary='linked', nperiod=1, npol in {2,4,6,8}, all other parameters from w7x_adiabatic_electrons.in with fields/moments/fluxes set false.",
+    "error_bar": "Gamma-fit window shifted by +/-10% of the time span; spread of three windows quoted as the error bar. Cases with spread > 3% of gamma_max are re-run once with t_max extended 1.5x."
+   },
+   "runs": [
+    {
+     "name": "w7x_lin_linked_npol2",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "nonlinear_mode=false; boundary='linked'; nperiod=1; npol=2; t_max=120; nwrite=50; fields=false; moments=false; fluxes=false",
+     "est_gpu_min": 11
+    },
+    {
+     "name": "w7x_lin_linked_npol4",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same but npol=4",
+     "est_gpu_min": 12
+    },
+    {
+     "name": "w7x_lin_linked_npol6",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same but npol=6",
+     "est_gpu_min": 14
+    },
+    {
+     "name": "w7x_lin_linked_npol8",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same but npol=8",
+     "est_gpu_min": 16
+    }
+   ],
+   "est_gpu_min_total": 53
+  },
+  {
+   "title": "E20261202-02b: cheaper length scan — W7-X linear ITG, linked BC, npol = 2,4,8 at reduced ny",
+   "hypothesis": "At reduced perpendicular resolution (ny=48, ky_max ~ 1.1 rho^-1, well above the dominant ITG ky ~ 0.1-0.3) linear gamma(ky) is unchanged at the percent level, so the linked-BC length convergence can be established with 3 runs at ~half the GPU cost of the 4-run full-resolution plan.",
+   "motivation": "Same prerequisite as E20261202-02a (npol=6 linked reference never ran because the GPU build failed), but budget today is only ~4.58 USD. This is the cost-optimized version: the loop's research goal is exactly 'accurate at the lowest GPU cost', and the ny-reduction itself is a cheap, reusable cost-saving result for all later scans.",
+   "preregistered": {
+    "metric": "gamma(ky) via 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) over the last 30% of the time series (gotchas recipe #2). (i) ny-effect: gamma_ny48(npol=8) vs the previously planned full-res value is not available, so instead the internal check is convergence: d(npol) = max_ky |gamma(npol) - gamma(npol=8)| / gamma(npol=8) for npol in {2,4}. (ii) resolution sanity: gamma at ky=0.1 and 0.2 must exceed the hyperdiffusion-free floor by being positive and reproducible (fit-window spread <= 3%).",
+    "success_rule": "d(4) <= 0.05: npol=4 declared the converged reference length (cheaper than npol=6 hypothesis). AND fit-window spread <= 3% of gamma_max at every ky used, so the number is trustworthy.",
+    "fail_rule": "If d(4) > 0.05 but d(6)-interpolation cannot be assessed (only 3 lengths run), the experiment fails and the full-resolution npol=2,4,6,8 scan (plan 02a) is re-queued. If gamma fits are noisy (spread > 3%), t_max is extended 1.5x once; if still noisy, fail.",
+    "cases": "3 runs, W7-X VMEC, adiabatic electrons, linear, boundary='linked', ny=48 (halved from 96), nx unchanged, nperiod=1, npol in {2,4,8}, fields/moments/fluxes false.",
+    "error_bar": "Gamma-fit window shifted by +/-10% of the time span; three-window spread quoted as error bar; threshold for noise is spread <= 3% of gamma_max."
+   },
+   "runs": [
+    {
+     "name": "w7x_lin_ny48_linked_npol2",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "nonlinear_mode=false; boundary='linked'; nperiod=1; npol=2; ny=48; t_max=120; nwrite=50; fields=false; moments=false; fluxes=false",
+     "est_gpu_min": 6
+    },
+    {
+     "name": "w7x_lin_ny48_linked_npol4",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same but npol=4",
+     "est_gpu_min": 7
+    },
+    {
+     "name": "w7x_lin_ny48_linked_npol8",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same but npol=8",
+     "est_gpu_min": 9
+    }
+   ],
+   "est_gpu_min_total": 22
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The exact question (npol tube-length convergence of gamma(ky) for the linked generalized twist-and-shift BC on W7-X linear ITG in GX) is not answered in the literature found. Sánchez et al. NF 2021 (doi:10.1088/1741-4326/ac2a87) compares flux-tube/full-flux-surface/global domains for W7-X/LHD ITG but not linked-BC tube-length convergence in GX; St-Onge et al. PPCF 2021 (doi:10.1088/1361-6587/aca4f8) motivates low-shear parallel-BC studies; the GX paper (doi:10.1017/s0022377824000631) documents the options but no such convergence scan. Plan 1 is a verbatim re-queue of the already-approved E20261202-01b that never executed (GPU build failure), as the registry lesson prescribes.",
+  "feasibility": "Fully feasible: base input benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in exists in the GX tree (ny=96, nx=96, nperiod=1, npol=1 default, boundary currently 'fix aspect'). boundary='linked' and npol in {2,4,6,8} are valid documented inputs (docs/Inputs.rst [Domain] boundary and [Geometry] npol). fields/moments/fluxes=false matches gotcha #5. Metric is gradable from .out.nc via the gotchas #2 Phi2_kyt fit recipe with no judgment calls; success/fail rules are pre-registered and objective; 53 GPU-min fits both the 60-min experiment cap and today's 4.57 USD budget.",
+  "closest_prior_work": [
+   {
+    "title": "Gyrokinetic simulations in stellarators using different computational domains",
+    "url": "https://doi.org/10.1088/1741-4326/ac2a87",
+    "relation": "closest prior: compares linear ITG in flux-tube vs full-flux-surface vs global domains on W7-X/LHD with adiabatic electrons (EUTERPE/GENE/stella), but no GX npol scan of the linked BC tube-length convergence"
+   },
+   {
+    "title": "A phase-shift-periodic parallel boundary condition for low-magnetic-shear scenarios",
+    "url": "https://doi.org/10.1088/1361-6587/aca4f8",
+    "relation": "motivates the low-shear parallel-BC question; does not report a npol convergence scan for the linked BC"
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "code paper describing GX VMEC geometry and boundary options; no W7-X npol-length convergence study"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 2's only advantage is halving GPU-min (22 vs 53), but it halves ny (96->48) with an untested assumption — its own metric admits no full-resolution reference exists to validate the ny reduction — so a ny-bias in gamma would silently corrupt the declared 'converged reference length' used by every later BC comparison. It also runs only 3 lengths, so d(6) is uncomputable and its success rule can declare npol=4 converged without detecting that npol=6 might differ, weakening the very convergence statement the hypothesis claims. Plan 1 keeps the shipped resolution, covers 2,4,6,8 so d(6) and d(4) are both graded against npol=8, and is the unchanged re-queue mandated by the registry lesson.",
+  "n_searches": 3
+ },
+ "plan": {
+  "title": "E20261202-02a: re-queue approved E20261202-01b unchanged — W7-X linear ITG, linked-BC tube-length convergence (npol = 2,4,6,8)",
+  "hypothesis": "Linear ITG growth rates on W7-X with boundary='linked' are converged to ~3% by npol=6, so npol=6 is a valid reference length for later BC comparisons (exact periodic, continuous drifts, fix aspect) and shorter tubes are not yet converged.",
+  "motivation": "The identical plan was approved in loop 1 (E20261202-01b) but never executed: the GPU instance build failed at apt (held libnccl vs gcc-11 set) and no .out.nc exists. The registry lesson explicitly says 're-queue it unchanged once the instance builds'. Nothing about the plan needs changing; it is the required prerequisite for every BC comparison.",
+  "preregistered": {
+   "metric": "For each npol, gamma(ky) from .out.nc via 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fitted over the last 30% of the time series for each ky (recipe in notes/agents/03_gx_gotchas.md #2; NOT omega_kxkyt). Metric d(npol) = max_ky |gamma(npol) - gamma(npol=8)| / gamma(npol=8), evaluated at the ky with the largest gamma(npol=8).",
+   "success_rule": "d(6) <= 0.05 (i.e. npol=6 converged to 5% of the npol=8 reference) AND d(4) > d(6): shorter tubes are measurably not converged. Then npol=6 is adopted as the reference length.",
+   "fail_rule": "If d(4) <= 0.05 instead, npol=4 is declared the converged (cheaper) reference; if d(8) is not computed (run failed/crashed) or gamma fits are noisy (fit-window spread > 3% of gamma_max), the experiment fails and the length scan must be repeated with longer t_max.",
+   "cases": "4 runs, W7-X VMEC, adiabatic electrons, linear (nonlinear_mode=false), boundary='linked', nperiod=1, npol in {2,4,6,8}, all other parameters from w7x_adiabatic_electrons.in with fields/moments/fluxes set false.",
+   "error_bar": "Gamma-fit window shifted by +/-10% of the time span; spread of three windows quoted as the error bar. Cases with spread > 3% of gamma_max are re-run once with t_max extended 1.5x."
+  },
+  "runs": [
+   {
+    "name": "w7x_lin_linked_npol2",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "nonlinear_mode=false; boundary='linked'; nperiod=1; npol=2; t_max=120; nwrite=50; fields=false; moments=false; fluxes=false",
+    "est_gpu_min": 11
+   },
+   {
+    "name": "w7x_lin_linked_npol4",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "same but npol=4",
+    "est_gpu_min": 12
+   },
+   {
+    "name": "w7x_lin_linked_npol6",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "same but npol=6",
+    "est_gpu_min": 14
+   },
+   {
+    "name": "w7x_lin_linked_npol8",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "same but npol=8",
+    "est_gpu_min": 16
+   }
+  ],
+  "est_gpu_min_total": 53
+ },
+ "preregistered": {
+  "metric": "For each npol, gamma(ky) from .out.nc via 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fitted over the last 30% of the time series for each ky (recipe in notes/agents/03_gx_gotchas.md #2; NOT omega_kxkyt). Metric d(npol) = max_ky |gamma(npol) - gamma(npol=8)| / gamma(npol=8), evaluated at the ky with the largest gamma(npol=8).",
+  "success_rule": "d(6) <= 0.05 (i.e. npol=6 converged to 5% of the npol=8 reference) AND d(4) > d(6): shorter tubes are measurably not converged. Then npol=6 is adopted as the reference length.",
+  "fail_rule": "If d(4) <= 0.05 instead, npol=4 is declared the converged (cheaper) reference; if d(8) is not computed (run failed/crashed) or gamma fits are noisy (fit-window spread > 3% of gamma_max), the experiment fails and the length scan must be repeated with longer t_max.",
+  "cases": "4 runs, W7-X VMEC, adiabatic electrons, linear (nonlinear_mode=false), boundary='linked', nperiod=1, npol in {2,4,6,8}, all other parameters from w7x_adiabatic_electrons.in with fields/moments/fluxes set false.",
+  "error_bar": "Gamma-fit window shifted by +/-10% of the time span; spread of three windows quoted as the error bar. Cases with spread > 3% of gamma_max are re-run once with t_max extended 1.5x."
+ },
+ "jobs": [],
+ "verifier": null,
+ "results": {
+  "summary": "Experiment E20261202-02 (re-queued E20261202-01b) produced no data: the simulator queued zero jobs (verifier output: {\"jobs\": []}) and the GPU instance is STILL down with the same apt build failure as loop 1 (rc=100, \"E: Held packages were changed and -y was used without --allow-change-held-packages\" for libnccl-dev/libnccl2 vs the gcc-11 upgrade set). Verified directly: gx_exec fails with the identical error, and /workspace/agent_runs contains no E20261202-02 or E20261202-01 job folders. Therefore no .out.nc files exist and the pre-registered metric d(npol) = max_ky |gamma(npol) - gamma(npol=8)| / gamma(npol=8) is uncomputable. All four planned runs (w7x_lin_linked_npol2/4/6/8, ~53 GPU-min total) are still pending; the hypothesis (npol=6 converged to ~5% of npol=8) remains untested. Per the fail_rule, the length scan must be (re-)queued once the instance builds — the fix from the loop-1 registry lesson (re-run apt with --allow-change-held-packages, or pin NCCL versions in the instance setup) has evidently not been applied yet.",
+  "numbers": {
+   "d_npol2": null,
+   "d_npol4": null,
+   "d_npol6": null,
+   "d_npol8": null,
+   "error": "metric uncomputable: no jobs run, no .out.nc files, GPU instance build failed",
+   "gamma_max_ky": null,
+   "status": "no_jobs"
+  }
+ },
+ "verdict": {
+  "status": "failed",
+  "summary": "E20261202-02 (re-queued E20261202-01b) failed: zero jobs were queued because the GPU instance is still down with the identical apt build failure as loop 1 (rc=100, held libnccl-dev/libnccl2 conflict with the gcc-11 upgrade set; fix --allow-change-held-packages was not applied). No .out.nc exists, so the pre-registered metric d(npol) vs npol=8 is uncomputable and the fail_rule (\"if d(8) is not computed ... the experiment fails\") applies. The analyst's no_jobs report is verified independently. The loop-1 lesson 're-queue unchanged once the instance builds' was violated: the instance had NOT been fixed before re-queuing, so a second full loop was spent on a known-dead instance.",
+  "checks": [
+   {
+    "check": "Jobs required by the rule ran and passed the verifier",
+    "passed": false,
+    "evidence": "Verifier output {\"jobs\": []}; simulator queued zero jobs; no /workspace/agent_runs/E20261202-02* folders exist."
+   },
+   {
+    "check": "Analyst numbers consistent with verifier output",
+    "passed": true,
+    "evidence": "Analyst reports d(npol)=null / no_jobs, matching empty verifier output. Independently reproduced: gx_exec fails with the same apt error (rc=100, 'E: Held packages were changed and -y was used without --allow-change-held-packages' for libnccl-dev/libnccl2 vs gcc-11 set), so no .out.nc can exist."
+   },
+   {
+    "check": "Metric computed as pre-registered",
+    "passed": false,
+    "evidence": "Metric d(npol) uncomputable: fail_rule explicitly fails the experiment when d(8) is not computed. No thresholds were changed and no post-hoc metric was introduced — the failure is honest."
+   },
+   {
+    "check": "Error bar adequate for threshold",
+    "passed": false,
+    "evidence": "No gamma fits exist, so no error bar could be quoted; the 3%-spread criterion is moot."
+   }
+  ],
+  "lessons": [
+   "A failed experiment must NOT be re-queued until the blocking defect is fixed: loop 1 explicitly diagnosed the apt held-package build failure and loop 2 re-queued the plan unchanged anyway, wasting the entire loop budget (~1 loop, $0.48 burned with zero data).",
+   "Fix for the instance build (applies to whoever sets up the GPU instance, not the simulator): the build's apt step needs --allow-change-held-packages (or pin/unhold libnccl-dev libnccl2: 'apt-mark unhold libnccl-dev libnccl2' before apt install).",
+   "Before queuing the 4-run npol scan, run one cheap gx_exec sanity call; if it still returns the rc=100 apt error, do not start the loop at all."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261202-02-planner-3d834d",
+   "role": "planner",
+   "duration_s": 21.8,
+   "usd_total": 0.01451,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261202-02-reviewer-2755e1",
+   "role": "reviewer",
+   "duration_s": 23.9,
+   "usd_total": 0.02449,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261202-02-simulator-86d30a",
+   "role": "simulator",
+   "duration_s": 77.7,
+   "usd_total": 0.01633,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261202-02-analyst-34e486",
+   "role": "analyst",
+   "duration_s": 4.2,
+   "usd_total": 0.00265,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261202-02-auditor-b4088c",
+   "role": "auditor",
+   "duration_s": 7.5,
+   "usd_total": 0.00524,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-02T04:02:54+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-02T04:03:40+00:00",
+   "msg": "approved: E20261202-02a: re-queue approved E20261202-01b unchanged — W7-X linear ITG, linked-BC tube-length convergence (npol = 2,4,6,8)"
+  },
+  {
+   "t": "2026-12-02T04:04:57+00:00",
+   "msg": "simulator queued no job"
+  },
+  {
+   "t": "2026-12-02T04:05:09+00:00",
+   "msg": "verdict: failed"
+  }
+ ],
+ "cost_usd_day_so_far": {
+  "llm": 0.1809,
+  "web": 0.015,
+  "reranker": 0.0007,
+  "gpu_live": 0.0129
+ }
+}
