@@ -49,3 +49,9 @@ I found seimei repo was removed earlier. Do u know the reason? One you can see n
 '''
 Delete vast instance you created. Vast config in .env.ec2 is not correct I guess. Just use the key and delete plasma related one
 '''
+
+- [x] Delete seimei-reranker Vast instance
+    * destroyed 62706236 (RTX A6000); no Vast instances remain on the account
+'''
+Please delete that one too
+'''
