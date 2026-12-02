@@ -24,6 +24,9 @@ class VastError(RuntimeError):
     pass
 
 
+BAD_MACHINES: set = set()      # machine_ids where the GX smoke start failed; skipped by create()
+
+
 def _cli(*args: str, timeout: int = 120) -> str:
     p = subprocess.run([str(C.VASTAI), *args], capture_output=True, text=True, timeout=timeout)
     if p.returncode != 0:
@@ -114,7 +117,7 @@ def create(role: str, label: str, image: str, disk: int, max_dph: float, env: st
     keys = _cli("show", "ssh-keys")
     if "ssh-ed25519" not in keys:
         _cli("create", "ssh-key", C.SSH_KEY.with_suffix(".pub").read_text().strip())
-    offers = search_offers(max_dph, C.GPU_NAMES, disk, cuda)
+    offers = [o for o in search_offers(max_dph, C.GPU_NAMES, disk, cuda) if o.get("machine_id") not in BAD_MACHINES]
     if not offers:
         raise VastError(f"no offer <= {max_dph} USD/h for {role}")
     last = ""
@@ -193,6 +196,17 @@ def provision_gx(date: str) -> Host:
         if rc != "0" or "BUILT" not in h.run("test -x /workspace/gx/gx && echo BUILT", timeout=30).stdout:
             tail = h.run("tail -15 /workspace/setup.log", timeout=30).stdout
             raise VastError(f"GX build failed (rc={rc}): {tail[-800:]}")
+    # smoke start (40 s of the Cyclone benchmark): rc 124 = still running = GX started fine. A host where GX cannot start
+    # (seen: ncclCommInitRank error at src/grids.cu:174 on one 3090 host) is blacklisted and the caller retries elsewhere.
+    sm = h.run("mkdir -p /workspace/smoke && cd /workspace/smoke && rm -f *.nc && cp /workspace/gx/benchmarks/linear/ITG_cyclone/"
+               "itg_miller_adiabatic_electrons.in smoke.in && (timeout 40 /workspace/gx/gx smoke.in > smoke.log 2>&1; echo RC=$?); "
+               "grep -iE 'error|nccl' smoke.log | head -3", timeout=150)
+    rc_line = next((l for l in sm.stdout.splitlines() if l.startswith("RC=")), "RC=?")
+    if rc_line not in ("RC=124", "RC=0") or "error" in sm.stdout.lower().split("rc=", 1)[-1]:
+        d = next((x for x in list_instances() if int(x["id"]) == info["iid"]), {})
+        if d.get("machine_id") is not None:
+            BAD_MACHINES.add(d["machine_id"])
+        raise VastError(f"GX smoke start failed on machine {d.get('machine_id')} ({rc_line}): {sm.stdout[-400:]}")
     gx_commit = h.run("git -C /workspace/gx log -1 --format=%h", timeout=30).stdout.strip()
     hosts = load_hosts()
     hosts["gx"].update({"ip": h.ip, "port": h.port, "gpu_name": h.gpu_name, "dph": h.dph or info["dph"], "state": "ready",

@@ -42,3 +42,10 @@ Units: time in a/v_ti, ky in 1/rho_i, gamma/omega in v_ti/a, Q in Q_GB with L_re
 
 ## Cost / time (Vast)
 ~1.5 h of instance time at ~$0.20/h for E1-E3 incl. setup (~$0.30). Instance (label `kentarrito-gx`) was destroyed on 2026-12-02; `.env.ec2` has no `VAST_GX_INSTANCE_ID`, find instances by label via `GET /api/v1/instances/`.
+
+## Agent-loop infrastructure checks (2026-12-02, GX `3865a537`, Vast RTX 3090)
+Not physics, but they validate the automated pipeline (`agentloop/`, `notes/agent_structure.md` §8).
+- Check 1 (host A): apt fix OK, GX built, **Cyclone linear benchmark failed in 2 s at `ncclCommInitRank`** (gotcha 10). Reranker pod booted in ~33 min and scored a test request.
+- Check 2 (host B, 0.139-0.206 USD/h): Cyclone linear benchmark (fields/moments off) **300 s GPU, gamma_max = 0.14312 at ky rho_i = 0.400**, 412 output times, verifier all checks passed. Matches the 12-01 result (0.143 at 0.40). Check-1+2 total spend 0.17 USD (GPU) + the reranker pod.
+- First real agent day (2 loops) produced no GX run (apt failure, then the loop repeated on the dead GPU); lessons in `kentarrito.md`.
+

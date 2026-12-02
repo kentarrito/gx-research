@@ -23,6 +23,7 @@ vastai destroy instance ID        # stops billing; wipes the disk
 Instance became `running` ~1 min after create; SSH worked ~10 s later.
 
 ## Build (`scripts/setup_gx_vast.sh ARCH`; apt install + build took a few minutes in total, `make -j8` on 8 cores)
+0. (2026-12-02) before apt: `apt-mark unhold libnccl2 libnccl-dev` and install with `--allow-change-held-packages` (see gotcha 9).
 1. apt: `git make g++ gfortran pkg-config openmpi-bin libopenmpi-dev libhdf5-openmpi-dev libnetcdf-mpi-dev libnetcdf-dev libgsl-dev python3-pip python3-dev python-is-python3 libcutensor-dev libcutensor2 libnccl2 libnccl-dev`
    (cuTENSOR 2.2.0 and NCCL 2.21.5 come from the NVIDIA apt repo that ships in the CUDA image; no manual repo setup).
 2. `pip3 install numpy scipy matplotlib netCDF4 tomli`
