@@ -397,6 +397,28 @@ class Day:
                                         f"{self.stop_reason[:120]}; instances destroyed")
 
 
+def diagnose_gx(g: GXBackend) -> Dict[str, Any]:
+    """GX does not start on the instance: collect package/driver facts and try fixes, each judged by a 25 s start of the benchmark."""
+    def sh(cmd: str, t: int = 240) -> str:
+        return g.exec(cmd, t)[1][-1500:]
+    d: Dict[str, Any] = {}
+    d["dpkg_nccl"] = sh("dpkg -l | grep -iE 'nccl|cutensor' | awk '{print $2, $3}'; apt-cache policy libnccl2 | head -8")
+    d["driver"] = sh("nvidia-smi --query-gpu=name,driver_version --format=csv,noheader; nvcc --version | tail -2")
+    d["ldd"] = sh("ldd /workspace/gx/gx | grep -iE 'nccl|cutensor|cudart'")
+    d["madison"] = sh("apt-cache madison libnccl2 | head -6")
+    job = sh("ls -d /workspace/agent_runs/_system/*/ | head -1").strip()
+    start = f"cd {job} && rm -f *.nc && (timeout 25 /workspace/gx/gx job.in 2>&1 | grep -iE 'error|nccl|warn|Running|step' | head -8)"
+    d["baseline_NCCL_DEBUG"] = sh(f"export NCCL_DEBUG=INFO; {start}", 60)
+    for name, env in (("CUMEM_OFF", "NCCL_CUMEM_ENABLE=0"), ("P2P_SHM_OFF", "NCCL_P2P_DISABLE=1 NCCL_SHM_DISABLE=1"),
+                      ("CUMEM_OFF_P2P_SHM_OFF", "NCCL_CUMEM_ENABLE=0 NCCL_P2P_DISABLE=1 NCCL_SHM_DISABLE=1")):
+        d[f"variant_{name}"] = sh(f"export {env}; {start}", 60)
+    d["pin_nccl_2.21.5"] = sh("apt-mark unhold libnccl2 libnccl-dev; apt-get install -y --allow-change-held-packages "
+                              "--allow-downgrades libnccl2=2.21.5-1+cuda12.4 libnccl-dev=2.21.5-1+cuda12.4 2>&1 | tail -4; "
+                              "dpkg -l | grep -i nccl | awk '{print $2, $3}'", 300)
+    d["after_pin"] = sh(start, 60)
+    return d
+
+
 async def check(use_reranker: bool) -> None:
     """Infrastructure test, no agents: build GX on a fresh instance, run the Cyclone build check, boot the reranker, tear down."""
     d = Day(0, use_reranker, False)
@@ -416,6 +438,8 @@ async def check(use_reranker: bool) -> None:
                 break
             await asyncio.sleep(20)
         out["build_check_raw"] = await asyncio.to_thread(g.verify, "_system")
+        if not out.get("build_check", {}).get("pass"):
+            out["diagnosis"] = await asyncio.to_thread(diagnose_gx, g)
         await rr
         out["reranker_url_ready"] = bool(d.reranker_url)
         if d.reranker_url:

@@ -335,6 +335,7 @@ Here are 10 new research ideas using gx. Please investigate each idea on the int
     * first real 2-loop day (2026-12-02, 0.21 USD, 16 min): both loops FAILED for infrastructure reasons, no GX run happened: (1) GX build died in apt (held libnccl*, rc=100) -> fixed in setup_gx_vast.sh; (2) loop 2 re-ran the same plan on the same dead GPU -> GX is now provisioned at day start, retried once on a fresh host, and a provisioning failure stops the day; (3) reranker boot ssh hung (the `&&` chain was backgrounded as a whole) -> fixed in vast.py
     * agent-written infra notes (5) deleted: they described the now-fixed bug; kept the planner/reviewer notes (W7-X input facts checked against the GX source)
     * next: `--check` infra test (GX build + Cyclone build check + reranker, no agents), then rerun the 2 loops; task stays open until real GX results exist
+    * check 1 (0.33 USD, 33 min): apt fix works, GX builds, reranker boots and answers (boot took ~33 min); Cyclone build check FAILED: GX dies in 2 s at `ncclCommInitRank` (src/grids.cu:174). Suspect: unholding libnccl let apt pull a newer NCCL than the CUDA 12.4 image expects (12-01 had 2.21.5); check 2 collects dpkg/ldd/driver facts + tries NCCL env flags and a 2.21.5 pin (`--check --no-reranker`)
     * literature: AI Scientist v2, co-scientist, DeepScientist, Kosmos, Foam-Agent, Plasma GraphRAG, Luo et al. pitfalls
     * main suggestions: novelty check before GPU runs, pre-registered success rules, deterministic verifier, findings store; notes for both agents now, rmtrain only for the sim agent (task-suite reward + GX result cache), not for the planner (too few episodes, judge-trained r0 lesson); budget reservation + instance-hour billing + no-progress stop
 '''
@@ -377,4 +378,10 @@ D. No you dont need to ask for my ok
 ok after 16 min. Log: .agentloop/2026-12-02/day.log
 
 I got these 2 pushes
+'''
+
+'''
+ok after 33 min. Log: .agentloop/2026-12-02/check.log
+
+Go next
 '''
