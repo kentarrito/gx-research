@@ -328,7 +328,8 @@ Gkeyllには低次元から5次元位相空間までのジャイロ運動論モ�
 Here are 10 new research ideas using gx. Please investigate each idea on the internet and write md file for each idea (gx-research/notes/research_ideas/). You should check how much time and cost it takes to do each research, if the task and goal is clear, if llm can evaluate if the research is successful or not clearly, and if its a open question or not.
 '''
 
-- [x] Add agent-structure design note for autonomous GX research (notes/agent_structure.md)
+- [ ] Add agent-structure design note for autonomous GX research (notes/agent_structure.md)
+    * follow-up (build + 2 loops): open; issues/questions sent to the user before coding (reranker pod cost, agent code exec on shared EC2, research goal, day boundary, GPU limit)
     * literature: AI Scientist v2, co-scientist, DeepScientist, Kosmos, Foam-Agent, Plasma GraphRAG, Luo et al. pitfalls
     * main suggestions: novelty check before GPU runs, pre-registered success rules, deterministic verifier, findings store; notes for both agents now, rmtrain only for the sim agent (task-suite reward + GX result cache), not for the planner (too few episodes, judge-trained r0 lesson); budget reservation + instance-hour billing + no-progress stop
 '''
@@ -341,4 +342,19 @@ Also I'm thinking if I could integrate knowledge notes + rmtrain system I did in
 Also I will make a cost checker to check how much seimei agents (default: glm-flash) spend the token and how much gpu server for gx costs. I will set cost limit in a day, and let seimei agents run until it exceeds the daily limit. 
 
 What do you think about my ideas? Suggest yours. Also write the idea into the notes/agent_structure.md
+'''
+
+'''
+Follwing the feedbacks below, create the code you'd add and run 2 loops with it.
+
+* Let's integrate your four changes. But for memory, each agent should be able to write notes inside notes/agents/. To avoid notes/agents/ become messy, ask each agent to write their notes inside notes/agents/<agent type>/<number>_**.md. 
+* Let's first go with the base rmsearch (qwen reranker).
+* I wanna track and evaluate each seimei agent so you should save important parameters regarding it (when it starts and end, how much it took, how many input and output tokens, etc.)
+* Daily cap: $5
+* Now use glm flash for all the agents (I will gradually scale up the model later)
+* Yes agents can flexibly create vast instances. But please make sure to include vast instance cost into the limit as well, and make system stops the vast if agents use too many gpus. Also make sure to end the used vast instance once the experiment of the day finishes.
+* EC2 is better because it takes time to set up SEIMEI too.
+
+
+If you still have questions or you find any potential issues, tell me before you create the code
 '''
