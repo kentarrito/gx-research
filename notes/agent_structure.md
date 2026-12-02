@@ -1,0 +1,181 @@
+# Agent structure for autonomous GX research (design note, 2026-12-02)
+
+Status: **proposal, nothing built yet.** This note reviews the user's plan (planner -> simulator -> result checker, knowledge
+notes + rmtrain from SEIMEI exp33, daily cost cap), says what the recent "AI scientist" literature suggests, and proposes a
+structure and a build order. Facts about our own GX runs come from `agents/02_experiment_log.md`; facts about exp33 come from
+`SEIMEI_/exp27_kentarrito_rmtrain_exps/exp33_staged_rm/{METHOD1,RESULTS1}.md`.
+
+## 1. The user's plan (as proposed)
+
+```
+planning agent -> simulation agent -> result check agent (web paper search, feasibility, novelty)
+knowledge notes + rmtrain in the simulation agent (reward from errors) and in the planning agent (reward from the checker)
+cost checker: tokens of seimei agents (default glm-flash) + Vast GPU cost; daily limit; agents run until the limit
+```
+
+## 2. What the literature says (short, with the lesson for us)
+
+| System / paper | Structure | Lesson for a GX agent |
+|---|---|---|
+| The AI Scientist v1/v2 (Sakana; arXiv 2504.08066) | idea -> novelty check (Semantic Scholar) -> experiment manager running a **tree search** over experiment variants -> write-up -> LLM reviewer | experiments are a tree (fix, refine, ablate), not a line; novelty is checked **before** spending compute |
+| Google AI co-scientist (2025) | generate -> reflect -> rank in an Elo **tournament** of hypotheses -> evolve; a meta-review agent feeds critiques back | pairwise comparison of ideas is more reliable than absolute LLM scores |
+| DeepScientist (arXiv 2509.26603, ICLR 2026) | discovery as **Bayesian optimisation**: LLM surrogate scores ~5,000 ideas, UCB picks ~1,100 to validate, a cumulative **Findings Memory** | <0.5 % of ideas succeeded; **validation is the bottleneck**, so cheap filtering before the expensive run is where the gain is |
+| Kosmos (Edison, arXiv 2511.02824) | a structured **world model** shared by a data-analysis agent and a literature agent, ~200 rollouts per run; every claim linked to code or a source | a persistent, structured state (not a chat log) is what keeps a long campaign coherent; traceability of every number |
+| Foam-Agent / MetaOpenFOAM (CFD; arXiv 2505.04997, 2407.21320) | architect -> input writer -> runner -> **error-diagnosis/reviewer loop**, RAG over the solver docs and tutorial cases | closest analogue to our simulation agent: success = the case runs and is physical; most of the work is input-file consistency and error recovery |
+| Plasma GraphRAG (arXiv 2604.06279, Garbet et al.) | knowledge graph from plasma papers -> LLM recommends gyrokinetic parameter ranges | a structured literature store for *parameter choice* is a known, published piece we can reuse as a planner tool |
+| Luo, Kasirzadeh, Shah, "Hidden pitfalls of AI scientist systems" (arXiv 2509.08713, NeurIPS 2025) | audit of AI Scientist v2 and Agent Laboratory | failures: wrong benchmark choice, leakage, metric misuse, **positive-result bias**; the internal reward saw test results. An auditor that reads **logs and code** catches far more than one reading the final write-up |
+
+I found no published LLM agent that runs gyrokinetic codes end to end (search 2026-12-02); ITER advertises a 2026 postdoc on
+"agentic AI for the exploitation of fusion simulations". So an autonomous GX agent itself is still fairly open ground.
+
+## 3. Assessment of the plan
+
+### 3.1 planner -> simulator -> checker
+Right skeleton (it is the AI Scientist / Agent Laboratory shape). Four changes I would make:
+
+1. **Check novelty and feasibility before the GPU runs, not after.** A post-hoc novelty check throws away the GPU time of every
+   non-novel idea. Split the checker in two: an **idea reviewer** (literature, novelty, feasibility, cost estimate) that gates the
+   plan, and a **result auditor** that checks the finished experiment. `research_ideas/` (2026-12-02) was exactly a manual idea
+   review: 4 of 10 ideas were mostly answered or needed another code, which an after-the-fact check would have found only after paying for runs.
+2. **Pre-register the success rule.** The plan must fix, before any run, the metric, the threshold, the held-out cases and the
+   error bars (as in `research_ideas/README.md`, "What LLM can grade means"). The auditor grades against that rule only. This is
+   the main defence against positive-result bias and post-hoc metric shopping (Luo et al.).
+3. **Put deterministic checks between the LLMs.** GX lies in ways an LLM will not notice: it exits 0 without output when
+   `python` is missing, and `omega_kxkyt` reports growth for stable cases (`agents/03_gx_gotchas.md`). A **verifier script**
+   (not an LLM) runs after every job: output file exists, no NaN, linear phase is exponential, nonlinear Q is saturated
+   (block-averaged trend test), resolution doubled on a sample of runs, CBC regression still reproduces 0.143 / 7.6.
+   LLMs then reason over verified numbers, never over raw logs alone.
+4. **Make it a loop with memory, not a line.** The checker's verdict and every result go into a **findings store** the planner
+   reads next time (DeepScientist's Findings Memory, Kosmos' world model). Without it, the planner re-proposes dead ends.
+
+### 3.2 Knowledge notes + rmtrain in the simulation agent (reward from errors)
+Good fit, with care:
+- **Notes fit this domain well.** Most failures in a new solver are procedural (input keys, Hermite/Laguerre resolution,
+  boundary options, geometry module, which diagnostic to trust). That is the kind of note exp26/exp33 delivered. Seed the pool
+  from `agents/03_gx_gotchas.md`, the GX docs and the benchmark inputs.
+- **"Fewer errors" is a hackable reward.** The cheapest way to have no error is to run a trivial or under-resolved case.
+  Reward should be **task success on a fixed task suite with known answers** (e.g. "CBC linear, kinetic electrons: gamma(ky)
+  within 5 % of the reference"; "set up a low-shear case with the twist-shift BC"), with errors, retries and wasted GPU-minutes
+  as a secondary penalty. exp11 (GKV) already had this design: physics features removed, benchmark as grader.
+- **Counterfactual replays are expensive here.** exp33's reward label needs ~30 continuations per point (5 notes x 5 + 5 control)
+  and still had split-half reliability only **0.17-0.36**. In exp33 a continuation cost ~0.01-0.025 USD of tokens; with GX in the
+  loop each continuation may also launch a GPU job (minutes on a 3090). Mitigations: (a) **cache GX results by input-file hash**
+  (same input -> same output; replays that write the same input pay nothing); (b) replay only cheap stages (input writing,
+  linear runs, short `t_max`); (c) score input files with a dry-run validator before any GPU time.
+- **Start from the base reranker.** In exp33 the base Qwen3-Reranker-4B with notes helped (+0.038 / pooled +0.023 vs no note)
+  while the trained r0 / r1 did not beat base. Train only once the GX note pool, the task suite and enough logged runs exist.
+
+### 3.3 rmtrain in the planning agent (reward from the result checker)
+This is the weakest part of the plan:
+- **Too few episodes.** One plan -> result cycle takes hours to days of GPU; a day gives a handful of planning episodes, not the
+  hundreds of labelled points per round exp33 used.
+- **The reward is an LLM judge, and exp33 showed what that does.** r0 was trained on the judge's label, learned the judge's taste
+  (notes early), and was **worse than base** on the real score (-0.036 ± 0.017). A planner trained on an LLM novelty/feasibility
+  judge will learn to write plans that sound novel to that judge.
+- **Novelty judgment by LLMs is unreliable**, and the checker has no ground truth for it.
+
+Suggestion: for the planner, use the checker's output as **notes and memory** (lessons, closest prior work, failed directions),
+not as a training reward. If a learned signal is wanted later, use **verifiable** outcomes: did the experiment answer its
+pre-registered question (yes/no/inconclusive), cost vs estimate, and the result auditor's hard checks; plus rare human ratings.
+Pairwise ranking of plans (co-scientist tournament) is a better use of an LLM judge than absolute scores.
+
+### 3.4 Cost checker with a daily limit
+Necessary; I would change "run until the limit is exceeded" in three ways:
+1. **Reserve before spending, do not detect after.** Each GPU job gets a cost estimate (runtime model from our measured
+   s/step x steps x $/h) and is only launched if `spent + reserved + estimate <= daily cap`. Kill a job at 1.5-2x its estimate.
+   Token calls the same way, per agent role.
+2. **Bill instance-hours, not job-hours.** The real leak is an idle Vast instance (it bills while up; stopped instances still bill
+   storage). The ledger should read `vastai show instances` (`dph_total`, uptime), and the orchestrator should own the
+   instance lifecycle (stop or destroy when the queue is empty) as a **standing policy the user approves once** (AGENTS.md
+   requires the user's OK to destroy; ask for that policy explicitly).
+3. **Stop on lack of progress, not only on money.** e.g. 3 consecutive failed jobs, 2 plans rejected in a row, or no new verified
+   finding in N USD -> pause and push a notification. Burning the whole daily budget in a retry loop is the likely failure.
+
+Rough scale (for choosing the cap): one RTX 3090 always on ≈ $4.8/day (at the $0.20/h we paid); it runs ~100 adiabatic-electron
+nonlinear CBC runs/day (7-15 min each) or about one kinetic-electron run per 1-2 days (~10-20 A100-h ≈ 20-40 h on a 3090).
+GLM-flash agent runs cost ~0.01-0.025 USD each in exp33, so 200 runs/day ≈ $2-5. **With one GPU the binding limit is GPU
+throughput, not dollars**; the dollar cap matters once several GPUs or a strong planner/checker model are used. Also track
+**cost per verified finding**, the number that says whether the system is worth running.
+
+## 4. Proposed structure
+
+```
+                         +--------------------------------------------------+
+                         |  Orchestrator (plain Python state machine, no LLM)|
+                         |  job queue, budget ledger, instance lifecycle,    |
+                         |  stop rules, notifications (ntfy)                 |
+                         +---------+--------------------------+-------------+
+                                   |                          |
+     Findings store / experiment registry (YAML/JSON per experiment, in git; the "world model")
+                                   |                          |
+  (1) Planner  ->  (2) Idea reviewer  ->  (3) Simulation agent  ->  (4) Verifier  ->  (5) Analyst  ->  (6) Result auditor
+   proposes K       literature search,      input writer + runner       scripts:         numbers,        reads plan + logs +
+   plans with a     closest prior work,     (submit, never wait),       output exists,    plots, fits     code + numbers;
+   pre-registered   novelty, feasibility,   fixes errors, notes         saturation,       vs the pre-     grades vs the pre-
+   rule + cost      cost; pairwise rank;    from the GX pool            convergence,      registered      registered rule;
+   estimate         gate (and human gate                                CBC regression    metric          writes findings +
+                    above X USD)                                                                          lessons -> store
+```
+
+Roles and models:
+
+| # | Role | What it does | Model | Volume |
+|---|---|---|---|---|
+| 0 | Orchestrator | events, queue, ledger, lifecycle, stop rules | **code** | - |
+| 1 | Planner | reads the findings store and research goal, proposes K plans: hypothesis, runs (fidelity ladder: linear -> low-res NL -> converged NL), pre-registered rule, cost | strong model, low volume | few/day |
+| 2 | Idea reviewer | arXiv / Semantic Scholar / OpenAlex search, **fetches and quotes** the closest papers (no citation without a fetched abstract), feasibility in GX, cost check; ranks plans pairwise; passes the best | strong or mid model | few/day |
+| 3 | Simulation agent (seimei code_act) | writes GX inputs from templates, dry-run validates, submits jobs, diagnoses failures; knowledge notes from the GX pool | **glm-flash** | many/day |
+| 4 | Verifier | deterministic checks per job (see 3.1.3) | **code** | every job |
+| 5 | Analyst | turns verified outputs into the pre-registered numbers + plots (scripts first, LLM to write new analysis code when needed) | glm-flash | per experiment |
+| 6 | Result auditor | grades against the pre-registered rule, checks logs/code (Luo et al.), writes a finding (or "inconclusive"/"failed: why") and lessons | strong model | per experiment |
+
+Asynchrony: GX jobs run minutes to days. Agents never wait or poll (AGENTS.md); the orchestrator wakes the next agent when the job
+ends (job exit hook or a single scheduled check), the same pattern as `notify.sh`.
+
+Experiment registry entry (one file per experiment, the training data later):
+```yaml
+id: E0007
+goal: "low-shear BC: cheapest accurate parallel BC"        # links to research_ideas/03
+hypothesis: ...
+preregistered: {metric: "rel. error of Q_i vs reference", threshold: 0.1, heldout: [...], error_bar: "block average"}
+runs: [{input_hash: ..., gx_commit: 3865a537, gpu: RTX3090, est_usd: 0.05, actual_usd: ..., verifier: pass, outputs: ...}]
+cost: {tokens_usd: ..., gpu_usd: ...}
+verdict: {status: supported|refuted|inconclusive|failed, auditor_notes: ..., human_check: null}
+lessons: [...]                                              # becomes knowledge notes for agents 1 and 3
+```
+
+## 5. Where notes + rmtrain go (revised)
+
+| Agent | Notes | Learned reranker | Label |
+|---|---|---|---|
+| Simulation | yes, from day one (GX gotchas, input recipes, error fixes; base reranker) | later, after ≥ a few hundred logged task runs | task-suite success (known answers) minus error/GPU-waste penalty; replays with the GX result cache |
+| Planner | yes: findings store + lessons + closest prior work as notes | not before there are ≥ ~100 completed plan->verdict pairs | verifiable verdict (answered the pre-registered question?), cost vs estimate; LLM judge only pairwise and never alone (exp33 r0 lesson) |
+| Idea reviewer / auditor | notes on known pitfalls (Luo et al. checklist, our GX gotchas) | no | - |
+
+## 6. Build order (each step useful on its own)
+
+1. **Ledger + orchestrator + verifier.** Cost ledger (tokens per role from seimei usage, Vast `dph_total` x uptime), budget
+   reservation, stop rules, ntfy; verifier scripts; CBC linear + nonlinear regression as the smoke test. No LLM needed.
+2. **GX task suite + simulation agent with notes (base reranker).** 10-20 tasks with known answers (from GX benchmarks and our
+   runs); measure success / cost with and without notes, the way exp33 measured notes.
+3. **Planner + idea reviewer + auditor on one well-posed research question**: idea 03 (low-shear BCs) or 10 (budgeted
+   multi-fidelity search), both auto-gradable (`research_ideas/README.md`). A human reads every verdict for the first weeks.
+4. **rmtrain for the simulation agent** with the result cache and cheap-stage replays.
+5. Planner learning only if steps 1-4 produce enough verified plan->verdict pairs.
+
+## 7. Open decisions for the user
+
+- Daily cap value and split (GPU / tokens); whether the orchestrator may stop/destroy Vast instances on its own (standing OK).
+- Which model for planner / reviewer / auditor (glm-flash for all is cheapest but the judgment roles are where quality matters).
+- Where seimei runs: on the GPU instance (code_act local) or on the EC2 driving GX over SSH (README "Next steps").
+- Human gates: approve every plan above X USD? read every "supported" verdict before it counts as a finding?
+
+## Sources
+- AI Scientist v2: https://arxiv.org/abs/2504.08066 ; https://github.com/sakanaai/ai-scientist-v2
+- DeepScientist: https://arxiv.org/abs/2509.26603
+- Kosmos: https://arxiv.org/abs/2511.02824
+- Hidden pitfalls of AI scientist systems: https://arxiv.org/abs/2509.08713
+- Foam-Agent: https://arxiv.org/abs/2505.04997 ; MetaOpenFOAM: https://arxiv.org/abs/2407.21320
+- Plasma GraphRAG: https://arxiv.org/abs/2604.06279
+- ITER 2026 postdoc topics (agentic AI for fusion simulations): https://www.iter.org/sites/default/files/media/2025-12/research-topics-for-postdoctoral-researcher_iter_2026.pdf
+- Google AI co-scientist (Gottweis et al. 2025, arXiv 2502.18864): from memory, not re-checked in this session.

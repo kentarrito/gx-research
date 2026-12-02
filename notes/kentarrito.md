@@ -327,3 +327,18 @@ Gkeyllには低次元から5次元位相空間までのジャイロ運動論モ�
 
 Here are 10 new research ideas using gx. Please investigate each idea on the internet and write md file for each idea (gx-research/notes/research_ideas/). You should check how much time and cost it takes to do each research, if the task and goal is clear, if llm can evaluate if the research is successful or not clearly, and if its a open question or not.
 '''
+
+- [x] Add agent-structure design note for autonomous GX research (notes/agent_structure.md)
+    * literature: AI Scientist v2, co-scientist, DeepScientist, Kosmos, Foam-Agent, Plasma GraphRAG, Luo et al. pitfalls
+    * main suggestions: novelty check before GPU runs, pre-registered success rules, deterministic verifier, findings store; notes for both agents now, rmtrain only for the sim agent (task-suite reward + GX result cache), not for the planner (too few episodes, judge-trained r0 lesson); budget reservation + instance-hour billing + no-progress stop
+'''
+From the recent papers about automatic scientific research by llm agent, what agent structure would be good to do plasma simulation? In my plan, 
+
+planning agent -> simulation agent -> result check agent (search paper on the internet, check feasibility and novelty)
+
+Also I'm thinking if I could integrate knowledge notes + rmtrain system I did in seimei exp33 into the simulation agent and the planning agent. (reward for simulation: made from errors, reward for planning: made by result check agent)
+
+Also I will make a cost checker to check how much seimei agents (default: glm-flash) spend the token and how much gpu server for gx costs. I will set cost limit in a day, and let seimei agents run until it exceeds the daily limit. 
+
+What do you think about my ideas? Suggest yours. Also write the idea into the notes/agent_structure.md
+'''

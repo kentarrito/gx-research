@@ -2,7 +2,8 @@
 
 Layout: `scripts/` (setup + run + analysis scripts), `results/` (plots, summary json), `notes/agents/` (everything an
 agent learned while running experiments; **start there**: `notes/agents/README.md`), `notes/research_ideas/` (feasibility
-reviews of candidate GX research projects: cost, clarity, gradability, novelty). Large raw output (`*.nc`) is not kept here.
+reviews of candidate GX research projects: cost, clarity, gradability, novelty), `notes/agent_structure.md` (proposed
+multi-agent structure for autonomous GX research: planner/reviewer/simulator/verifier/auditor, notes + rmtrain, cost cap). Large raw output (`*.nc`) is not kept here.
 
 GX (https://gx.readthedocs.io, repo `https://bitbucket.org/gyrokinetics/gx`) is a GPU-native gyrokinetic code
 (Hermite-Laguerre velocity space, pseudo-spectral in x/y). This experiment sets it up on one rented Vast.ai GPU and runs
