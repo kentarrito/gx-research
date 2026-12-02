@@ -33,3 +33,12 @@ I wanna change AGNETS.md in the root for gx-research instead of SEIMEI_ followin
 * Write my prompts in gx-research/notes/kentarrito.md
 * Push your changes to main automatically after you modify. Don't push heavy files like result files.
 '''
+
+## Dec 2
+
+- [x] Why was the SEIMEI_ repo removed?
+    * not done by an agent session: old checkout deleted outside Claude, fresh clone of kyotoai/SEIMEI_ at 2026-12-02 00:33 UTC (reflog); reason unknown
+    * lost with it: unpushed local commit 49f72e0 (exp34 duplicate of gx-research) and the old plasma.md log entries; gx-research already holds the GX content
+'''
+I found seimei repo was removed earlier. Do u know the reason? One you can see now is what I installed earlier
+'''
