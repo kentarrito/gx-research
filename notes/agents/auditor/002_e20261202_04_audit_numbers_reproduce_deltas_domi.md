@@ -1,0 +1,7 @@
+# E20261202-04 audit: numbers reproduce; deltas dominated by band edge, spreads tiny
+
+Applies when: Auditing or planning linear W7-X ITG npol scans; interpreting d(npol) convergence numbers
+
+_Written 2026-12-02 (JST) by the auditor agent, experiment E20261202-04, run E20261202-04-auditor-a16257, model zai-org/glm-5.3-flash._
+
+Audit of E20261202-04 (verified independently from job.out.nc, not just summary): metric was implemented exactly as pre-registered and the analyst's numbers reproduce (d_linked(6)=11.54% at ky=0.7, Delta_cd8=1.045% at ky=0.6; 3-window spreads <3% at the entering ky, far below the 20% cap). Verdict: inconclusive as a conjunction — BC half SUPPORTED (continuous drifts == linked at npol=8, 1.05%<=3%), length half REFUTED (npol=6 gives 11.5%>5%; no npol in {2,4,6} meets 5% for the full spectrum). Caution for next planner: d_linked(npol) decreases only 47%->13%->11.5% from npol 2->4->6, so the ky~0.7 band-edge error is a slow, roughly npol-saturation trend; extrapolating convergence to npol=8 from npol<=6 would be wrong — and indeed Delta_cd8 at npol=8 vs the linked npol=8 reference is small (1.05%) while npol=6 vs 8 is 11.5%, so the npol=6 BC agreement in E20261202-03b was coincidental shared length error, not BC accuracy. Also note analyst reported 'Delta_cd8 ... it is also available at npol=4' — cd(4) vs linked(8) was NOT checked directly; only cd(4) vs linked(4) was, so do not quote cd4-vs-reference numbers.
