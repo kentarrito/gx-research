@@ -330,6 +330,8 @@ Here are 10 new research ideas using gx. Please investigate each idea on the int
 
 - [ ] Add agent-structure design note for autonomous GX research (notes/agent_structure.md)
     * follow-up (build + 2 loops): open; issues/questions sent to the user before coding (reranker pod cost, agent code exec on shared EC2, research goal, day boundary, GPU limit)
+    * built `agentloop/` (orchestrator, ledger + 5 USD/JST-day cap, Vast GX + reranker pods, verifier + build check, notes in notes/agents/<role>/, per-agent tracking, cron watchdog); design + caveats in notes/agent_structure.md §8
+    * offline test (fake GPU, 1 loop) passed, 0.074 USD; real 2-loop day launched 2026-12-02 (detached, phone push at the end): results pending
     * literature: AI Scientist v2, co-scientist, DeepScientist, Kosmos, Foam-Agent, Plasma GraphRAG, Luo et al. pitfalls
     * main suggestions: novelty check before GPU runs, pre-registered success rules, deterministic verifier, findings store; notes for both agents now, rmtrain only for the sim agent (task-suite reward + GX result cache), not for the planner (too few episodes, judge-trained r0 lesson); budget reservation + instance-hour billing + no-progress stop
 '''
@@ -357,4 +359,11 @@ Follwing the feedbacks below, create the code you'd add and run 2 loops with it.
 
 
 If you still have questions or you find any potential issues, tell me before you create the code
+'''
+
+'''
+A. Separate pod. Please calculate the rmsearch cost with $0.1 / M tokens instead of the gpu time.
+B. Go with your suggestion
+C. Japan date
+D. No you dont need to ask for my ok
 '''

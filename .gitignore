@@ -12,3 +12,7 @@
 *.zip
 *.log
 .env*
+
+# agent loop state (ledger, seimei runs, work dirs, heartbeat): never committed
+.agentloop/
+__pycache__/

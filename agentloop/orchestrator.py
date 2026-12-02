@@ -1,0 +1,383 @@
+"""Orchestrator: plain code (no LLM) that runs a research day.
+
+  python -m agentloop.orchestrator --loops 2            # real run (Vast + GLM); launch detached: scripts/run_agent_day.sh
+  AGENTLOOP_FAKE=1 python -m agentloop.orchestrator --loops 1 --no-reranker --no-git    # offline: fake GPU, real LLM
+
+Per loop: planner (2 plans) -> reviewer (gate: literature, feasibility, cost; one re-plan on reject) -> plan frozen
+(pre-registered rule) -> GX instance provisioned (budget reserved first) -> simulator queues jobs -> code waits for the
+queue (budget watch) -> verifier -> one fix round if jobs failed -> analyst -> auditor -> registry + notes pushed.
+The day ends (instances destroyed in `finally`) after the loops, on budget exhaustion, or on an error.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import subprocess
+import threading
+import time
+from typing import Any, Dict, List, Optional
+
+from . import config as C
+from . import registry as R
+from . import vast as V
+from .agents import run_agent
+from .gx import FakeGX, GXBackend
+from .ledger import BudgetExceeded, Ledger
+
+log = logging.getLogger("agentloop")
+
+GOAL = """Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel
+boundary condition (`[Domain] boundary`: "linked" twist-and-shift, "periodic"/"forced periodic", and for VMEC geometry
+"exact periodic", "continuous drifts", "fix aspect") and which flux-tube length give accurate results at the lowest GPU
+cost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX
+3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the
+magnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the
+boundary condition. Each experiment is one small, verifiable step that the next one builds on."""
+
+MIN_LOOP_USD = 0.6            # do not start a loop with less than this left
+GX_SETUP_MIN = 25             # minutes of GPU billed for boot + build, reserved before creating the instance
+
+
+# ------------------------------------------------------------------------------------------------ helpers
+def notify(title: str, msg: str) -> None:
+    try:
+        subprocess.run(["bash", str(C.NOTIFY), "send", title, msg], timeout=60, capture_output=True)
+    except Exception as e:
+        log.warning("notify failed: %s", e)
+
+
+def git_push(msg: str) -> None:
+    cmds = [["git", "add", "notes/agents", "results/agent_loop"],
+            ["git", "commit", "-q", "-m", f"{msg}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"]]
+    for c in cmds:
+        p = subprocess.run(c, cwd=C.REPO, capture_output=True, text=True)
+        if p.returncode != 0 and "nothing to commit" not in (p.stdout + p.stderr):
+            log.warning("%s: %s", " ".join(c[:2]), (p.stderr or p.stdout)[-300:])
+    for wait in (2, 4, 8, 16, 0):
+        p = subprocess.run(["git", "push", "-q", "origin", "main"], cwd=C.REPO, capture_output=True, text=True)
+        if p.returncode == 0:
+            return
+        if "rejected" in p.stderr or "fetch first" in p.stderr:
+            subprocess.run(["git", "pull", "-q", "--rebase", "origin", "main"], cwd=C.REPO, capture_output=True)
+        time.sleep(wait)
+    log.warning("git push failed: %s", p.stderr[-300:])
+
+
+class Heartbeat(threading.Thread):
+    daemon = True
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stop = threading.Event()
+
+    def run(self) -> None:
+        C.HEARTBEAT.parent.mkdir(parents=True, exist_ok=True)
+        while not self.stop.is_set():
+            C.HEARTBEAT.write_text(str(time.time()))
+            self.stop.wait(60)
+
+
+# ------------------------------------------------------------------------------------------------ day
+class Day:
+    def __init__(self, loops: int, use_reranker: bool, use_git: bool, goal: str = GOAL) -> None:
+        self.paths = C.Paths()
+        self.ledger = Ledger(self.paths)
+        self.loops, self.use_reranker, self.use_git, self.goal = loops, use_reranker, use_git, goal
+        self.reranker_url: Optional[str] = None
+        self.gx_future: Optional[asyncio.Future] = None
+        self.gx_backend: Any = None
+        self.stop_reason = ""
+        self.gx_info: Dict[str, Any] = {}
+
+    # ---------------------------------------------------------- GPU
+    def _adopt(self) -> None:
+        """Instances of today that already exist (restart): bill them from their Vast start time."""
+        if C.FAKE:
+            return
+        for d in V.ours():
+            lbl = d.get("label", "")
+            counted = lbl != C.RERANKER_LABEL
+            start = float(d.get("start_date") or time.time())
+            self.ledger.gpu_start(lbl, float(d.get("dph_total") or 0), start_epoch=start, counted=counted)
+            log.info("adopted %s (%.3f USD/h)", lbl, float(d.get("dph_total") or 0))
+
+    async def _provision_gx(self) -> Any:
+        if C.FAKE:
+            return FakeGX()
+        rid = "gx_setup"
+        self.ledger.reserve(rid, GX_SETUP_MIN / 60 * C.MAX_DPH)
+        label = f"{C.LABEL_PREFIX}-gx-{self.paths.date}"
+        try:
+            host = await asyncio.to_thread(V.provision_gx, self.paths.date)
+        except Exception:
+            info = V.load_hosts().get("gx")
+            if info and label not in self.ledger.live:
+                self.ledger.gpu_start(label, float(info.get("dph") or C.MAX_DPH), start_epoch=info.get("created"))
+            raise
+        finally:
+            self.ledger.release(rid)
+        info = V.load_hosts().get("gx", {})
+        if label not in self.ledger.live:
+            self.ledger.gpu_start(label, host.dph or float(info.get("dph") or C.MAX_DPH), start_epoch=info.get("created"))
+        g = GXBackend(host)
+        self.gx_info = {"gpu": host.gpu_name, "dph": host.dph, "gx_commit": info.get("gx_commit")}
+        # build check: GX's linear Cyclone benchmark first in the GPU queue (gamma_max 0.143 at ky 0.40, 5 min on a 3090)
+        try:
+            base = (C.GX_SRC / "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in").read_text()
+            base = base.replace("fields = true", "fields = false").replace("moments = true", "moments = false")
+            await asyncio.to_thread(g.submit, "_system", f"cbc_build_check_{int(time.time())}", base, 8)
+        except Exception as e:
+            log.error("build check not submitted: %s", e)
+        return g
+
+    async def build_check(self) -> Dict[str, Any]:
+        if C.FAKE or not self.gx_future or not self.gx_future.done() or self.gx_future.exception():
+            return {}
+        v = await asyncio.to_thread(self.gx_future.result().verify, "_system")
+        out = {}
+        for j in v.get("jobs", []):
+            lin = j.get("linear") or {}
+            gm = lin.get("gamma_max")
+            out = {"job": j["job"], "status": j.get("status"), "gamma_max": gm, "ky_at_max": lin.get("ky_at_max"),
+                   "pass": bool(gm and abs(gm - 0.143) / 0.143 < 0.03 and abs((lin.get("ky_at_max") or 0) - 0.4) < 0.06)}
+        return out
+
+    def ensure_gx(self) -> asyncio.Future:
+        if self.gx_future is None or (self.gx_future.done() and self.gx_future.exception()):
+            self.gx_future = asyncio.ensure_future(self._provision_gx())
+        return self.gx_future
+
+    async def _provision_reranker(self) -> None:
+        if not self.use_reranker or C.FAKE:
+            return
+        try:
+            url = await asyncio.to_thread(V.provision_reranker)
+            info = V.load_hosts().get("reranker", {})
+            self.ledger.gpu_start(C.RERANKER_LABEL, float(info.get("dph") or 0), start_epoch=info.get("created"), counted=False)
+            self.reranker_url = url
+            log.info("reranker ready")
+        except Exception as e:
+            log.error("reranker failed, running without notes: %s", e)
+            info = V.load_hosts().get("reranker")
+            if info:
+                self.ledger.gpu_start(C.RERANKER_LABEL, float(info.get("dph") or 0), start_epoch=info.get("created"),
+                                      counted=False)
+
+    def gpu_policy(self) -> None:
+        """Too many GPUs -> destroy the extras (only gx-agent-* instances are ever touched)."""
+        if C.FAKE:
+            return
+        try:
+            mine = V.ours()
+        except Exception:
+            return
+        gx = sorted([d for d in mine if d.get("label", "") != C.RERANKER_LABEL], key=lambda d: d.get("start_date") or 0)
+        bad = [d for d in gx if int(d.get("num_gpus") or 1) > C.MAX_GPUS_PER_INSTANCE] + gx[C.MAX_GX_INSTANCES:]
+        rr = [d for d in mine if d.get("label") == C.RERANKER_LABEL][1:]
+        for d in {int(x["id"]): x for x in bad + rr}.values():
+            log.error("GPU policy: destroying %s (%s gpus)", d.get("label"), d.get("num_gpus"))
+            try:
+                V.destroy(int(d["id"]))
+                self.ledger.gpu_stop(d.get("label", ""))
+            except Exception as e:
+                log.error("destroy failed: %s", e)
+            notify("gx-agent: GPU policy", f"destroyed an extra instance ({d.get('label')}, {d.get('num_gpus')} GPUs)")
+
+    # ---------------------------------------------------------- waiting for jobs (code polls; no agent waits)
+    async def wait_jobs(self, exp: Dict[str, Any]) -> Dict[str, Any]:
+        g = await self.gx_future
+        t0 = time.time()
+        max_wait = sum(j["est_min"] for j in exp["jobs"]) * C.JOB_KILL_FACTOR * 60 + 900
+        while True:
+            v = await asyncio.to_thread(g.verify, exp["id"])
+            pending = [j for j in v.get("jobs", []) if j.get("status") in ("running", "queued", "not_started")]
+            for j in v.get("jobs", []):
+                if j.get("status") not in ("running", "queued", "not_started"):
+                    for rec in exp["jobs"]:
+                        if rec["job"] == j["job"] and rec.get("reservation"):
+                            self.ledger.release(rec.pop("reservation"))
+                            rec["status"], rec["gpu_s"] = j.get("status"), j.get("gpu_s")
+            R.save(exp)
+            if not pending:
+                return v
+            self.gpu_policy()
+            if self.ledger.spent() + self.ledger.live_dph() * (10 / 60) >= self.ledger.cap - 0.05:
+                log.error("cap reached while jobs run: cancelling")
+                await asyncio.to_thread(g.cancel_all, exp["id"])
+                self.stop_reason = "daily cap reached during GPU jobs"
+                await asyncio.sleep(30)
+                return await asyncio.to_thread(g.verify, exp["id"])
+            if time.time() - t0 > max_wait:
+                log.error("jobs exceeded the wait limit: cancelling")
+                await asyncio.to_thread(g.cancel_all, exp["id"])
+                await asyncio.sleep(30)
+                return await asyncio.to_thread(g.verify, exp["id"])
+            await asyncio.sleep(5 if C.FAKE else C.POLL_S)
+
+    # ---------------------------------------------------------- one loop
+    def _ctx(self, exp: Dict[str, Any], extra: str = "") -> str:
+        parts = [f"Experiment id: {exp['id']} (loop {exp['loop']}). JST date {self.paths.date}.",
+                 f"Budget left today: {self.ledger.remaining():.2f} USD of {self.ledger.cap:.2f}."]
+        if exp.get("plan"):
+            parts.append("APPROVED PLAN (pre-registered rule is frozen):\n" + json.dumps(exp["plan"], indent=1, ensure_ascii=False))
+        return "\n\n".join(parts + ([extra] if extra else []))
+
+    async def agent(self, role: str, exp: Dict[str, Any], loop: int, extra: str = "", attempt: str = "") -> Dict[str, Any]:
+        if self.ledger.remaining() < 0.02:
+            raise BudgetExceeded("no budget for the next agent")
+        log.info("[%s] %s start (left %.2f USD)", exp["id"], role, self.ledger.remaining())
+        r = await run_agent(role, exp, self.ledger, self.paths, self.goal, self._ctx(exp, extra), loop,
+                            gx_future=self.gx_future, reranker_url=self.reranker_url, attempt=attempt)
+        rec = r["record"]
+        log.info("[%s] %s done: %.0fs, %d steps, %d+%d tok, %.4f USD, stop=%s, notes in=%d written=%d, err=%s",
+                 exp["id"], role, rec["duration_s"], rec["n_steps"], rec["input_tokens"], rec["output_tokens"],
+                 rec["usd_total"], rec["stop_reason"], len(rec["notes_inserted"]), len(rec["notes_written"]), rec["error"])
+        return r
+
+    async def loop(self, k: int) -> Dict[str, Any]:
+        exp = R.new(self.paths.date, k, self.goal)
+        R.event(exp, "planning")
+        feedback = ""
+        approved = None
+        for attempt in ("", "_r2"):
+            exp["plans"] = []
+            pl = await self.agent("planner", exp, k, extra=("Registry digest:\n" + R.digest() + feedback), attempt=attempt)
+            plans = exp.get("plans") or []
+            if not plans:
+                R.event(exp, f"planner{attempt} produced no valid plan")
+                feedback = "\n\nYour previous attempt submitted no valid plan: use submit_plan with valid JSON."
+                continue
+            rv = await self.agent("reviewer", exp, k, attempt=attempt, extra="PLANS TO REVIEW:\n" + "\n\n".join(
+                f"Plan {i + 1}:\n{json.dumps(p, indent=1, ensure_ascii=False)}" for i, p in enumerate(plans)))
+            review = rv["submitted"].get("review")
+            exp["review"] = review
+            R.save(exp)
+            if review and review.get("decision") == "approve":
+                approved = plans[review["choice"] - 1]
+                break
+            feedback = ("\n\nREVIEWER REJECTED the previous plans. Requested changes:\n" +
+                        str((review or {}).get("requested_changes") or "no review submitted") +
+                        "\nClosest prior work found: " + json.dumps((review or {}).get("closest_prior_work", []))[:1500])
+            R.event(exp, "plans rejected")
+        if approved is None:
+            exp["status"] = "rejected"
+            R.event(exp, "no plan approved; loop ends without GPU")
+            return exp
+        exp["plan"], exp["preregistered"], exp["status"] = approved, approved.get("preregistered"), "approved"
+        R.event(exp, f"approved: {approved.get('title')}")
+
+        self.ensure_gx()
+        sim = await self.agent("simulator", exp, k)
+        if not exp["jobs"]:
+            exp["status"] = "no_jobs"
+            R.event(exp, "simulator queued no job")
+            return await self._grade(exp, k, note="The simulator queued no job (see its run record).")
+        v = await self.wait_jobs(exp)
+        exp["verifier"] = v
+        exp["gx"] = {**self.gx_info, "build_check": await self.build_check()}
+        R.save(exp)
+        if exp["gx"]["build_check"] and not exp["gx"]["build_check"].get("pass"):
+            R.event(exp, f"BUILD CHECK FAILED: {exp['gx']['build_check']}")
+        failed = [j for j in v.get("jobs", []) if j.get("status") in ("failed", "killed")]
+        used = sum(j["est_min"] for j in exp["jobs"])
+        if failed and used < C.LOOP_GPU_MIN and not self.stop_reason and self.ledger.remaining() > 0.3:
+            R.event(exp, f"fix round for {len(failed)} failed jobs")
+            await self.agent("simulator", exp, k, attempt="_fix", extra="VERIFIER OUTPUT (fix the failed jobs):\n" +
+                             json.dumps({"jobs": failed}, default=float)[:5000])
+            v = await self.wait_jobs(exp)
+            exp["verifier"] = v
+            R.save(exp)
+        exp["status"] = "ran"
+        return await self._grade(exp, k)
+
+    async def _grade(self, exp: Dict[str, Any], k: int, note: str = "") -> Dict[str, Any]:
+        vtxt = json.dumps(exp.get("verifier") or {"jobs": []}, default=float)[:6000]
+        an = await self.agent("analyst", exp, k, extra=f"{note}\nVERIFIER OUTPUT:\n{vtxt}")
+        exp["results"] = an["submitted"].get("result")
+        R.save(exp)
+        au = await self.agent("auditor", exp, k, extra=(f"{note}\nVERIFIER OUTPUT:\n{vtxt}\n\nANALYST RESULT:\n" +
+                                                         json.dumps(exp["results"], ensure_ascii=False, default=str)[:4000]))
+        exp["verdict"] = au["submitted"].get("verdict") or {"status": "no_verdict"}
+        exp["status"] = "done"
+        R.event(exp, f"verdict: {exp['verdict'].get('status')}")
+        return exp
+
+    # ---------------------------------------------------------- the day
+    async def run(self) -> None:
+        hb = Heartbeat()
+        hb.start()
+        done: List[Dict[str, Any]] = []
+        try:
+            self._adopt()
+            rr = asyncio.ensure_future(self._provision_reranker())
+            if self.use_reranker and not C.FAKE:
+                try:
+                    await asyncio.wait_for(asyncio.shield(rr), timeout=45 * 60)
+                except asyncio.TimeoutError:
+                    log.error("reranker not ready after 45 min; first agents run without notes")
+            for k in range(1, self.loops + 1):
+                if self.ledger.remaining() < MIN_LOOP_USD:
+                    self.stop_reason = f"budget: {self.ledger.remaining():.2f} USD left < {MIN_LOOP_USD}"
+                    break
+                if self.stop_reason:
+                    break
+                try:
+                    exp = await self.loop(k)
+                except BudgetExceeded as e:
+                    self.stop_reason = f"budget: {e}"
+                    break
+                done.append(exp)
+                cost = {kk: round(v, 4) for kk, v in self.ledger.by_kind().items()}
+                exp["cost_usd_day_so_far"] = cost
+                R.save(exp)
+                if self.use_git:
+                    git_push(f"agentloop {self.paths.date} loop {k}: {exp['id']} {exp['status']} "
+                             f"({(exp.get('verdict') or {}).get('status', '-')})")
+            self.stop_reason = self.stop_reason or f"{len(done)} loops finished"
+        except Exception as e:
+            self.stop_reason = f"error: {type(e).__name__}: {e}"
+            log.exception("day failed")
+        finally:
+            hb.stop.set()
+            if self.gx_future and not self.gx_future.done():
+                self.gx_future.cancel()
+            if not C.FAKE:
+                try:
+                    ids = await asyncio.to_thread(V.teardown)
+                    log.info("teardown destroyed %s", ids)
+                except Exception as e:
+                    log.error("TEARDOWN FAILED: %s", e)
+                    notify("gx-agent: TEARDOWN FAILED", "destroy the gx-agent-* Vast instances by hand")
+            for key in list(self.ledger.live):
+                self.ledger.gpu_stop(key)
+            summary = {**self.ledger.summary(), "stop_reason": self.stop_reason,
+                       "experiments": [{"id": e["id"], "status": e["status"],
+                                        "verdict": (e.get("verdict") or {}).get("status"),
+                                        "title": (e.get("plan") or {}).get("title")} for e in done],
+                       "uncounted_reranker_gpu_usd": round(sum(x["usd"] for x in self.ledger.entries()
+                                                               if x["kind"] == "gpu_uncounted"), 4),
+                       "finished_at": C.utc_now()}
+            (self.paths.results / "day_summary.json").write_text(json.dumps(summary, indent=1))
+            log.info("DAY SUMMARY %s", json.dumps(summary))
+            if self.use_git:
+                git_push(f"agentloop {self.paths.date}: day summary ({self.stop_reason})")
+            notify("gx-agent day done", f"{len(done)} loops, {summary['spent_usd']:.2f} USD of {self.ledger.cap:.0f}; "
+                                        f"{self.stop_reason[:120]}; instances destroyed")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--loops", type=int, default=2)
+    ap.add_argument("--no-reranker", action="store_true")
+    ap.add_argument("--no-git", action="store_true")
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    for n in ("httpx", "openai", "seimei", "urllib3"):
+        logging.getLogger(n).setLevel(logging.WARNING)
+    asyncio.run(Day(a.loops, not a.no_reranker, not a.no_git).run())
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 # Agent structure for autonomous GX research (design note, 2026-12-02)
 
-Status: **proposal, nothing built yet.** This note reviews the user's plan (planner -> simulator -> result checker, knowledge
+Status: **implemented 2026-12-02 in `agentloop/`** (see §8 for what was built and how it differs from the proposal). This note reviews the user's plan (planner -> simulator -> result checker, knowledge
 notes + rmtrain from SEIMEI exp33, daily cost cap), says what the recent "AI scientist" literature suggests, and proposes a
 structure and a build order. Facts about our own GX runs come from `agents/02_experiment_log.md`; facts about exp33 come from
 `SEIMEI_/exp27_kentarrito_rmtrain_exps/exp33_staged_rm/{METHOD1,RESULTS1}.md`.
@@ -169,6 +169,43 @@ lessons: [...]                                              # becomes knowledge 
 - Which model for planner / reviewer / auditor (glm-flash for all is cheapest but the judgment roles are where quality matters).
 - Where seimei runs: on the GPU instance (code_act local) or on the EC2 driving GX over SSH (README "Next steps").
 - Human gates: approve every plan above X USD? read every "supported" verdict before it counts as a finding?
+
+## 8. Implementation (2026-12-02, `agentloop/`)
+
+User decisions (2026-12-02): daily cap **5 USD per JST date** (LLM + reranker + web search + GX GPU); **GLM-5.3 Flash
+(low effort) for every role**; base Qwen3-Reranker-4B for notes on a **separate Vast pod whose cost is counted per token
+(0.1 USD / 1M)**, not by its GPU time; agents may get GPUs, the system enforces the GPU limit and destroys every
+instance at the end of the day; seimei runs on the EC2; no human gate on verdicts.
+
+| Piece | File | What it does |
+|---|---|---|
+| Orchestrator (code, no LLM) | `agentloop/orchestrator.py` | day -> loops; planner (2 plans) -> reviewer gate (one re-plan) -> plan frozen -> GX instance -> simulator -> code waits for the GPU queue -> verifier -> one fix round -> analyst -> auditor; git push per loop; `finally`: destroy all instances, day summary, phone push |
+| Cost ledger | `agentloop/ledger.py` | append-only per JST day (`.agentloop/<date>/ledger.jsonl`, untracked); spent = closed entries + live GX dph x uptime; `reserve()` before every GPU job (worst case = 2x estimate) and before creating the instance (25 min); 0.25 USD safety margin |
+| Vast | `agentloop/vast.py` | CLI keyed via `~/.config/vastai` (key never in argv); only `gx-agent-*` labels; GX instance: cheapest 1-GPU 3090/4090/A5000/A6000 <= 0.60 USD/h, GX pinned to the local clone's commit; reranker pod: `SEIMEI_/scripts/vast_remote.sh reranker` (ships seimei/, scripts/ only, no keys) |
+| GPU policy | orchestrator `gpu_policy()` + `agentloop/watchdog.py` (cron, 10 min) | > 1 GX instance or > 1 GPU -> extras destroyed; heartbeat older than 25 min or cap reached -> all `gx-agent-*` destroyed + push |
+| GX jobs | `agentloop/gx.py`, `agentloop/remote/run_job.sh` | `gx_submit` writes the input, starts the job detached; jobs queue on a GPU `flock`; killed at 2x the estimate |
+| Verifier (change 3) | `agentloop/remote/verify_gx.py` | per job: out.nc exists, finite, log errors, linear gamma(ky) from Phi2_kyt (never omega_kxkyt), nonlinear Q block average + saturation test; plus a daily Cyclone linear **build check** (gamma_max 0.143 at ky 0.40 +- 3 %) |
+| Pre-registration (change 2) | `tools.validate_plan`, `SubmitVerdictTool` | a plan needs metric / success_rule / fail_rule / error_bar; it is frozen on approval; the auditor cannot return supported/refuted when no job passed the verifier |
+| Review before GPU (change 1) | `SubmitReviewTool` | needs >= 1 literature query; every cited URL must have appeared in that run's search results (OpenAlex `literature_search`, Google CSE `web_search`); pairwise choice between the 2 plans |
+| Memory (change 4) | `agentloop/registry.py`, `agentloop/notes.py` | registry `results/agent_loop/experiments/<id>.json` (planner reads the digest); agents write notes only in `notes/agents/<role>/NNN_<slug>.md` (max 3 per run, 4 kB each); hand-written `notes/agents/0*.md` are read-only for agents |
+| Knowledge notes | `agents.CountingNoteSession` | pool = all notes (hand-written split per item + agent notes, rebuilt before every agent run), base reranker, tau 3.0 (hand-set near exp33's 3.18; calibrate from the logged decisions), after a tool output from step 2, cooldown 2, <= 2 per run, no draft review |
+| Agent tracking | `agentloop/agents.py`, `agentloop/report.py` | one json line per agent run in `results/agent_loop/<date>/agent_runs.jsonl`: role, model, effort, start/end UTC, duration, steps, tool calls, tool errors, input/output tokens, LLM / reranker / web USD, notes inserted (id, score, step) and written, jobs submitted, stop reason, token-limit hit, final text; `python -m agentloop.report` |
+| Tools | `agentloop/tools.py` | `read_repo` (read-only), `read_gx`/`grep_gx` (local GX clone, same commit), `list_notes`, `write_note`, `read_registry`, `literature_search`, `web_search`, `gx_exec` (shell on the GX instance, 120 s), `gx_submit`, `gx_jobs`, `submit_plan`/`submit_review`/`save_result`/`submit_verdict`. **No code runs on the EC2** (seimei's `python`/`edit` are not offered): the EC2 holds `.env.ec2` and is shared |
+
+Run: `bash scripts/run_agent_day.sh 2` (detached, phone push at the end; log `.agentloop/<date>/day.log`). Offline test:
+`AGENTLOOP_FAKE=1 AGENTLOOP_NOTES=<copy> AGENTLOOP_RESULTS=<tmp> python -m agentloop.orchestrator --loops 1 --no-reranker --no-git`
+(fake GPU, real LLM; its token cost still lands in today's ledger).
+
+Known limits / caveats:
+- Token USD is computed from `seimei/llm_models.csv` prices (GLM-5.3 Flash 0.15 / 0.5 per 1M, cached input counted at full price):
+  an estimate, not the aiand invoice. Reranker tokens are estimated as chars / 3.5.
+- GPU USD = Vast `dph_total` x uptime from creation (includes boot + build, ~10-20 min/day). The reranker pod's GPU time is
+  logged as `gpu_uncounted` (not in the cap, by the user's rule) but it does bill.
+- arXiv's API returns 403 from this EC2 (2026-12-02), hence OpenAlex.
+- A day that runs past JST midnight keeps its start date in the ledger; the watchdog then reads the new (empty) day.
+- Offline test 2026-12-02 (fake GPU, 1 loop): planner 16 s / reviewer 64 s / simulator 18 s / analyst 12 s / auditor 9 s,
+  0.074 USD total; the reviewer found and cited St-Onge, Barnes & Parra 2022 (phase-shift periodic BC for low shear); the
+  auditor correctly refused "supported" because the fake instance's `gx_exec` was a no-op.
 
 ## Sources
 - AI Scientist v2: https://arxiv.org/abs/2504.08066 ; https://github.com/sakanaai/ai-scientist-v2

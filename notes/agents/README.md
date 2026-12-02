@@ -9,6 +9,9 @@ appending contradictions). Scripts live in `../../scripts/`, plots/summary json 
 | `02_experiment_log.md` | every experiment: inputs, runtimes, numbers, interpretation (chronological) |
 | `03_gx_gotchas.md` | code/doc surprises and diagnostics that lie |
 | `04_open_questions.md` | untested ideas, next experiments |
+| `planner/`, `reviewer/`, `simulator/`, `analyst/`, `auditor/` | notes written by the automated agent loop (`agentloop/`), `NNN_<slug>.md`, one lesson each; agents write only in their own folder and never edit the hand-written `0*.md` files |
 
 Conventions: dates absolute (YYYY-MM-DD); say which GX commit and GPU a number came from; never write keys, IPs of live instances or
 `VAST_API_KEY` here.
+
+Agent-loop notes are machine-written by GLM-5.3 Flash agents: verify before trusting; humans/Claude may fix or delete wrong ones.

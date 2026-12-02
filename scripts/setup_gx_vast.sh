@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build GX on a Vast.ai instance created with image nvidia/cuda:12.4.1-devel-ubuntu22.04.
-# Usage (on the instance): bash setup_gx_vast.sh [CUDAARCH]   (86 = RTX 3090/A6000, 89 = RTX 4090, 80 = A100)
+# Usage (on the instance): [GX_COMMIT=<sha>] bash setup_gx_vast.sh [CUDAARCH]   (86 = RTX 3090/A6000, 89 = RTX 4090, 80 = A100)
 set -euo pipefail
 ARCH=${1:-86}
 export DEBIAN_FRONTEND=noninteractive
@@ -12,6 +12,7 @@ pip3 install -q numpy scipy matplotlib netCDF4 tomli
 mkdir -p /workspace && cd /workspace
 [ -d gx ] || git clone https://bitbucket.org/gyrokinetics/gx
 cd gx
+[ -n "${GX_COMMIT:-}" ] && git checkout -q "$GX_COMMIT"
 sed -e "s/^CUDAARCH=75/CUDAARCH=${ARCH}/" -e "s/^CFLAGS = -fPIC$/CFLAGS = -fPIC --std=c++17/" \
   Makefiles/Makefile.ubuntu > Makefiles/Makefile.vast
 export GK_SYSTEM=vast PATH=/usr/local/cuda/bin:$PATH
