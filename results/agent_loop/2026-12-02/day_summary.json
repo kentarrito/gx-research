@@ -1,0 +1,30 @@
+{
+ "date_jst": "2026-12-02",
+ "cap_usd": 5.0,
+ "spent_usd": 0.2099,
+ "reserved_usd": 0,
+ "by_kind": {
+  "llm": 0.1809,
+  "web": 0.015,
+  "reranker": 0.0007,
+  "gpu_uncounted": 0.0454,
+  "gpu": 0.0133
+ },
+ "stop_reason": "2 loops finished",
+ "experiments": [
+  {
+   "id": "E20261202-01",
+   "status": "done",
+   "verdict": "failed",
+   "title": "E20261202-01b: W7-X linear ITG \u2014 length convergence of the linked BC (npol = 2,4,6,8)"
+  },
+  {
+   "id": "E20261202-02",
+   "status": "done",
+   "verdict": "failed",
+   "title": "E20261202-02a: re-queue approved E20261202-01b unchanged \u2014 W7-X linear ITG, linked-BC tube-length convergence (npol = 2,4,6,8)"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.0454,
+ "finished_at": "2026-12-02T04:05:17+00:00"
+}
