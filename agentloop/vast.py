@@ -183,7 +183,7 @@ def provision_gx(date: str) -> Host:
     if "BUILT" not in r.stdout:
         commit = subprocess.run(["git", "-C", str(C.GX_SRC), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         h.run(f"rm -f /workspace/setup.rc; nohup sh -c 'GX_COMMIT={commit} bash /workspace/scripts/setup_gx_vast.sh {arch} > /workspace/setup.log 2>&1;"
-              f" echo $? > /workspace/setup.rc' > /dev/null 2>&1 &", timeout=60, check=True)
+              f" echo $? > /workspace/setup.rc' > /dev/null 2>&1 < /dev/null &", timeout=60, check=True)
         t0, rc = time.time(), ""
         while time.time() - t0 < 1800:
             rc = h.run("cat /workspace/setup.rc 2>/dev/null", timeout=30).stdout.strip()
@@ -226,9 +226,9 @@ def provision_reranker() -> str:
                                                                              or ti.name.endswith(".egg-info")) else ti)
             h.put(tgz, "/workspace/s.tgz")
         h.run("mkdir -p /workspace/SEIMEI_ && tar xzf /workspace/s.tgz -C /workspace/SEIMEI_ && : > /workspace/.env.keys && "
-              "chmod 600 /workspace/.env.keys && rm -f /workspace/boot.rc && cd /workspace/SEIMEI_ && "
+              "chmod 600 /workspace/.env.keys && rm -f /workspace/boot.rc; cd /workspace/SEIMEI_; "   # ';' before nohup: only nohup is backgrounded
               "nohup sh -c 'bash scripts/vast_remote.sh reranker > /workspace/boot.log 2>&1; echo $? > /workspace/boot.rc' "
-              "> /dev/null 2>&1 &", timeout=120, check=True)
+              "> /dev/null 2>&1 < /dev/null &", timeout=120, check=True)
         t0, rc = time.time(), ""
         while time.time() - t0 < 2400:
             rc = h.run("cat /workspace/boot.rc 2>/dev/null", timeout=30).stdout.strip()

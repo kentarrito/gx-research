@@ -331,7 +331,10 @@ Here are 10 new research ideas using gx. Please investigate each idea on the int
 - [ ] Add agent-structure design note for autonomous GX research (notes/agent_structure.md)
     * follow-up (build + 2 loops): open; issues/questions sent to the user before coding (reranker pod cost, agent code exec on shared EC2, research goal, day boundary, GPU limit)
     * built `agentloop/` (orchestrator, ledger + 5 USD/JST-day cap, Vast GX + reranker pods, verifier + build check, notes in notes/agents/<role>/, per-agent tracking, cron watchdog); design + caveats in notes/agent_structure.md §8
-    * offline test (fake GPU, 1 loop) passed, 0.074 USD; real 2-loop day launched 2026-12-02 (detached, phone push at the end): results pending
+    * offline test (fake GPU, 1 loop) passed, 0.074 USD
+    * first real 2-loop day (2026-12-02, 0.21 USD, 16 min): both loops FAILED for infrastructure reasons, no GX run happened: (1) GX build died in apt (held libnccl*, rc=100) -> fixed in setup_gx_vast.sh; (2) loop 2 re-ran the same plan on the same dead GPU -> GX is now provisioned at day start, retried once on a fresh host, and a provisioning failure stops the day; (3) reranker boot ssh hung (the `&&` chain was backgrounded as a whole) -> fixed in vast.py
+    * agent-written infra notes (5) deleted: they described the now-fixed bug; kept the planner/reviewer notes (W7-X input facts checked against the GX source)
+    * next: `--check` infra test (GX build + Cyclone build check + reranker, no agents), then rerun the 2 loops; task stays open until real GX results exist
     * literature: AI Scientist v2, co-scientist, DeepScientist, Kosmos, Foam-Agent, Plasma GraphRAG, Luo et al. pitfalls
     * main suggestions: novelty check before GPU runs, pre-registered success rules, deterministic verifier, findings store; notes for both agents now, rmtrain only for the sim agent (task-suite reward + GX result cache), not for the planner (too few episodes, judge-trained r0 lesson); budget reservation + instance-hour billing + no-progress stop
 '''
@@ -366,4 +369,12 @@ A. Separate pod. Please calculate the rmsearch cost with $0.1 / M tokens instead
 B. Go with your suggestion
 C. Japan date
 D. No you dont need to ask for my ok
+'''
+
+'''
+2 loops, 0.21 USD of 5; 2 loops finished; instances destroyed
+
+ok after 16 min. Log: .agentloop/2026-12-02/day.log
+
+I got these 2 pushes
 '''

@@ -90,6 +90,7 @@ class Day:
         self.gx_backend: Any = None
         self.stop_reason = ""
         self.gx_info: Dict[str, Any] = {}
+        self.infra_errors: List[str] = []
 
     # ---------------------------------------------------------- GPU
     def _adopt(self) -> None:
@@ -144,9 +145,23 @@ class Day:
                    "pass": bool(gm and abs(gm - 0.143) / 0.143 < 0.03 and abs((lin.get("ky_at_max") or 0) - 0.4) < 0.06)}
         return out
 
+    async def _provision_gx_retry(self) -> Any:
+        """GX instance + build; on failure destroy it and try once more on another host (the first host may be the problem)."""
+        label = f"{C.LABEL_PREFIX}-gx-{self.paths.date}"
+        try:
+            return await self._provision_gx()
+        except Exception as e:
+            log.error("GX provisioning failed (%s: %s); retrying once on a fresh host", type(e).__name__, str(e)[:400])
+            self.infra_errors.append(f"GX provisioning attempt 1: {str(e)[:600]}")
+            await asyncio.to_thread(V.teardown, ("gx",))
+            self.ledger.gpu_stop(label)
+            if self.ledger.remaining() < 0.5:
+                raise
+            return await self._provision_gx()
+
     def ensure_gx(self) -> asyncio.Future:
         if self.gx_future is None or (self.gx_future.done() and self.gx_future.exception()):
-            self.gx_future = asyncio.ensure_future(self._provision_gx())
+            self.gx_future = asyncio.ensure_future(self._provision_gx_retry())
         return self.gx_future
 
     async def _provision_reranker(self) -> None:
@@ -268,7 +283,16 @@ class Day:
         exp["plan"], exp["preregistered"], exp["status"] = approved, approved.get("preregistered"), "approved"
         R.event(exp, f"approved: {approved.get('title')}")
 
-        self.ensure_gx()
+        try:
+            await self.ensure_gx()
+        except Exception as e:
+            exp["status"] = "infra_failed"
+            exp["verdict"] = {"status": "failed", "summary": f"GPU instance could not be provisioned: {str(e)[:700]}",
+                              "checks": [], "lessons": ["infrastructure failure, not a scientific result; fix the GX build first"]}
+            R.event(exp, "infra failure: no GPU; day stops")
+            self.stop_reason = f"GPU provisioning failed: {str(e)[:200]}"
+            notify("gx-agent: GPU provisioning failed", self.stop_reason[:180])
+            return exp
         sim = await self.agent("simulator", exp, k)
         if not exp["jobs"]:
             exp["status"] = "no_jobs"
@@ -312,12 +336,18 @@ class Day:
         try:
             self._adopt()
             rr = asyncio.ensure_future(self._provision_reranker())
+            self.ensure_gx()                      # boots + builds while planner/reviewer read the local GX source
             if self.use_reranker and not C.FAKE:
                 try:
                     await asyncio.wait_for(asyncio.shield(rr), timeout=45 * 60)
                 except asyncio.TimeoutError:
                     log.error("reranker not ready after 45 min; first agents run without notes")
+            if self.gx_future.done() and self.gx_future.exception():
+                self.stop_reason = f"GPU provisioning failed before any agent ran: {str(self.gx_future.exception())[:200]}"
+                notify("gx-agent: GPU provisioning failed", self.stop_reason[:180])
             for k in range(1, self.loops + 1):
+                if self.stop_reason:
+                    break
                 if self.ledger.remaining() < MIN_LOOP_USD:
                     self.stop_reason = f"budget: {self.ledger.remaining():.2f} USD left < {MIN_LOOP_USD}"
                     break
@@ -352,7 +382,7 @@ class Day:
                     notify("gx-agent: TEARDOWN FAILED", "destroy the gx-agent-* Vast instances by hand")
             for key in list(self.ledger.live):
                 self.ledger.gpu_stop(key)
-            summary = {**self.ledger.summary(), "stop_reason": self.stop_reason,
+            summary = {**self.ledger.summary(), "stop_reason": self.stop_reason, "infra_errors": self.infra_errors,
                        "experiments": [{"id": e["id"], "status": e["status"],
                                         "verdict": (e.get("verdict") or {}).get("status"),
                                         "title": (e.get("plan") or {}).get("title")} for e in done],
@@ -367,15 +397,56 @@ class Day:
                                         f"{self.stop_reason[:120]}; instances destroyed")
 
 
+async def check(use_reranker: bool) -> None:
+    """Infrastructure test, no agents: build GX on a fresh instance, run the Cyclone build check, boot the reranker, tear down."""
+    d = Day(0, use_reranker, False)
+    hb = Heartbeat()
+    hb.start()
+    out: Dict[str, Any] = {}
+    try:
+        d._adopt()
+        rr = asyncio.ensure_future(d._provision_reranker())
+        g = await d.ensure_gx()
+        out["gx"] = d.gx_info
+        t0 = time.time()
+        while time.time() - t0 < 1200:
+            bc = await d.build_check()
+            if bc.get("status") in ("ok", "failed", "killed"):
+                out["build_check"] = bc
+                break
+            await asyncio.sleep(20)
+        out["build_check_raw"] = await asyncio.to_thread(g.verify, "_system")
+        await rr
+        out["reranker_url_ready"] = bool(d.reranker_url)
+        if d.reranker_url:
+            import urllib.request
+            req = urllib.request.Request(d.reranker_url, data=json.dumps({"queries": ["q"], "keys": ["a", "b"], "k": 2}).encode(),
+                                         headers={"Content-Type": "application/json"})
+            out["reranker_reply"] = json.loads(urllib.request.urlopen(req, timeout=60).read())["output"][0]["keys"]
+    except Exception as e:
+        out["error"] = f"{type(e).__name__}: {str(e)[:800]}"
+    finally:
+        hb.stop.set()
+        out["destroyed"] = await asyncio.to_thread(V.teardown)
+        for key in list(d.ledger.live):
+            d.ledger.gpu_stop(key)
+        out["ledger"] = d.ledger.summary()
+        print("CHECK RESULT " + json.dumps(out, default=float)[:6000])
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--loops", type=int, default=2)
     ap.add_argument("--no-reranker", action="store_true")
     ap.add_argument("--no-git", action="store_true")
+    ap.add_argument("--check", action="store_true", help="infrastructure test only (GX build + reranker), no agents")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     for n in ("httpx", "openai", "seimei", "urllib3"):
         logging.getLogger(n).setLevel(logging.WARNING)
+    if a.check:
+        asyncio.run(check(not a.no_reranker))
+        return
     asyncio.run(Day(a.loops, not a.no_reranker, not a.no_git).run())
 
 
