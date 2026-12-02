@@ -11,7 +11,7 @@ first physics experiments. It is the GPU follow-up of exp11 (GKV, Fortran/CPU) a
 
 | | |
 |---|---|
-| Vast instance | label `kentarrito-gx`, ID in `.env.ec2` as `VAST_GX_INSTANCE_ID` (1x RTX 3090 24 GB, Spain, ~$0.20/h) |
+| Vast instance | label `kentarrito-gx` (1x RTX 3090 24 GB, ~$0.20/h), destroyed 2026-12-02; look up by label with the v1 API (`.env.ec2` has no GX instance ID) |
 | Image | `nvidia/cuda:12.4.1-devel-ubuntu22.04` (nvcc 12.4; docs ask for NVIDIA HPC SDK <= 23.11 = CUDA <= 12.3-era, 12.4 works) |
 | GX commit | `3865a537` (Merged in next, PR #76) |
 | Build | `scripts/setup_gx_vast.sh 86` (~1 min build; apt cuTENSOR 2.2 + NCCL 2.21 from the NVIDIA repo in the image, Ubuntu `libnetcdf-mpi-dev`, OpenMPI, GSL) |

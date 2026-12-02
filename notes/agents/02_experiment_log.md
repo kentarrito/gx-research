@@ -41,4 +41,4 @@ Units: time in a/v_ti, ky in 1/rho_i, gamma/omega in v_ti/a, Q in Q_GB with L_re
 - Data `results/nl_summary.json`, plot `results/nl_cyclone.png`. Raw `.out.nc` (25 MB) + restart stay on the (ephemeral) instance.
 
 ## Cost / time (Vast)
-~1.5 h of instance time at ~$0.20/h for E1-E3 incl. setup (~$0.30). Instance ID is in SEIMEI_ `.env.ec2` as `VAST_GX_INSTANCE_ID` (untracked).
+~1.5 h of instance time at ~$0.20/h for E1-E3 incl. setup (~$0.30). Instance (label `kentarrito-gx`) was destroyed on 2026-12-02; `.env.ec2` has no `VAST_GX_INSTANCE_ID`, find instances by label via `GET /api/v1/instances/`.
