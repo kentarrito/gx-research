@@ -42,3 +42,10 @@ I wanna change AGNETS.md in the root for gx-research instead of SEIMEI_ followin
 '''
 I found seimei repo was removed earlier. Do u know the reason? One you can see now is what I installed earlier
 '''
+
+- [x] Delete the plasma-related Vast instance
+    * destroyed `kentarrito-gx` (RTX 3090) using only VAST_API_KEY from .env.ec2; left `seimei-reranker` (not plasma) running
+    * .env.ec2 has no VAST_GX_INSTANCE_ID; `/api/v0/instances/` listing is deprecated (410), use `/api/v1/instances/`; DELETE still works on v0
+'''
+Delete vast instance you created. Vast config in .env.ec2 is not correct I guess. Just use the key and delete plasma related one
+'''
