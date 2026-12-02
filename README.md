@@ -1,7 +1,8 @@
 # gx-research — GX gyrokinetic code on Vast.ai GPUs
 
 Layout: `scripts/` (setup + run + analysis scripts), `results/` (plots, summary json), `notes/agents/` (everything an
-agent learned while running experiments; **start there**: `notes/agents/README.md`). Large raw output (`*.nc`) is not kept here.
+agent learned while running experiments; **start there**: `notes/agents/README.md`), `notes/research_ideas/` (feasibility
+reviews of candidate GX research projects: cost, clarity, gradability, novelty). Large raw output (`*.nc`) is not kept here.
 
 GX (https://gx.readthedocs.io, repo `https://bitbucket.org/gyrokinetics/gx`) is a GPU-native gyrokinetic code
 (Hermite-Laguerre velocity space, pseudo-spectral in x/y). This experiment sets it up on one rented Vast.ai GPU and runs

@@ -8,3 +8,5 @@
 6. SEIMEI agent on GX: exp11-style "drop a feature" patches in `src/*.cu` (hypercollisions, nonlinear ExB, Boltzmann response), graded by gamma(ky) vs
    the reference `*_correct.out.nc` / `Q_i`. Needs SEIMEI + an LLM key on the GPU host (user decision, third-party host) or SEIMEI driving GX over ssh.
 7. Multi-GPU (`MultiGPU.html`, needs SLURM per the docs) - not read in detail.
+8. Candidate research projects (10 ideas, cost/novelty/gradability review, 2026-12-02): `../research_ideas/README.md`. Recommended order 03 (low-shear BCs) -> 10 (budgeted MF-BO) -> 01 (NT x shear).
+   Planning numbers from the GX paper (A100): adiabatic CBC (4,8) t=1000 5.5 min; kinetic-electron CBC (4,16) t=600 159 min on 4 A100 (~120x adiabatic cost).
