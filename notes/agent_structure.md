@@ -207,6 +207,28 @@ Known limits / caveats:
   0.074 USD total; the reviewer found and cited St-Onge, Barnes & Parra 2022 (phase-shift periodic BC for low shear); the
   auditor correctly refused "supported" because the fake instance's `gx_exec` was a no-op.
 
+### 8.1 First real day (2026-12-02, after two infrastructure failures)
+
+Day 2 of the loop (87 min, 2 loops, 1.15 USD counted against the cap; real money about 1.7 USD because the reranker pod's GPU
+time, 0.51 USD, is not counted by rule and bills while the pod is up). Details of the physics in `agents/02_experiment_log.md` (E4/E5).
+- **What worked**: planner -> reviewer (real citations, pairwise choice) -> simulator -> verifier -> analyst -> auditor ran end to end on GX; the
+  second loop built on the first (its plan cited E20261202-03 and added the smoke-run gate from its lessons); the verifier caught 4 failed smoke jobs; the
+  auditor reproduced numbers from `.out.nc` and downgraded fragile claims (fit-window dependence of the exact-periodic delta). I recomputed the headline numbers from
+  the stored verifier output: they agree to within the fit-window difference.
+- **Notes helped inside a loop**: the simulator's fix round (loop 1) got its own earlier VMEC note at score 6.9 and finished in 58 s
+  (first attempt 701 s, 3 failed jobs); loop 2's simulator needed no fix round (118 s, 0 tool errors). Confounded (the plan also changed), n = 2: not a measurement.
+- **Notes were not selective at tau 3.0**: every agent got a note at steps 2 and 5 (best logits 1.7-6.9, median 3.7); tau is now 5.0
+  (0.85 quantile of the 27 logged points). Several served notes were irrelevant to the role (the NCCL gotcha to the reviewer).
+- **What the GLM-5.3-Flash agents missed**: the E04 length scan changed `ntheta`-per-length together with `npol` (gotcha 13) and the linear `nkx=1`
+  runs cannot test twist-and-shift linking (gotcha 14); planner, reviewer, analyst and auditor all accepted it, and the analyst and auditor then
+  wrote notes asserting "npol=6 is not length-converged" (corrected in place). A domain-confounder check was added to the reviewer prompt; the real fix is a stronger
+  reviewer model or a human glance at the plan, which is the knob "scale up the model gradually" turns.
+- **Weak pre-registered rule accepted**: E03 passed with "at least one of three VMEC BCs within 10 %" (a rule that is nearly always true). The reviewer should
+  reject success rules that cannot fail.
+- **Infrastructure lessons**: provisioning must be tested before agents spend tokens (now: GX is built at day start with a 40 s smoke start, bad hosts are blacklisted,
+  failure stops the day); a Vast host can stay "not ready" for 15 min (one retry fixed it); the reranker pod takes 10-33 min to boot.
+- **Cost per agent role** (both days, `python -m agentloop.report`): LLM 0.46 USD for 11 agent runs (~0.04 USD each); simulator and analyst dominate (300-750k input tokens per run).
+
 ## Sources
 - AI Scientist v2: https://arxiv.org/abs/2504.08066 ; https://github.com/sakanaai/ai-scientist-v2
 - DeepScientist: https://arxiv.org/abs/2509.26603

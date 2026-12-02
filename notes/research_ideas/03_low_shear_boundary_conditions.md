@@ -59,3 +59,9 @@ nothing 2023-2026). Publishable as a short JPP/PoP methods note; also directly u
 ## Minimal first step
 W7-X shipped case: run `linked` vs `exact periodic` vs `continuous drifts` at the default length (3 runs, ~1.5 A100-h) and look at Q and
 the parallel |φ|² profile.
+
+## Update 2026-12-02 (first agent-loop runs, see agents/02_experiment_log.md E4/E5)
+Linear W7-X ITG (adiabatic e, shipped `ITG_w7x` input) took ~215 s per run on a 3090 and gamma_max was identical to 3 digits across the four BCs and across
+npol 2-8; the differences sit at ky 0.3-0.9. Two cost/design points for this idea: GPU time did **not** scale with length because `ntheta` was held fixed (a real
+length study must scale `ntheta` with `npol`, which does make cost grow with length), and `nkx=1` linear runs cannot test twist-and-shift kx-linking.
+

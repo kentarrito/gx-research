@@ -105,7 +105,8 @@ POLL_S = 60                       # orchestrator poll of the job queue (code, no
 HEARTBEAT_STALE_MIN = 25          # watchdog destroys gx-agent instances when the orchestrator heartbeat is older
 
 # ---------------------------------------------------------------- notes
-NOTE_TAU = 3.0                    # base Qwen3-Reranker-4B; hand-set near exp33's 0.85-quantile tau (3.18). Calibrate from logs.
+NOTE_TAU = 5.0                    # base Qwen3-Reranker-4B. 2026-12-02: tau 3.0 gave a note at every eligible point (steps 2 and 5, always);
+                                  # 5.0 = 0.85 quantile of the best logit over the 27 logged decision points (exp33's rule). Recalibrate as data grows.
 NOTE_MIN_STEP = 2
 NOTE_COOLDOWN = 2
 NOTE_MAX_PER_RUN = 2

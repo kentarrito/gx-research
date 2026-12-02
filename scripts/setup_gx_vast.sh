@@ -11,6 +11,8 @@ apt-get install -y --allow-change-held-packages git make g++ gfortran pkg-config
   libnetcdf-mpi-dev libnetcdf-dev libgsl-dev python3-pip python3-dev python-is-python3 \
   libcutensor-dev libcutensor2 libnccl2 libnccl-dev   # cuTENSOR/NCCL come from the NVIDIA apt repo in the CUDA image
 pip3 install -q numpy scipy matplotlib netCDF4 tomli
+# VMEC geometry (W7-X, any stellarator input) shells out to geometry_modules/pyvmec/gx_geo_vmec.py, which imports booz_xform
+pip3 install -q booz_xform || echo 'WARNING: booz_xform install failed; geo_option=vmec runs will fail'
 mkdir -p /workspace && cd /workspace
 [ -d gx ] || git clone https://bitbucket.org/gyrokinetics/gx
 cd gx

@@ -86,7 +86,9 @@ Then finish with one line naming the two plan titles.""",
 2. Check feasibility in GX (inputs exist? options valid? read_gx docs/Inputs.rst and the benchmark inputs,
    notes/agents/03_gx_gotchas.md) and
    whether the pre-registered rule can be graded from the output without judgment.
-3. Compare the plans pairwise and approve the better one, or reject both with concrete requested changes. Approve
+3. Look for confounders: when a plan varies one parameter (e.g. tube length npol), ask what else changes with it (e.g. grid
+   points per unit length if ntheta is held fixed) and whether the pre-registered metric can separate the effects.
+4. Compare the plans pairwise and approve the better one, or reject both with concrete requested changes. Approve
    only if it is not already answered in the literature you found, feasible, gradable and within budget.
 Then submit_review and finish.""",
     "simulator": """Your task: run the APPROVED plan's GX jobs.

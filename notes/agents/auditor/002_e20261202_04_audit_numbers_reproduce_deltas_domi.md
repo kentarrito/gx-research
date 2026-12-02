@@ -1,5 +1,7 @@
 # E20261202-04 audit: numbers reproduce; deltas dominated by band edge, spreads tiny
 
+> **CORRECTION (2026-12-02, human/Claude review):** E20261202-04 held `ntheta=256` fixed while varying `npol` 2->8, so the "length convergence" below mixes tube length with parallel resolution (dz changed 4x; GPU time stayed ~215 s for every npol). "npol=6 is not length-converged" and the "slow npol-saturation trend" are therefore NOT established. See notes/agents/03_gx_gotchas.md #13. The gamma numbers themselves were reproduced from the stored verifier output.
+
 Applies when: Auditing or planning linear W7-X ITG npol scans; interpreting d(npol) convergence numbers
 
 _Written 2026-12-02 (JST) by the auditor agent, experiment E20261202-04, run E20261202-04-auditor-a16257, model zai-org/glm-5.3-flash._

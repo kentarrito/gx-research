@@ -328,7 +328,7 @@ Gkeyllには低次元から5次元位相空間までのジャイロ運動論モ�
 Here are 10 new research ideas using gx. Please investigate each idea on the internet and write md file for each idea (gx-research/notes/research_ideas/). You should check how much time and cost it takes to do each research, if the task and goal is clear, if llm can evaluate if the research is successful or not clearly, and if its a open question or not.
 '''
 
-- [ ] Add agent-structure design note for autonomous GX research (notes/agent_structure.md)
+- [x] Add agentloop (planner/reviewer/simulator/analyst/auditor on GX, 5 USD/day cap) and run 2 real loops; design note notes/agent_structure.md
     * follow-up (build + 2 loops): open; issues/questions sent to the user before coding (reranker pod cost, agent code exec on shared EC2, research goal, day boundary, GPU limit)
     * built `agentloop/` (orchestrator, ledger + 5 USD/JST-day cap, Vast GX + reranker pods, verifier + build check, notes in notes/agents/<role>/, per-agent tracking, cron watchdog); design + caveats in notes/agent_structure.md §8
     * offline test (fake GPU, 1 loop) passed, 0.074 USD
@@ -336,7 +336,9 @@ Here are 10 new research ideas using gx. Please investigate each idea on the int
     * agent-written infra notes (5) deleted: they described the now-fixed bug; kept the planner/reviewer notes (W7-X input facts checked against the GX source)
     * next: `--check` infra test (GX build + Cyclone build check + reranker, no agents), then rerun the 2 loops; task stays open until real GX results exist
     * check 2 (fresh host): build check PASSED, gamma_max 0.14312 at ky 0.400 (matches 12-01); the check-1 NCCL failure was host-specific -> provisioning now smoke-starts GX (40 s) and blacklists bad hosts; gotchas 9-10 in notes/agents/03
-    * 2nd real 2-loop day launched 2026-12-02 (detached, push at the end): results pending
+    * 2nd real 2-loop day (2026-12-02, 87 min, 1.15 USD counted / ~1.7 USD real): E20261202-03 'supported' (W7-X linear, 4 parallel BCs agree: exact periodic <=5 %, continuous drifts 0.8 %, fix aspect 0.5 %), E20261202-04 'inconclusive'; numbers reproduced from stored verifier output
+    * review found what the agents missed: the npol scan held ntheta fixed (length x resolution confounded), nkx=1 linear runs have no kx coupling; wrote gotchas 11-14, corrected two agent notes, added reviewer confounder check; booz_xform added to the GX setup; note tau 3.0 -> 5.0 (notes were served at every point)
+    * details: notes/agent_structure.md §8.1, notes/agents/02_experiment_log.md (E4/E5)
     * check 1 (0.33 USD, 33 min): apt fix works, GX builds, reranker boots and answers (boot took ~33 min); Cyclone build check FAILED: GX dies in 2 s at `ncclCommInitRank` (src/grids.cu:174). Suspect: unholding libnccl let apt pull a newer NCCL than the CUDA 12.4 image expects (12-01 had 2.21.5); check 2 collects dpkg/ldd/driver facts + tries NCCL env flags and a 2.21.5 pin (`--check --no-reranker`)
     * literature: AI Scientist v2, co-scientist, DeepScientist, Kosmos, Foam-Agent, Plasma GraphRAG, Luo et al. pitfalls
     * main suggestions: novelty check before GPU runs, pre-registered success rules, deterministic verifier, findings store; notes for both agents now, rmtrain only for the sim agent (task-suite reward + GX result cache), not for the planner (too few episodes, judge-trained r0 lesson); budget reservation + instance-hour billing + no-progress stop
@@ -392,4 +394,12 @@ Go next
 ok after 13 min. Log: .agentloop/2026-12-02/check2.log
 
 Go next
+'''
+
+'''
+2 loops, 1.15 USD of 5; 2 loops finished; instances destroyed
+
+ok after 87 min. Log: .agentloop/2026-12-02/day.log
+
+I got this
 '''
