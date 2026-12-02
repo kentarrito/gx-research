@@ -1,0 +1,262 @@
+{
+ "id": "E20261202-01",
+ "date_jst": "2026-12-02",
+ "loop": 1,
+ "goal": "Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU\ncost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX\n3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the\nmagnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the\nboundary condition. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-02T03:59:45+00:00",
+ "plans": [
+  {
+   "title": "E20261202-01a: W7-X linear ITG — linked vs exact periodic vs continuous drifts at fixed npol=6",
+   "hypothesis": "At the shipped tube length (npol=6) the VMEC-only BCs (exact periodic, continuous drifts) give linear growth rates within a few percent of the default generalized twist-and-shift (linked), so the cheaper BC choice can be identified from linear physics alone.",
+   "motivation": "Registry is empty; this is the first experiment. It directly tests the core question of the research idea using the shipped W7-X VMEC case, exactly the 'minimal first step' proposed in notes/research_ideas/03_low_shear_boundary_conditions.md.",
+   "preregistered": {
+    "metric": "gamma(ky) computed from .out.nc as 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fitted over the last 30% of the time series for each ky (robust recipe from notes/agents/03_gx_gotchas.md #2). For each special BC, delta = max_ky |gamma_BC - gamma_linked| / gamma_linked at the ky with the largest gamma.",
+    "success_rule": "delta <= 0.05 for both 'exact periodic' and 'continuous drifts' relative to 'linked', AND all three runs produce a valid .out.nc (special BCs find their gds21=0 / gbdrift0=0 cut).",
+    "fail_rule": "If delta > 0.05 for a BC, or a BC run fails/crashes on the cut, record it as a negative/positive finding: BC matters at npol=6 and the next experiment must test longer tubes.",
+    "cases": "3 linear runs, identical inputs except [Domain] boundary = linked (base) / exact periodic / continuous drifts.",
+    "error_bar": "Repeat the gamma fit with the fit window shifted by +/-10% of the time span; the spread of the three window choices is the quoted error bar on gamma. If that spread exceeds 3% of gamma, mark the case noisy."
+   },
+   "runs": [
+    {
+     "name": "w7x_lin_linked_np6",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "nky 28->8, t_max 200->120, ntheta 256->192, keep npol=6, boundary='linked', all diagnostics fields/moments/fluxes off. Purpose: cheap baseline for comparison.",
+     "est_gpu_min": 10
+    },
+    {
+     "name": "w7x_lin_experiodic_np6",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "Same cost reductions; boundary = 'exact periodic', which_crossing left at default.",
+     "est_gpu_min": 10
+    },
+    {
+     "name": "w7x_lin_contdrifts_np6",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "Same cost reductions; boundary = 'continuous drifts'.",
+     "est_gpu_min": 10
+    }
+   ],
+   "est_gpu_min_total": 30
+  },
+  {
+   "title": "E20261202-01b: W7-X linear ITG — length convergence of the linked BC (npol = 2,4,6,8)",
+   "hypothesis": "Linear ITG growth rates on W7-X with boundary='linked' are converged to ~3% by npol=6, so shorter (cheaper) tubes are not yet converged and npol=6 is a valid reference length for later BC comparisons.",
+   "motivation": "Registry is empty; this is the first experiment. Before comparing boundary conditions we must know how gamma depends on tube length at fixed BC; this establishes the reference length the BC study will be judged against, and is the cheapest possible measurement of tube-length convergence.",
+   "preregistered": {
+    "metric": "gamma(ky) from .out.nc as 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) over the last 30% of the time series (gotchas recipe #2); compare gamma_max (largest over ky) across npol values: d(npol) = |gamma(npol) - gamma(npol=8)|/gamma(npol=8).",
+    "success_rule": "d(6) <= 0.03 and d(4) reported; npol=6 confirmed as reference. Also record d(2) to quantify the short-tube error.",
+    "fail_rule": "If d(6) > 0.03, npol=6 is NOT converged; next experiment must use a longer reference tube and re-verify. If any run fails to produce .out.nc, report the failure and drop that point.",
+    "cases": "4 linear runs, boundary='linked', identical inputs except npol = 2, 4, 6, 8 (ntheta scaled with npol to keep dz similar: ntheta = 64*npol, capped at 256).",
+    "error_bar": "Gamma-fit window shifted by +/-10% of the time span; spread of three windows quoted as the error bar. If spread > 3% of gamma_max the case is marked noisy and t_max extended once."
+   },
+   "runs": [
+    {
+     "name": "w7x_lin_linked_np2",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "nky 28->8, t_max 200->120, npol=2, ntheta=128, fields/moments/fluxes off.",
+     "est_gpu_min": 5
+    },
+    {
+     "name": "w7x_lin_linked_np4",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "nky 28->8, t_max 200->120, npol=4, ntheta=256, fields/moments/fluxes off.",
+     "est_gpu_min": 8
+    },
+    {
+     "name": "w7x_lin_linked_np6",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "nky 28->8, t_max 200->120, npol=6, ntheta=256, fields/moments/fluxes off.",
+     "est_gpu_min": 12
+    },
+    {
+     "name": "w7x_lin_linked_np8",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "nky 28->8, t_max 200->120, npol=8, ntheta=256, fields/moments/fluxes off.",
+     "est_gpu_min": 18
+    }
+   ],
+   "est_gpu_min_total": 43
+  }
+ ],
+ "review": {
+  "choice": 2,
+  "decision": "approve",
+  "novelty": "Not answered in the literature found. Martin et al. 2018 (arXiv 1803.09049, cited in the research-idea note) introduced the generalized twist-and-shift BCs and Landreman et al. 2025 (arXiv 2502.11657) found only ~3-5% periodic-vs-twist-shift differences for nonlinear heat flux, but no published study provides a linear gamma(ky) vs flux-tube-length (npol) convergence map for GX on W7-X, nor the reference length that any later BC comparison needs. My searches (flux-tube BC stellarator gyrokinetic; linear ITG growth-rate convergence with flux-tube length; Landreman stellarator turbulence database) returned only tangentially related work (Ball & Brunner 2021 non-twisting tube for tokamaks, GENE-3D, W7-X global GENE simulations). This is the correct minimal prerequisite step: registry is empty and both the research idea's pre-registration item 1 (\"reference = longest tube where Q changes <5% on doubling length\") and any future BC comparison require knowing whether npol=6 is converged at the linear level.",
+  "feasibility": "Feasible and cheap. Verified against the GX repo: benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in exists with VMEC geometry (vmec_file = wout_w7x.nc), npol = 6.0, boundary = \"linked\", nkx=1 (linear), t_max=200, nky=28; changing npol and nky/t_max/diagnostics are documented input keys (docs/Inputs.rst; npol under [Geometry], boundary under [Domain]). All 4 runs are linear adiabatic-electron runs well under the 60 GPU-min cap (~43 min total). The metric (gamma(ky) from Phi2_kyt via the last-30% log-ratio fit) and the pre-registered rule (d(npol) <= 0.03 vs npol=8 reference, d(2)/d(4) recorded) are gradable directly from the .out.nc files with no judgment calls; the fit-window error bar is likewise scripted. Gotchas already cover the pitfalls (read gamma from the nc, not early log tables; diagnostics fields/moments off to avoid .big.nc; sequential runs on one GPU). One minor caveat the simulator should note: capping ntheta at 256 while scaling ntheta=64*npol means dz differs between the npol points, so the comparison mixes grid resolution with tube length; since the base case already uses ntheta=256 at npol=6 and ntheta=256 is kept for npol=6 and 8, the 4-vs-6 comparison (dz differs by ~1.5x) should be flagged if d(4) is anomalously large, i.e. treat d(4) as indicative rather than a clean convergence datum.\"",
+  "closest_prior_work": [
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Closest prior: compares flux-tube domain/BC choices and their convergence and cost; but for tokamak geometry and a non-twisting domain, not GX's linked/exact-periodic/continuous-drifts BCs on a low-shear stellarator, and not a linear gamma(ky) vs npol map in GX."
+   },
+   {
+    "title": "GENE-3D: A global gyrokinetic turbulence code for stellarators",
+    "url": "https://doi.org/10.1016/j.jcp.2020.109694",
+    "relation": "Stellarator gyrokinetics with boundary-condition handling, but global, different code; no quantified BC-vs-length accuracy/cost map for low-shear flux tubes."
+   },
+   {
+    "title": "Global gyrokinetic simulations of ITG turbulence in the magnetic configuration space of W7-X",
+    "url": "https://doi.org/10.1088/1361-6587/aba858",
+    "relation": "W7-X ITG physics, but global GENE simulations; does not address GX parallel BC choice or flux-tube-length convergence."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 2 is the better first experiment. Plan 1 compares linked vs exact periodic vs continuous drifts at fixed npol=6, but the VMEC-only BCs (exact periodic, continuous drifts) work by CUTTING the tube where gds21=0 / gbdrift0=0, which changes the effective tube length relative to the linked npol=6 run. Its delta metric therefore conflates the BC effect with the tube-length effect, and if npol=6 is not yet converged (exactly what Plan 2 measures) the Plan-1 verdict \"BCs differ\" could simply be a length artifact, or conversely two BCs could agree at an unconverged length and disagree later. Plan 2's output (the converged reference length) is a prerequisite that Plan 1, and every later BC experiment in this loop, will consume regardless of outcome; it is the logically first, cheapest (43 vs 30 GPU-min but with far more information per run) and unambiguous step, and its fail rule cleanly delegates to the next experiment. Plan 1 is a fine follow-up once the reference length from Plan 2 is known, ideally re-run with all BCs compared at that converged length.",
+  "n_searches": 3
+ },
+ "plan": {
+  "title": "E20261202-01b: W7-X linear ITG — length convergence of the linked BC (npol = 2,4,6,8)",
+  "hypothesis": "Linear ITG growth rates on W7-X with boundary='linked' are converged to ~3% by npol=6, so shorter (cheaper) tubes are not yet converged and npol=6 is a valid reference length for later BC comparisons.",
+  "motivation": "Registry is empty; this is the first experiment. Before comparing boundary conditions we must know how gamma depends on tube length at fixed BC; this establishes the reference length the BC study will be judged against, and is the cheapest possible measurement of tube-length convergence.",
+  "preregistered": {
+   "metric": "gamma(ky) from .out.nc as 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) over the last 30% of the time series (gotchas recipe #2); compare gamma_max (largest over ky) across npol values: d(npol) = |gamma(npol) - gamma(npol=8)|/gamma(npol=8).",
+   "success_rule": "d(6) <= 0.03 and d(4) reported; npol=6 confirmed as reference. Also record d(2) to quantify the short-tube error.",
+   "fail_rule": "If d(6) > 0.03, npol=6 is NOT converged; next experiment must use a longer reference tube and re-verify. If any run fails to produce .out.nc, report the failure and drop that point.",
+   "cases": "4 linear runs, boundary='linked', identical inputs except npol = 2, 4, 6, 8 (ntheta scaled with npol to keep dz similar: ntheta = 64*npol, capped at 256).",
+   "error_bar": "Gamma-fit window shifted by +/-10% of the time span; spread of three windows quoted as the error bar. If spread > 3% of gamma_max the case is marked noisy and t_max extended once."
+  },
+  "runs": [
+   {
+    "name": "w7x_lin_linked_np2",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "nky 28->8, t_max 200->120, npol=2, ntheta=128, fields/moments/fluxes off.",
+    "est_gpu_min": 5
+   },
+   {
+    "name": "w7x_lin_linked_np4",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "nky 28->8, t_max 200->120, npol=4, ntheta=256, fields/moments/fluxes off.",
+    "est_gpu_min": 8
+   },
+   {
+    "name": "w7x_lin_linked_np6",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "nky 28->8, t_max 200->120, npol=6, ntheta=256, fields/moments/fluxes off.",
+    "est_gpu_min": 12
+   },
+   {
+    "name": "w7x_lin_linked_np8",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "nky 28->8, t_max 200->120, npol=8, ntheta=256, fields/moments/fluxes off.",
+    "est_gpu_min": 18
+   }
+  ],
+  "est_gpu_min_total": 43
+ },
+ "preregistered": {
+  "metric": "gamma(ky) from .out.nc as 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) over the last 30% of the time series (gotchas recipe #2); compare gamma_max (largest over ky) across npol values: d(npol) = |gamma(npol) - gamma(npol=8)|/gamma(npol=8).",
+  "success_rule": "d(6) <= 0.03 and d(4) reported; npol=6 confirmed as reference. Also record d(2) to quantify the short-tube error.",
+  "fail_rule": "If d(6) > 0.03, npol=6 is NOT converged; next experiment must use a longer reference tube and re-verify. If any run fails to produce .out.nc, report the failure and drop that point.",
+  "cases": "4 linear runs, boundary='linked', identical inputs except npol = 2, 4, 6, 8 (ntheta scaled with npol to keep dz similar: ntheta = 64*npol, capped at 256).",
+  "error_bar": "Gamma-fit window shifted by +/-10% of the time span; spread of three windows quoted as the error bar. If spread > 3% of gamma_max the case is marked noisy and t_max extended once."
+ },
+ "jobs": [],
+ "verifier": null,
+ "results": {
+  "summary": "NOT COMPUTED — no data exists. The approved plan E20261202-01b (W7-X linear ITG linked-BC tube-length convergence, npol=2,4,6,8) was never executed: the simulator queued no jobs (registry status \"no_jobs\", verifier output {\"jobs\": []}), and the GPU instance is currently unreachable because the GX build failed during instance setup (rc=100). The build error is an apt packaging conflict: held packages libnccl-dev/libnccl2 required upgrading together with the gcc-11 set, and apt aborted with \"E: Held packages were changed and -y was used without --allow-change-held-packages\". Consequently there are no .out.nc files, and the pre-registered metric — d(npol) = |gamma(npol) - gamma(npol=8)| / gamma(npol=8), with gamma from 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) over the last 30% of the time series — cannot be computed. I did not fabricate numbers, and the pre-registered rule was not modified. Recommendation: fix the GX build (allow held-package changes or pin NCCL versions), then re-run the queued plan unchanged; the plan itself is sound and consumes only ~43 GPU-min. I logged a note (notes/agents/analyst/001_gpu_instance_can_fail_to_boot_on_gx_build_error_.md) so later agents check gx_exec connectivity early.",
+  "numbers": {
+   "budget_left_usd": 4.59,
+   "delta_np2": null,
+   "delta_np4": null,
+   "delta_np6": null,
+   "error": "no data",
+   "jobs": [],
+   "reason": "GPU instance unavailable: GX build failed (rc=100) with apt held-packages error: 'E: Held packages were changed and -y was used without --allow-change-held-packages' (held libnccl-dev/libnccl2 vs gcc-11 upgrade set). Simulator queued no jobs; no .out.nc files exist to fit gamma(ky) from.",
+   "status": "not_computed"
+  }
+ },
+ "verdict": {
+  "status": "failed",
+  "summary": "Experiment never ran: the simulator queued no jobs and the GPU instance is down because the GX image build failed at apt (rc=100, \"E: Held packages were changed and -y was used without --allow-change-held-packages\" — held libnccl-dev/libnccl2 vs the gcc-11 upgrade set). No .out.nc files exist; the pre-registered metric d(npol) is uncomputable. Confirmed independently by the auditor: gx_exec returns the same build error and /workspace/agent_runs contains no job outputs. The pre-registered rule was not modified and no numbers were fabricated.",
+  "checks": [
+   {
+    "check": "jobs required by the rule ran and passed the verifier",
+    "passed": false,
+    "evidence": "verifier output {\"jobs\": []}; registry status \"no_jobs\"; no /workspace/agent_runs/E20261202-01/* directories"
+   },
+   {
+    "check": "analyst numbers consistent with verifier output",
+    "passed": true,
+    "evidence": "analyst reported no numbers (delta_* = null, status not_computed), matching empty verifier output; auditor reproduced the same gx_exec build error"
+   },
+   {
+    "check": "metric computed as pre-registered",
+    "passed": false,
+    "evidence": "metric could not be computed at all; no thresholds changed, no cases dropped silently, but success rule is untestable without data"
+   },
+   {
+    "check": "error bar adequate",
+    "passed": false,
+    "evidence": "no data to form error bars (3-window spread)"
+   }
+  ],
+  "lessons": [
+   "GPU instances can fail to boot when the GX build fails; check gx_exec connectivity FIRST (one cheap call) before queuing jobs, so a dead instance does not burn the whole loop.",
+   "Build failure mode: apt held packages libnccl-dev/libnccl2 conflict with the gcc-11 upgrade set; fix by re-running apt with --allow-change-held-packages (or pinning NCCL versions) in the instance setup script.",
+   "The approved plan E20261202-01b is sound (~43 GPU-min, 4 runs) and unmodified; re-queue it unchanged once the instance builds."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261202-01-planner-f222b2",
+   "role": "planner",
+   "duration_s": 16.3,
+   "usd_total": 0.0161,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261202-01-reviewer-ee8add",
+   "role": "reviewer",
+   "duration_s": 20.8,
+   "usd_total": 0.01821,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261202-01-simulator-89bc26",
+   "role": "simulator",
+   "duration_s": 137.7,
+   "usd_total": 0.01652,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261202-01-analyst-4b154f",
+   "role": "analyst",
+   "duration_s": 5.9,
+   "usd_total": 0.00365,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261202-01-auditor-c369fc",
+   "role": "auditor",
+   "duration_s": 6.2,
+   "usd_total": 0.00417,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-02T03:59:45+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-02T04:00:22+00:00",
+   "msg": "approved: E20261202-01b: W7-X linear ITG — length convergence of the linked BC (npol = 2,4,6,8)"
+  },
+  {
+   "t": "2026-12-02T04:02:40+00:00",
+   "msg": "simulator queued no job"
+  },
+  {
+   "t": "2026-12-02T04:02:52+00:00",
+   "msg": "verdict: failed"
+  }
+ ],
+ "cost_usd_day_so_far": {
+  "llm": 0.1176,
+  "web": 0.015,
+  "reranker": 0.0007,
+  "gpu_live": 0.0066
+ }
+}

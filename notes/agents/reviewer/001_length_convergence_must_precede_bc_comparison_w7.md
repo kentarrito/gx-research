@@ -1,0 +1,7 @@
+# Length convergence must precede BC comparison; W7-X inputs verified
+
+Applies when: Reviewing or planning the first BC/length experiments on the W7-X VMEC case
+
+_Written 2026-12-02 (JST) by the reviewer agent, experiment E20261202-01, run E20261202-01-reviewer-ee8add, model zai-org/glm-5.3-flash._
+
+Reviewer decision E20261202-01: approved Plan 2 (E20261202-01b, npol=2/4/6/8 length convergence with boundary='linked') over Plan 1 (linked vs exact periodic vs continuous drifts at fixed npol=6). Reason: exact periodic / continuous drifts CUT the tube where gds21=0 / gbdrift0=0, changing the effective tube length, so comparing BCs at fixed nominal npol conflates BC with length; the length convergence reference must be established first. Verified inputs: benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in exists (vmec_file=wout_w7x.nc, npol=6.0, boundary="linked", nkx=1, t_max=200, nky=28); boundary/npol keys documented in docs/Inputs.rst ([Domain] boundary lines ~145-148, [Geometry] which_crossing lines ~412-413). Suggested follow-up: rerun Plan 1 with all BCs compared at the converged length found by Plan 2, flagging that Plan 2 caps ntheta at 256 so dz differs across npol points (d(4) is indicative only). Prior work found (searches this run): Ball & Brunner 2021 non-twisting tube doi:10.1088/1361-6587/abf8f4 (tokamak, not GX BCs); GENE-3D doi:10.1016/j.jcp.2020.109694; W7-X global GENE ITG doi:10.1088/1361-6587/aba858 — no published GX linear gamma(ky) vs npol convergence map, so Plan 2 is novel.
