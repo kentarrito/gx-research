@@ -1,0 +1,644 @@
+{
+ "id": "E20261203-05",
+ "date_jst": "2026-12-03",
+ "loop": 5,
+ "goal": "Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU\ncost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX\n3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the\nmagnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the\nboundary condition. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-03T06:43:06+00:00",
+ "plans": [
+  {
+   "title": "W7-X linear ITG: forced-periodic BC length scan (npol = 4, 6, 8, dz fixed) — does 'periodic' converge at a shorter, cheaper tube than linked?",
+   "hypothesis": "The forced-periodic BC converges in tube length faster than linked twist-and-shift: with dz held fixed (ntheta = 48*npol), d_periodic(8) = |gamma_per(npol=8) - gamma_per(npol=10)| / gamma_per(npol=10) <= 3% across the band ky in [0.3, 1.6] (gamma growing, excluding non-growing ky<=0.2), whereas the linked BC needed npol=10 (d_linked(8 vs 12) = 4.46%, E20261203-02). If supported, 'periodic' gives converged linear ITG gamma at npol=8 (~300 GPU-s, ~40% cheaper than the npol=10 linked reference), which is the cost-saving BC choice for low-shear linear scans.",
+   "motivation": "E20261203-03 established that at the converged linked reference length (npol=10, ntheta=480, dz fixed) 'periodic' agrees with linked to 0.26% (best of all BCs), and E20261203-02/03-01 established npol=10 as the converged linked reference with the band edge ky=0.3-0.9 as the only sensitive region. But the LENGTH convergence of the periodic BC itself has never been measured: E20261202-04's length scan used fixed ntheta (dz confounded, gotcha 13) and only tested continuous drifts, and E20261203-03 tested periodic at one length only. If periodic converges by npol=8 or 6, the whole low-shear linear program can run ~40-60% cheaper than the linked npol=10 reference. This directly builds the cost/accuracy map the research idea asks for.",
+   "preregistered": {
+    "metric": "From each run's job.out.nc, gamma(ky) = 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fit over the last 30% of output times for each unstable ky; d_periodic(np) = |gamma_per(np) - gamma_per(10)| / gamma_per(10) per ky, using the archived E20261203-03 periodic npol=10 result (ntheta=480, dz fixed) as reference.",
+    "success_rule": "d_periodic(8) <= 3% for ALL ky in [0.3, 1.6] with growing gamma (report d(6) and d(4) as descriptive data; also report the 3-window fit sensitivity as error bar).",
+    "fail_rule": "If d_periodic(8) > 3% at any ky in [0.3, 1.6], the hypothesis is refuted: periodic does not converge faster than linked, and npol=10 remains the minimum cheap reference length for all BCs. If d_periodic(6) <= 3% as well, note the stronger result descriptively.",
+    "cases": "band-edge and mid-band ky 0.3-1.6 where length convergence is sensitive (E20261203-01/02); ky<=0.2 excluded (non-growing modes, E20261203-02 lesson).",
+    "error_bar": "Fit error bar from repeating the last-30% fit with 3 window offsets (as in E20261203-03): expected <0.5%, far below the 3% threshold; report max spread across windows."
+   },
+   "runs": [
+    {
+     "name": "per_npol4",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"periodic\"; npol = 4.0; ntheta = 192 (48*npol, dz fixed); fields=false; vmec_file = /workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc (absolute path, gotcha 12)",
+     "est_gpu_min": 4
+    },
+    {
+     "name": "per_npol6",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"periodic\"; npol = 6.0; ntheta = 288; fields=false; absolute vmec_file",
+     "est_gpu_min": 5
+    },
+    {
+     "name": "per_npol8",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"periodic\"; npol = 8.0; ntheta = 384; fields=false; absolute vmec_file",
+     "est_gpu_min": 7
+    }
+   ],
+   "est_gpu_min_total": 16
+  },
+  {
+   "title": "W7-X linear ITG: does 'fix aspect' stay linked-accurate and length-converged at npol=8 (ntheta=384, dz fixed)?",
+   "hypothesis": "The 'fix aspect' BC (cut where y0/x0 hits its target, then generalized twist-and-shift), which agreed with linked npol=10 to 0.55% at the reference length (E20261203-03), is itself length-converged to <=3% at npol=8: d_fa(8) = |gamma_fa(npol=8) - gamma_fa(npol=10)| / gamma_fa(npol=10) <= 3% for all growing ky in [0.3, 1.6], with dz held fixed (ntheta = 48*npol). If supported, fix aspect is a validated cheaper alternative (npol=8, ~350 GPU-s) to the npol=10 linked reference.",
+   "motivation": "E20261203-03/03-04 left two BCs validated at the reference length ('periodic' 0.26%, 'fix aspect' 0.55% vs linked) but the length convergence of neither has been measured at fixed dz (the only prior length scan, E20261202-04, was flawed by gotcha 13 and only covered linked + continuous drifts). Plan 1 of this loop covers 'periodic'; this alternative covers 'fix aspect', which unlike plain periodic keeps a generalized twist-and-shift connection and is therefore the more physically motivated cheap option for later nonlinear work. Either plan fills the same gap in the cost/accuracy map; running both in one experiment is unnecessary since they are independent checks of the same question.",
+   "preregistered": {
+    "metric": "From each run's job.out.nc, gamma(ky) = 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fit over the last 30% of output times; d_fa(np) = |gamma_fa(np) - gamma_fa(10)|/gamma_fa(10) per ky, using the archived E20261203-03 fix-aspect npol=10 result (ntheta=480, dz fixed) as reference.",
+    "success_rule": "d_fa(8) <= 3% for ALL ky in [0.3, 1.6] with growing gamma; report d(6) descriptively.",
+    "fail_rule": "If d_fa(8) > 3% at any ky in [0.3, 1.6], hypothesis refuted: npol=10 remains the minimum validated length for fix aspect and no cost saving is established for this BC.",
+    "cases": "ky 0.3-1.6 band including the sensitive band edge 0.3-0.9 (E20261203-01/02); ky<=0.2 excluded (non-growing).",
+    "error_bar": "3-window fit sensitivity on the last-30% fit (expected <0.5%, per E20261203-03/04 experience); report max spread."
+   },
+   "runs": [
+    {
+     "name": "fa_npol6",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"fix aspect\"; npol = 6.0; ntheta = 288 (48*npol, dz fixed); fields=false; vmec_file = /workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc (absolute path, gotcha 12)",
+     "est_gpu_min": 5
+    },
+    {
+     "name": "fa_npol8",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"fix aspect\"; npol = 8.0; ntheta = 384; fields=false; absolute vmec_file",
+     "est_gpu_min": 7
+    }
+   ],
+   "est_gpu_min_total": 12
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Prior literature (Martin et al 2018 PPCF on the generalized twist-and-shift/cutting BCs for low shear; Faber et al 2018 JPP on multi-turn domains needed for low-shear stellarator ITG; Sanchez et al 2021 NF on flux-tube vs full-flux-surface W7-X domains) establishes that tube length matters at low shear and motivates the question, but none measures the length convergence of GX's 'forced periodic' BC at fixed dz on W7-X, nor compares its converged length against the linked BC's. Within this loop, E20261203-03 tested periodic only at npol=10 (one length) and E20261202-04's earlier length scan was confounded (gotcha 13). The dz-fixed length scan of the periodic BC is genuinely new and fills the cost/accuracy map the research idea asks for.",
+  "feasibility": "",
+  "closest_prior_work": [
+   {
+    "title": "The parallel boundary condition for turbulence simulations in low magnetic shear devices",
+    "url": "https://doi.org/10.1088/1361-6587/aad38a",
+    "relation": "introduced the generalized twist-and-shift / cutting BCs for low-shear devices that GX's 'linked' and 'fix aspect' implement; does not measure length convergence of GX's 'periodic' BC on W7-X"
+   },
+   {
+    "title": "Stellarator microinstabilities and turbulence at low magnetic shear",
+    "url": "https://doi.org/10.1017/s0022377818001022",
+    "relation": "shows multi-turn domains are needed to resolve low-shear stellarator ITG eigenmodes (HSX), motivating the npol scan, but for GS2/other BCs, not GX forced-periodic length convergence"
+   },
+   {
+    "title": "Gyrokinetic simulations in stellarators using different computational domains",
+    "url": "https://doi.org/10.1088/1741-4326/ac2a87",
+    "relation": "compares flux-tube vs full-flux-surface vs global domains (EUTERPE/GENE/stella) on W7-X with adiabatic electrons; does not address GX's BC options or dz-fixed tube-length convergence cost"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Both plans address the same gap (length convergence of the two BCs validated at the reference length) and are independently feasible and gradable; Plan 1 is preferred because (a) 'periodic' showed the best agreement with linked at the converged length (0.26% vs 0.55% for fix aspect), so it is the most promising cheap BC and testing its convergence first maximizes expected cost saving; (b) it includes an extra npol=4 point (3 runs vs 2), giving a fuller convergence curve at modest extra cost (~16 vs ~12 GPU-min), which makes the descriptive d(6)/d(4) data more useful for choosing a minimum cheap length; (c) 'periodic' has no cutting machinery, so it is the simplest BC to validate for later linear scans. Plan 2 (fix aspect) remains a good follow-up if Plan 1's periodic result refutes the faster-convergence hypothesis.",
+  "n_searches": 1
+ },
+ "plan": {
+  "title": "W7-X linear ITG: forced-periodic BC length scan (npol = 4, 6, 8, dz fixed) — does 'periodic' converge at a shorter, cheaper tube than linked?",
+  "hypothesis": "The forced-periodic BC converges in tube length faster than linked twist-and-shift: with dz held fixed (ntheta = 48*npol), d_periodic(8) = |gamma_per(npol=8) - gamma_per(npol=10)| / gamma_per(npol=10) <= 3% across the band ky in [0.3, 1.6] (gamma growing, excluding non-growing ky<=0.2), whereas the linked BC needed npol=10 (d_linked(8 vs 12) = 4.46%, E20261203-02). If supported, 'periodic' gives converged linear ITG gamma at npol=8 (~300 GPU-s, ~40% cheaper than the npol=10 linked reference), which is the cost-saving BC choice for low-shear linear scans.",
+  "motivation": "E20261203-03 established that at the converged linked reference length (npol=10, ntheta=480, dz fixed) 'periodic' agrees with linked to 0.26% (best of all BCs), and E20261203-02/03-01 established npol=10 as the converged linked reference with the band edge ky=0.3-0.9 as the only sensitive region. But the LENGTH convergence of the periodic BC itself has never been measured: E20261202-04's length scan used fixed ntheta (dz confounded, gotcha 13) and only tested continuous drifts, and E20261203-03 tested periodic at one length only. If periodic converges by npol=8 or 6, the whole low-shear linear program can run ~40-60% cheaper than the linked npol=10 reference. This directly builds the cost/accuracy map the research idea asks for.",
+  "preregistered": {
+   "metric": "From each run's job.out.nc, gamma(ky) = 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fit over the last 30% of output times for each unstable ky; d_periodic(np) = |gamma_per(np) - gamma_per(10)| / gamma_per(10) per ky, using the archived E20261203-03 periodic npol=10 result (ntheta=480, dz fixed) as reference.",
+   "success_rule": "d_periodic(8) <= 3% for ALL ky in [0.3, 1.6] with growing gamma (report d(6) and d(4) as descriptive data; also report the 3-window fit sensitivity as error bar).",
+   "fail_rule": "If d_periodic(8) > 3% at any ky in [0.3, 1.6], the hypothesis is refuted: periodic does not converge faster than linked, and npol=10 remains the minimum cheap reference length for all BCs. If d_periodic(6) <= 3% as well, note the stronger result descriptively.",
+   "cases": "band-edge and mid-band ky 0.3-1.6 where length convergence is sensitive (E20261203-01/02); ky<=0.2 excluded (non-growing modes, E20261203-02 lesson).",
+   "error_bar": "Fit error bar from repeating the last-30% fit with 3 window offsets (as in E20261203-03): expected <0.5%, far below the 3% threshold; report max spread across windows."
+  },
+  "runs": [
+   {
+    "name": "per_npol4",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "boundary = \"periodic\"; npol = 4.0; ntheta = 192 (48*npol, dz fixed); fields=false; vmec_file = /workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc (absolute path, gotcha 12)",
+    "est_gpu_min": 4
+   },
+   {
+    "name": "per_npol6",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "boundary = \"periodic\"; npol = 6.0; ntheta = 288; fields=false; absolute vmec_file",
+    "est_gpu_min": 5
+   },
+   {
+    "name": "per_npol8",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "boundary = \"periodic\"; npol = 8.0; ntheta = 384; fields=false; absolute vmec_file",
+    "est_gpu_min": 7
+   }
+  ],
+  "est_gpu_min_total": 16
+ },
+ "preregistered": {
+  "metric": "From each run's job.out.nc, gamma(ky) = 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fit over the last 30% of output times for each unstable ky; d_periodic(np) = |gamma_per(np) - gamma_per(10)| / gamma_per(10) per ky, using the archived E20261203-03 periodic npol=10 result (ntheta=480, dz fixed) as reference.",
+  "success_rule": "d_periodic(8) <= 3% for ALL ky in [0.3, 1.6] with growing gamma (report d(6) and d(4) as descriptive data; also report the 3-window fit sensitivity as error bar).",
+  "fail_rule": "If d_periodic(8) > 3% at any ky in [0.3, 1.6], the hypothesis is refuted: periodic does not converge faster than linked, and npol=10 remains the minimum cheap reference length for all BCs. If d_periodic(6) <= 3% as well, note the stronger result descriptively.",
+  "cases": "band-edge and mid-band ky 0.3-1.6 where length convergence is sensitive (E20261203-01/02); ky<=0.2 excluded (non-growing modes, E20261203-02 lesson).",
+  "error_bar": "Fit error bar from repeating the last-30% fit with 3 window offsets (as in E20261203-03): expected <0.5%, far below the 3% threshold; report max spread across windows."
+ },
+ "jobs": [
+  {
+   "job": "per_npol4",
+   "est_min": 4.0,
+   "dir": "/workspace/agent_runs/E20261203-05/per_npol4",
+   "submitted": "2026-12-03T06:48:46+00:00",
+   "by_run": "E20261203-05-simulator-6b7ba3",
+   "reserved_usd": 0.0257,
+   "status": "ok",
+   "gpu_s": 195
+  },
+  {
+   "job": "per_npol6",
+   "est_min": 5.0,
+   "dir": "/workspace/agent_runs/E20261203-05/per_npol6",
+   "submitted": "2026-12-03T06:48:56+00:00",
+   "by_run": "E20261203-05-simulator-6b7ba3",
+   "reserved_usd": 0.0321,
+   "status": "ok",
+   "gpu_s": 281
+  },
+  {
+   "job": "per_npol8",
+   "est_min": 7.0,
+   "dir": "/workspace/agent_runs/E20261203-05/per_npol8",
+   "submitted": "2026-12-03T06:49:06+00:00",
+   "by_run": "E20261203-05-simulator-6b7ba3",
+   "reserved_usd": 0.045,
+   "status": "ok",
+   "gpu_s": 356
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261203-05",
+  "n_jobs": 3,
+  "n_ok": 3,
+  "gpu_s_total": 832,
+  "jobs": [
+   {
+    "job": "per_npol4",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 195,
+    "n_times": 333,
+    "t_end": 200.0037967677435,
+    "linear": {
+     "gamma_total": 0.2433614803967033,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      -0.0009377441667114251,
+      0.02258976142465651,
+      0.038571791923547566,
+      0.05709459657192471,
+      0.07696380872466704,
+      0.09740122847919154,
+      0.1181969841621559,
+      0.13277219893588557,
+      0.14864397392718237,
+      0.17476562491012163,
+      0.19878882454004682,
+      0.21805542613982168,
+      0.23182905536766613,
+      0.24022001397170015,
+      0.24415533201289535,
+      0.24466515190381244,
+      0.2423517745869418,
+      0.23779792718916262,
+      0.2317934139745728,
+      0.22502518419425938,
+      0.21799504807589012,
+      0.2111495202201225,
+      0.204931753742435,
+      0.19973451164794453,
+      0.1958331140481003,
+      0.19334719121448546,
+      0.1922475995531085
+     ],
+     "gamma_max": 0.24466515190381244,
+     "ky_at_max": 1.600000023841858
+    },
+    "status": "ok"
+   },
+   {
+    "job": "per_npol6",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 281,
+    "n_times": 344,
+    "t_end": 200.0014954689548,
+    "linear": {
+     "gamma_total": 0.2433610600443468,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.006974356050178479,
+      0.029790937583322734,
+      0.04345734470052371,
+      0.055352023384074765,
+      0.07664762347485927,
+      0.09598161820077535,
+      0.11594271426190475,
+      0.13886975648709754,
+      0.15055355643743457,
+      0.17475990546977194,
+      0.19878851721414653,
+      0.21805534442759958,
+      0.23182916337929255,
+      0.24022025694030555,
+      0.2441559001948932,
+      0.2446659046790601,
+      0.24235249870875086,
+      0.23779822576889625,
+      0.2317933003268384,
+      0.22502457156317915,
+      0.21799426566448654,
+      0.21114893342078525,
+      0.20493109302109067,
+      0.19973394697251012,
+      0.19583257285693423,
+      0.19334630697379596,
+      0.19224647482026638
+     ],
+     "gamma_max": 0.2446659046790601,
+     "ky_at_max": 1.600000023841858
+    },
+    "status": "ok"
+   },
+   {
+    "job": "per_npol8",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 356,
+    "n_times": 349,
+    "t_end": 200.00097268978902,
+    "linear": {
+     "gamma_total": 0.24336303781147203,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.0022791035480709985,
+      0.022547615194285487,
+      0.038906514078537194,
+      0.05364639619351485,
+      0.07626173635339231,
+      0.10066646273842292,
+      0.1211839812830555,
+      0.14224736309051297,
+      0.15960021262666185,
+      0.1747379681232289,
+      0.1987862435169139,
+      0.21805513959983766,
+      0.23182899182586506,
+      0.24021984462862947,
+      0.2441551644387736,
+      0.24466509831541183,
+      0.24235185296649314,
+      0.2377979919889669,
+      0.23179356034355492,
+      0.22502542445863083,
+      0.217995792670039,
+      0.2111508992810532,
+      0.2049336217591346,
+      0.19973674201719965,
+      0.19583535997773607,
+      0.1933490528781866,
+      0.19224879774097448
+     ],
+     "gamma_max": 0.24466509831541183,
+     "ky_at_max": 1.600000023841858
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "Pre-registered metric d_periodic(npol) = |gamma_per(np) - gamma_per(10)|/gamma_per(10) per ky, using the archived E20261203-03 periodic npol=10 run (ntheta=480, dz fixed) as reference, gamma from last-30% fit of Phi2_kyt. All 3 jobs passed the verifier (3/3 ok, 832 GPU-s total; per_npol4 195 s, per_npol6 281 s, per_npol8 356 s).\n\nRESULT: Hypothesis REFUTED by the pre-registered success rule. d_periodic(8) max = 3.15% at ky=0.4, which exceeds the 3% threshold (d3win check 3.17%, error bar from 3-window fit spread max 0.59%, so the excess is real, not fit noise). d(6) = 11.25% max (ky=0.3), d(4) = 9.78% max (ky=0.4) — deviations are confined to ky=0.3-0.9 (band edge / low-ky half of the band); for ky>=1.0 all lengths agree to <0.03%.\n\nNuance: periodic at npol=8 (3.15%) is not dramatically better than linked at npol=8 vs its converged reference (linked d(8 vs 12) = 4.46%, E20261203-02), and 'periodic' does NOT converge in tube length faster than 'linked'. Per the fail rule: npol=10 remains the minimum cheap reference length for all BCs in the band-edge-sensitive ky range. However, if only ky>=1.0 matters, npol=4 periodic is already converged (<0.04%). No failed or suspicious jobs.",
+  "numbers": {
+   "reference": {
+    "source": "E20261203-03 job w7x_lin_npol10_periodic/job.out.nc (ntheta=480, dz fixed), gamma = 0.5*ln(Phi2_kyt[i2]/Phi2_kyt[i1])/(t2-t1), i1=int(0.7*Nt), i2=Nt-1, per ky",
+    "gamma_ref_ky0.3_to_1.6": [
+     0.039061,
+     0.052009,
+     0.076967,
+     0.10102,
+     0.121556,
+     0.142696,
+     0.161891,
+     0.174721,
+     0.198781,
+     0.218055,
+     0.231829,
+     0.24022,
+     0.244156,
+     0.244666
+    ]
+   },
+   "per_npol4": {
+    "gpu_s": 195,
+    "d_last30_max": 0.0978,
+    "ky_at_max": 0.4,
+    "errbar_max_3win": 0.0066,
+    "d_per_ky_0.3_to_1.6": [
+     0.0125,
+     0.0978,
+     4e-05,
+     0.0358,
+     0.0276,
+     0.0695,
+     0.0818,
+     0.0003,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "per_npol6": {
+    "gpu_s": 281,
+    "d_last30_max": 0.1125,
+    "ky_at_max": 0.3,
+    "errbar_max_3win": 0.0349,
+    "d_per_ky_0.3_to_1.6": [
+     0.1125,
+     0.0643,
+     0.0041,
+     0.0499,
+     0.0462,
+     0.0268,
+     0.07,
+     0.0002,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "per_npol8": {
+    "gpu_s": 356,
+    "d_last30_max": 0.0315,
+    "ky_at_max": 0.4,
+    "errbar_max_3win": 0.0059,
+    "d_per_ky_0.3_to_1.6": [
+     0.004,
+     0.0315,
+     0.0092,
+     0.0035,
+     0.0031,
+     0.0031,
+     0.0142,
+     0.0001,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "verifier": {
+    "n_ok": 3,
+    "n_jobs": 3,
+    "gpu_s_total": 832
+   },
+   "band_rule": "ky in [0.3, 1.6] with growing gamma (all 14 ky points grow); ky<=0.2 excluded per pre-registration",
+   "comparison": {
+    "d_linked_8_vs_12": 0.0446,
+    "d_periodic_8_vs_10": 0.0315,
+    "d_periodic_6_vs_10": 0.1125,
+    "d_periodic_4_vs_10": 0.0978
+   },
+   "script": "/workspace/agent_runs/E20261203-05/analysis.py; full table /workspace/agent_runs/E20261203-05/metrics.json"
+  }
+ },
+ "verdict": {
+  "status": "refuted",
+  "summary": "Hypothesis refuted by the pre-registered rule: d_periodic(8) = 3.15% at ky=0.4 exceeds the 3% threshold (all 14 band ky points grow, none dropped). d(6)=11.25%, d(4)=9.78%. The 3-window fit error bar (max 0.59%) is far below the 0.15% excess, so the violation is real. Deviations are confined to ky=0.3-0.9; for ky>=1.0 all lengths agree to <0.04%. Verifier 3/3 ok; spot-check reproduced gamma(0.4)=0.053646396 for per_npol8 and d=3.147% exactly. Per the fail rule, npol=10 remains the minimum cheap reference length for all BCs; periodic's convergence is not faster than linked's (3.15% vs 4.46% at npol=8 vs reference).",
+  "checks": [
+   {
+    "check": "all jobs needed by the rule passed the verifier",
+    "passed": true,
+    "evidence": "3/3 ok (per_npol4/6/8), finite Phi2_kyt, no log errors, 832 GPU-s total"
+   },
+   {
+    "check": "spot-check of metric vs raw netCDF",
+    "passed": true,
+    "evidence": "Recomputed per_npol8 gamma(ky=0.4) = 0.05364639619351485 exactly matches analyst; reference E20261203-03 npol=10 periodic gamma(0.4) = 0.05200946 gives d = 3.147% = analyst's 3.15%"
+   },
+   {
+    "check": "metric computed as pre-registered (last-30% fit, ref = archived E20261203-03 periodic npol=10, band ky 0.3-1.6 growing)",
+    "passed": true,
+    "evidence": "analysis.py implements i1=int(0.7*N), i2=N-1, gref from the archived npol=10 periodic run, band filter ky in [0.299,1.601] with gref>0; no threshold change, no dropped cases"
+   },
+   {
+    "check": "success rule satisfied",
+    "passed": false,
+    "evidence": "d_periodic(8) max = 3.15% at ky=0.4 > 3% threshold; d(6)=11.25%, d(4)=9.78%"
+   },
+   {
+    "check": "error bar adequate for the 3% threshold",
+    "passed": true,
+    "evidence": "3-window fit spread max 0.59% (npol8), well below 3%; the 0.15% excess is real"
+   }
+  ],
+  "lessons": [
+   "'periodic' does NOT converge faster in tube length than 'linked' on W7-X: npol=8 still misses by 3.15% at ky=0.4 vs npol=10; npol=10 remains the minimum reference length for all BCs at low shear (band-edge ky 0.3-0.9 is the sensitive region; ky>=1.0 is converged even at npol=4).",
+   "Cost/accuracy tradeoff: per_npol4 195 GPU-s, per_npol6 281, per_npol8 356, per_npol10 ~ (ref) — but only the low-ky end pays the convergence cost; ky-resolved designs can use short tubes for ky>=1.0.",
+   "Gotcha: when recomputing the fit window on the reference run, use its own N (368), not the new run's N — indexing the reference with another run's int(0.7*N) gives a wrong gamma (0.05227 vs 0.05201) and could flip a borderline verdict."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261203-05-planner-dea7fb",
+   "role": "planner",
+   "duration_s": 75.6,
+   "usd_total": 0.13031,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-05-reviewer-d103d5",
+   "role": "reviewer",
+   "duration_s": 114.8,
+   "usd_total": 0.20118,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-05-planner_r2-11ff98",
+   "role": "planner",
+   "duration_s": 82.4,
+   "usd_total": 0.09631,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-05-reviewer_r2-2a6077",
+   "role": "reviewer",
+   "duration_s": 43.5,
+   "usd_total": 0.04268,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-05-simulator-6b7ba3",
+   "role": "simulator",
+   "duration_s": 48.1,
+   "usd_total": 0.02791,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-05-analyst-9336f1",
+   "role": "analyst",
+   "duration_s": 92.8,
+   "usd_total": 0.11541,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-05-auditor-7a5a97",
+   "role": "auditor",
+   "duration_s": 74.0,
+   "usd_total": 0.07893,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-03T06:43:06+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-03T06:46:16+00:00",
+   "msg": "plans rejected"
+  },
+  {
+   "t": "2026-12-03T06:48:22+00:00",
+   "msg": "approved: W7-X linear ITG: forced-periodic BC length scan (npol = 4, 6, 8, dz fixed) — does 'periodic' converge at a shorter, cheaper tube than linked?"
+  },
+  {
+   "t": "2026-12-03T07:05:54+00:00",
+   "msg": "verdict: refuted"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.19266666666666668,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796270082",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "llm": 0.6688,
+  "reranker": 2.3895,
+  "web": 0.005,
+  "gpu_live": 0.6457
+ },
+ "outcome": "RESULT (hypothesis refuted, meaningful negative)"
+}
