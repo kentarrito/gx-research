@@ -1,0 +1,98 @@
+{
+ "id": "E20261204-01",
+ "date_jst": "2026-12-04",
+ "loop": 1,
+ "goal": "Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU\ncost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX\n3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the\nmagnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the\nboundary condition. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "rejected",
+ "created": "2026-12-03T21:15:23+00:00",
+ "plans": [
+  {
+   "title": "W7-X linear ITG with nkx=8: does kx-linking change the BC comparison? (linked vs periodic at npol=10, dz fixed)",
+   "hypothesis": "All prior BC comparisons used nkx=1 (only kx=0), which cannot test the twist-and-shift kx coupling — the core physics distinguishing 'linked' from 'periodic' (gotcha 14). With nkx=8 (kx modes initialized via a random-phase density perturbation), the linear ITG spectrum at the converged reference length (npol=10, ntheta=480, dz fixed) is dominated by the same kx=0 eigenmode, so gamma(ky) from the kx-summed Phi2_kyt agrees between boundary='linked' and boundary='periodic' to <=5% across the growing band ky in [0.3,1.6]; a violation >5% would show that kx-linking matters even linearly and that nkx=1 BC comparisons were incomplete.",
+   "motivation": "E20261203-03 established BC deltas (periodic 0.26%, fix_aspect 0.55%, exact periodic 36.7%) but only at nkx=1, where twist-and-shift does no kx-linking — the BCs differ only via the tube cut. Before extending to other geometries or nonlinear runs, the minimal missing check is whether the nkx=1 conclusion survives with multiple kx modes. This is a cheap 2-run linear experiment directly on the established npol=10 reference.",
+   "preregistered": {
+    "metric": "Per ky in the growing band [0.3,1.6], gamma from the last-30% fit of 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) summed over kx (i.e. Phi2_kyt summed over the kx index at fixed ky before the log-fit; also report the dominant kx mode per ky). Metric: Delta_nkx8 = max_{ky in [0.3,1.6]} |gamma_linked - gamma_periodic| / gamma_linked at npol=10, ntheta=480.",
+    "success_rule": "SUCCESS if Delta_nkx8 <= 5% (nkx=1 conclusion extends to kx-resolved linear runs).",
+    "fail_rule": "FAIL (hypothesis refuted) if Delta_nkx8 > 5% at any band ky; report the ky and dominant kx of the violating mode. If either run fails the verifier (no .out.nc), the experiment is inconclusive.",
+    "cases": "2 runs, both from benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in, vmec_file absolute path /workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc, fields=false, moments=false: (1) link_nkx8: boundary='linked', npol=10.0, ntheta=480, nkx=8; (2) per_nkx8: boundary='periodic', npol=10.0, ntheta=480, nkx=8. Other parameters unchanged (t_max=200, nky=28). If the verifier shows the kx>0 modes are non-growing artifacts, report them but base the metric on the growing band as pre-registered.",
+    "error_bar": "3-window fit sensitivity (max spread over last-30%/mid/first-of-last-50% windows), expected <0.6% based on E20261203-03/-05; require <1% for grading. No stochastic-seed rep needed: growth rates are eigenvalue-like and prior runs reproduced to <0.3%."
+   },
+   "runs": [
+    {
+     "name": "link_nkx8",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary='linked'; npol=10.0; ntheta=480; nkx=8; vmec_file=/workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc; fields=false; moments=false",
+     "est_gpu_min": 12
+    },
+    {
+     "name": "per_nkx8",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary='periodic'; npol=10.0; ntheta=480; nkx=8; vmec_file=/workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc; fields=false; moments=false",
+     "est_gpu_min": 12
+    }
+   ],
+   "est_gpu_min_total": 24
+  }
+ ],
+ "review": null,
+ "plan": null,
+ "preregistered": null,
+ "jobs": [],
+ "verifier": null,
+ "results": null,
+ "verdict": null,
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261204-01-planner-e45446",
+   "role": "planner",
+   "duration_s": 50.5,
+   "usd_total": 0.01987,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-01-reviewer-cd8f21",
+   "role": "reviewer",
+   "duration_s": 70.2,
+   "usd_total": 0.03031,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-01-planner_r2-56d1ac",
+   "role": "planner",
+   "duration_s": 49.7,
+   "usd_total": 0.02103,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-01-reviewer_r2-18149a",
+   "role": "reviewer",
+   "duration_s": 52.4,
+   "usd_total": 0.02477,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-03T21:15:23+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-03T21:17:23+00:00",
+   "msg": "plans rejected"
+  },
+  {
+   "t": "2026-12-03T21:19:05+00:00",
+   "msg": "plans rejected"
+  },
+  {
+   "t": "2026-12-03T21:19:05+00:00",
+   "msg": "no plan approved; loop ends without GPU"
+  }
+ ],
+ "cost_usd_day_so_far": {
+  "llm": 0.096,
+  "gpu_live": 0.0607
+ },
+ "outcome": "NO RUN (reviewer rejected every plan)"
+}
