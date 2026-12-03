@@ -17,7 +17,7 @@ import logging
 import subprocess
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import config as C
 from . import registry as R
@@ -41,11 +41,63 @@ GX_SETUP_MIN = 25             # minutes of GPU billed for boot + build, reserved
 
 
 # ------------------------------------------------------------------------------------------------ helpers
-def notify(title: str, msg: str) -> None:
+def notify(title: str, msg: str, priority: str = "default") -> None:
+    if C.FAKE:
+        title = "[fake] " + title
     try:
-        subprocess.run(["bash", str(C.NOTIFY), "send", title, msg], timeout=60, capture_output=True)
+        p = subprocess.run(["bash", str(C.NOTIFY), "send", title, msg, priority], timeout=90, capture_output=True, text=True)
+        if p.returncode != 0 or "push failed" in p.stderr:
+            log.warning("notify failed: %s", p.stderr.strip()[-200:])
     except Exception as e:
         log.warning("notify failed: %s", e)
+
+
+def loop_outcome(exp: Dict[str, Any]) -> Tuple[str, str]:
+    """(label, ntfy priority) for the per-loop push: did the loop produce a meaningful simulation result?
+
+    SUCCESS = verdict 'supported'; RESULT = 'refuted' (a real negative answer); NO CLEAR RESULT = GX ran but the
+    pre-registered question was not answered ('inconclusive'); NO RUN = nothing reached the GPU for a non-infra reason;
+    FAILED = GX jobs / the GPU / the loop itself failed."""
+    st, verdict = exp.get("status"), (exp.get("verdict") or {}).get("status")
+    v = exp.get("verifier") or {}
+    n_ok, n_jobs = v.get("n_ok"), v.get("n_jobs")
+    if exp.get("crash"):
+        return f"FAILED (loop crashed: {exp['crash'][:60]})", "high"
+    if st == "rejected":
+        return "NO RUN (reviewer rejected every plan)", "default"
+    if st == "infra_failed":
+        return "FAILED (GPU instance could not be provisioned)", "high"
+    if st == "no_jobs" or (exp.get("plan") and not exp.get("jobs")):   # _grade() later overwrites status "no_jobs" with "done"
+        return "NO RUN (simulator queued no GX job)", "high"
+    if n_jobs and not n_ok:
+        return f"FAILED (all {n_jobs} GX jobs failed)", "high"
+    if verdict == "supported":
+        return "SUCCESS (hypothesis supported)", "default"
+    if verdict == "refuted":
+        return "RESULT (hypothesis refuted, meaningful negative)", "default"
+    if verdict == "inconclusive":
+        return "NO CLEAR RESULT (inconclusive)", "default"
+    if verdict == "failed":
+        return "FAILED (auditor: experiment failed)", "high"
+    if verdict == "no_verdict":
+        return "NO CLEAR RESULT (auditor gave no verdict)", "high"
+    return f"UNKNOWN (status {st}, verdict {verdict})", "high"
+
+
+def loop_message(exp: Dict[str, Any], label: str, loop_min: float, loop_usd: float, ledger: Ledger) -> str:
+    v = exp.get("verifier") or {}
+    title = (exp.get("plan") or {}).get("title") or "(no approved plan)"
+    lines = [f"{exp['id']}: {title[:110]}"]
+    if v.get("n_jobs"):
+        lines.append(f"GX jobs ok {v.get('n_ok')}/{v.get('n_jobs')}, GPU {round((v.get('gpu_s_total') or 0) / 60)} min")
+    bc = (exp.get("gx") or {}).get("build_check") or {}
+    if bc:
+        lines.append("Cyclone build check: " + ("pass" if bc.get("pass") else f"FAILED (gamma_max {bc.get('gamma_max')})"))
+    summ = (exp.get("verdict") or {}).get("summary") or ""
+    if summ:
+        lines.append("Verdict: " + summ[:280] + ("..." if len(summ) > 280 else ""))
+    lines.append(f"Loop {loop_min:.0f} min, {loop_usd:.2f} USD; day {ledger.spent():.2f} of {ledger.cap:.0f} USD")
+    return "\n".join(lines)
 
 
 def git_push(msg: str) -> None:
@@ -323,6 +375,12 @@ class Day:
         R.save(exp)
         au = await self.agent("auditor", exp, k, extra=(f"{note}\nVERIFIER OUTPUT:\n{vtxt}\n\nANALYST RESULT:\n" +
                                                          json.dumps(exp["results"], ensure_ascii=False, default=str)[:4000]))
+        if not au["submitted"].get("verdict"):     # seen 2026-12-03 (offline test): verdict written as prose, tool never called
+            R.event(exp, "auditor submitted no verdict; one retry")
+            au = await self.agent("auditor", exp, k, attempt="_r2", extra=(
+                "YOUR PREVIOUS RUN ENDED WITHOUT CALLING submit_verdict. Its final text was:\n" +
+                str(au.get("record", {}).get("final_text") or "")[:3000] +
+                "\n\nCall submit_verdict now (status, summary, checks, lessons); do not redo the analysis."))
         exp["verdict"] = au["submitted"].get("verdict") or {"status": "no_verdict"}
         exp["status"] = "done"
         R.event(exp, f"verdict: {exp['verdict'].get('status')}")
@@ -334,6 +392,9 @@ class Day:
         hb.start()
         done: List[Dict[str, Any]] = []
         try:
+            notify(f"gx-agent {self.paths.date}: day started",
+                   f"up to {self.loops} loops until the {self.ledger.cap:.0f} USD cap ({self.ledger.remaining():.2f} USD left); "
+                   f"reranker {'on' if self.use_reranker else 'off'}. A push follows every loop.")
             self._adopt()
             rr = asyncio.ensure_future(self._provision_reranker())
             self.ensure_gx()                      # boots + builds while planner/reviewer read the local GX source
@@ -353,18 +414,33 @@ class Day:
                     break
                 if self.stop_reason:
                     break
+                t_loop, usd0 = time.time(), self.ledger.spent()
                 try:
                     exp = await self.loop(k)
                 except BudgetExceeded as e:
                     self.stop_reason = f"budget: {e}"
+                    notify(f"gx-agent {self.paths.date} loop {k}/{self.loops}: STOPPED (budget)",
+                           f"daily cap reached inside the loop: {str(e)[:150]}; "
+                           f"day {self.ledger.spent():.2f} of {self.ledger.cap:.0f} USD")
+                    break
+                except Exception as e:
+                    self.stop_reason = f"error in loop {k}: {type(e).__name__}: {e}"
+                    log.exception("loop %d crashed", k)
+                    notify(f"gx-agent {self.paths.date} loop {k}/{self.loops}: FAILED (loop crashed)",
+                           f"{type(e).__name__}: {str(e)[:200]}. Day stops; instances are destroyed. "
+                           f"Log .agentloop/{self.paths.date}/day.log", "high")
                     break
                 done.append(exp)
                 cost = {kk: round(v, 4) for kk, v in self.ledger.by_kind().items()}
                 exp["cost_usd_day_so_far"] = cost
+                label, prio = loop_outcome(exp)
+                exp["outcome"] = label
                 R.save(exp)
                 if self.use_git:
                     git_push(f"agentloop {self.paths.date} loop {k}: {exp['id']} {exp['status']} "
                              f"({(exp.get('verdict') or {}).get('status', '-')})")
+                notify(f"gx-agent {self.paths.date} loop {k}/{self.loops}: {label}",
+                       loop_message(exp, label, (time.time() - t_loop) / 60, self.ledger.spent() - usd0, self.ledger), prio)
             self.stop_reason = self.stop_reason or f"{len(done)} loops finished"
         except Exception as e:
             self.stop_reason = f"error: {type(e).__name__}: {e}"
@@ -384,7 +460,7 @@ class Day:
                 self.ledger.gpu_stop(key)
             summary = {**self.ledger.summary(), "stop_reason": self.stop_reason, "infra_errors": self.infra_errors,
                        "experiments": [{"id": e["id"], "status": e["status"],
-                                        "verdict": (e.get("verdict") or {}).get("status"),
+                                        "verdict": (e.get("verdict") or {}).get("status"), "outcome": e.get("outcome"),
                                         "title": (e.get("plan") or {}).get("title")} for e in done],
                        "uncounted_reranker_gpu_usd": round(sum(x["usd"] for x in self.ledger.entries()
                                                                if x["kind"] == "gpu_uncounted"), 4),
@@ -393,8 +469,14 @@ class Day:
             log.info("DAY SUMMARY %s", json.dumps(summary))
             if self.use_git:
                 git_push(f"agentloop {self.paths.date}: day summary ({self.stop_reason})")
-            notify("gx-agent day done", f"{len(done)} loops, {summary['spent_usd']:.2f} USD of {self.ledger.cap:.0f}; "
-                                        f"{self.stop_reason[:120]}; instances destroyed")
+            tally: Dict[str, int] = {}
+            for e in done:
+                key = (e.get("outcome") or loop_outcome(e)[0]).split(" (")[0]
+                tally[key] = tally.get(key, 0) + 1
+            notify(f"gx-agent {self.paths.date}: day done",
+                   f"{len(done)} loops: " + (", ".join(f"{n} {k}" for k, n in tally.items()) or "none") +
+                   f". {summary['spent_usd']:.2f} USD of {self.ledger.cap:.0f} counted (+{summary['uncounted_reranker_gpu_usd']:.2f} "
+                   f"reranker GPU, uncounted). Stop: {self.stop_reason[:120]}. Instances destroyed.")
 
 
 def diagnose_gx(g: GXBackend) -> Dict[str, Any]:

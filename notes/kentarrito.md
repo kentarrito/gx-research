@@ -403,3 +403,15 @@ ok after 87 min. Log: .agentloop/2026-12-02/day.log
 
 I got this
 '''
+
+## Dec 3
+
+- [x] Daily agent loop at 18:00 JST (cron, up to 8 loops / 5 USD) with ntfy pushes at start and per loop outcome; Dec 2 summary
+    * `scripts/cron_agent_day.sh` (cron `0 9 * * *` UTC); outcome labels SUCCESS / RESULT / NO CLEAR RESULT / NO RUN / FAILED; auditor re-asked once if it gives no verdict
+    * tested with 2 fake-GPU loops (0.15 USD, pushes ok); first real firing 2026-12-03 18:00 JST; details notes/agent_structure.md §8.2
+    * Dec 2 summary given in chat; Cyclone spectrum vs GX reference (<= 3e-4 except ky 0.05) added to notes/agents/02_experiment_log.md
+'''
+This session is named kentarrito plasma 2. I wanna set daily seimei expeiriment automatically start jst 6pm everyday. You should send ntfy when it starts and when every loop finishes. In the ntfy message, I would like to know success or fail or didnt get meaningful result from simulation or something like that. 
+
+Also I want you to summarize the expeirments yesterday. Im also curious about cyclone bench especially.
+'''

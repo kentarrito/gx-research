@@ -47,6 +47,7 @@ Units: time in a/v_ti, ky in 1/rho_i, gamma/omega in v_ti/a, Q in Q_GB with L_re
 Not physics, but they validate the automated pipeline (`agentloop/`, `notes/agent_structure.md` §8).
 - Check 1 (host A): apt fix OK, GX built, **Cyclone linear benchmark failed in 2 s at `ncclCommInitRank`** (gotcha 10). Reranker pod booted in ~33 min and scored a test request.
 - Check 2 (host B, 0.139-0.206 USD/h): Cyclone linear benchmark (fields/moments off) **300 s GPU, gamma_max = 0.14312 at ky rho_i = 0.400**, 412 output times, verifier all checks passed. Matches the 12-01 result (0.143 at 0.40). Check-1+2 total spend 0.17 USD (GPU) + the reranker pod.
+- **Cyclone full spectrum vs GX's reference output** (recomputed 2026-12-03 from the check-2 verifier output and `benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons_correct.out.nc`, same Phi2_kyt last-30 % fit applied to both): rel. diff <= 3e-4 for ky 0.10-0.75, 3.4e-3 at ky 0.05 (the slowest mode; the two files have 412 vs 210 output times, so the windows differ, as on 12-01). The build check inside the real day (another host, 0.232 USD/h) gave gamma_max = 0.14311637347747339, identical to all printed digits to check 2: GX linear output is bit-reproducible across 3090 hosts at this commit. Frequencies were not compared (verifier stores gamma only).
 - First real agent day (2 loops) produced no GX run (apt failure, then the loop repeated on the dead GPU); lessons in `kentarrito.md`.
 
 ## E4/E5 — W7-X linear ITG, parallel BC and tube length (agent loop, 2026-12-02; experiments E20261202-03 and -04)
