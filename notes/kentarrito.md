@@ -420,3 +420,13 @@ Also I want you to summarize the expeirments yesterday. Im also curious about cy
 '''
 Oh no please modify it to jst 6am in the morning. Also you can start the full run today from now. You should start one for each day at 6am from tmrw. Today is special because it has passed 6am already
 '''
+
+## Dec 4
+
+- [x] Explain how the daily GX experiments are going, with background and technical terms explained
+    * answered in chat (Dec 2-4 agent-loop results: W7-X low-shear BC/length convergence, Miller low-shear cross-check); no files changed besides this log
+'''
+How are the daily gx experiments going? Is it succeessful??
+
+Explain what the AI found so far in detail. Since I dont know so much about this field, I want you to explain technical terms in detail. Give me background info too.
+'''
