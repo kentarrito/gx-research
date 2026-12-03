@@ -1,0 +1,524 @@
+{
+ "id": "E20261203-02",
+ "date_jst": "2026-12-03",
+ "loop": 2,
+ "goal": "Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU\ncost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX\n3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the\nmagnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the\nboundary condition. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-03T04:55:55+00:00",
+ "plans": [
+  {
+   "title": "W7-X linear ITG: extend linked-BC length scan to npol=12,14 to establish a converged reference length (dz fixed, ntheta=48*npol)",
+   "hypothesis": "The linked-BC gamma(ky) on W7-X is length-converged at npol=10: d(10) = |gamma(npol=10)-gamma(npol=12)|/gamma(12) <= 3% across the band-edge ky=0.3-0.9, and d(8) vs 12 stays in the 3-5% range seen in E20261203-01 (d(8 vs 10)=3.17%), so npol=10 (or 12 if 10 fails) is the reference length for all later BC comparisons.",
+   "motivation": "E20261203-01 ran a clean dz-fixed linked scan (npol=4,6,8,10) and found npol=8 marginally NOT converged (d(8)=3.17% at ky=0.4 vs the 3% rule). npol=10 was the longest tube run; convergence at npol=10 itself is untested, so no converged reference length exists yet. Cost data from that experiment (208/302/385/502 GPU-s for npol 4/6/8/10, roughly linear in ntheta) makes a npol=12 run ~600 GPU-s — cheap and the smallest step that closes this gap. npol=10 and npol=8 gamma(ky) values are already measured and archived from E20261203-01 and will be reused, not re-run.",
+   "preregistered": {
+    "metric": "From each new .out.nc, gamma(ky) = 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fit over the last 30% of output times, 3-window mean, per ky, using Phi2_kyt vs time from the output. d(n) = max over ky in [0.3, 0.9] of |gamma(n)-gamma(12)|/gamma(12), with gamma(10) and gamma(8) taken from the archived E20261203-01 linked_npol10 (ntheta=480) and linked_npol8 (ntheta=384) runs.",
+    "success_rule": "d(10) <= 3% over ky in [0.3,0.9] -> npol=10 is the adopted reference length. (Report also d_all_unstable(10) and d(8) vs 12.)",
+    "fail_rule": "d(10) > 3% over ky in [0.3,0.9]: then check d(12) vs 14 only if the second run was run; if d(12 vs 14) <= 3%, adopt npol=12 as reference and declare npol=10 not converged; if neither passes, report that the band-edge requires npol>12 and no reference is adopted this loop.",
+    "cases": "2 runs, both base input benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in, changes only: [Domain] ntheta = 48*npol, [Geometry] npol = 12 (ntheta=576) and npol = 14 (ntheta=672); t_max=200 kept; absolute vmec_file path /workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc (gotcha 12); fields/moments off.",
+    "error_bar": "Per-run fit-recipe uncertainty: |3-window-mean gamma minus single last-30%-window gamma|, max over ky (as in E20261203-01, where it was <=0.0105 i.e. <=1.5% relative); the rule is graded only if this error bar is < the reported d."
+   },
+   "runs": [
+    {
+     "name": "w7x_linked_npol12_ntheta576",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "ntheta 256 -> 576; npol 6 -> 12; vmec_file absolute path; t_max 200 unchanged",
+     "est_gpu_min": 11
+    },
+    {
+     "name": "w7x_linked_npol14_ntheta672",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "ntheta 256 -> 672; npol 6 -> 14; vmec_file absolute path; t_max 200 unchanged",
+     "est_gpu_min": 13
+    }
+   ],
+   "est_gpu_min_total": 24
+  },
+  {
+   "title": "W7-X linear ITG: length convergence of the non-linked VMEC BCs — 'exact periodic' vs 'continuous drifts' at npol = 4, 8, 12 (dz fixed)",
+   "hypothesis": "With dz held fixed (ntheta = 48*npol), the VMEC-only BCs are length-converged FASTER than linked: d_cd(8) = |gamma_cd(npol=8) - gamma_cd(npol=12)|/gamma(12) <= 3% across the band-edge ky=0.3-0.9 and d_ep(8) <= 5%, i.e. a shorter (cheaper) tube is safe once the BC fixes the cut location, whereas linked needed npol~10 (E20261203-01: d(8)=3.17%).",
+   "motivation": "E20261203-01 established the linked-BC length trend with a clean dz-fixed protocol but only for 'linked'; E20261202-04 compared continuous drifts to linked at fixed-ntheta (confounded) lengths and found equal behavior at npol=4/8. Whether the geometrically-chosen cuts (gds21=0 / gbdrift0=0) shorten the required tube — the actual cost-saving claim of Martin et al. 2018 — is untested. Continuous-drifts gamma at npol=4/8 from E20261202-04 cannot be reused (fixed ntheta, confounded dz), so fresh runs are needed. This directly serves the study goal: pick BC + shortest accurate length.",
+   "preregistered": {
+    "metric": "From each .out.nc, gamma(ky) = 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) over the last 30% of output times, 3-window mean, per ky. d_bc(n) = max over ky in [0.3, 0.9] of |gamma_bc(npol=n) - gamma_bc(npol=12)|/gamma_bc(12), for bc in {continuous drifts, exact periodic}.",
+    "success_rule": "d_cd(8) <= 3% AND d_ep(8) <= 5% over ky in [0.3,0.9] -> continuous drifts is adopted as the BC to optimize (shortest converged tube), and its npol=8 length is validated for band-edge metrics.",
+    "fail_rule": "d_cd(8) > 3%: continuous drifts needs npol~10-12 like linked; report d_ep(8) and d_cd(4) vs 12 as trend data and state that the cut-location choice does not shorten convergence.",
+    "cases": "6 runs from benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in; changes per run: [Domain] boundary = 'continuous drifts' or 'exact periodic', ntheta = 48*npol, [Geometry] npol = 4 (ntheta=192), 8 (384), 12 (576); t_max=200; vmec_file absolute path /workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc; fields/moments off.",
+    "error_bar": "Per-run fit-recipe error: |3-window-mean gamma minus single last-30%-window gamma|, max over ky (E20261203-01: <=1.5% relative); grade the rule only where this is smaller than the reported d."
+   },
+   "runs": [
+    {
+     "name": "w7x_cd_npol4_ntheta192",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary='continuous drifts'; npol=4; ntheta=192; vmec_file absolute",
+     "est_gpu_min": 5
+    },
+    {
+     "name": "w7x_cd_npol8_ntheta384",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary='continuous drifts'; npol=8; ntheta=384; vmec_file absolute",
+     "est_gpu_min": 8
+    },
+    {
+     "name": "w7x_cd_npol12_ntheta576",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary='continuous drifts'; npol=12; ntheta=576; vmec_file absolute",
+     "est_gpu_min": 11
+    },
+    {
+     "name": "w7x_ep_npol4_ntheta192",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary='exact periodic'; npol=4; ntheta=192; vmec_file absolute",
+     "est_gpu_min": 5
+    },
+    {
+     "name": "w7x_ep_npol8_ntheta384",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary='exact periodic'; npol=8; ntheta=384; vmec_file absolute",
+     "est_gpu_min": 8
+    },
+    {
+     "name": "w7x_ep_npol12_ntheta576",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary='exact periodic'; npol=12; ntheta=576; vmec_file absolute",
+     "est_gpu_min": 11
+    }
+   ],
+   "est_gpu_min_total": 48
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Not answered in the literature I found. Faber et al. 2018 (J. Plasma Phys., doi:10.1017/s0022377818001022) established qualitatively that low-shear stellarator modes need multi-turn tubes (HSX), and Sánchez et al. 2021 (Nucl. Fusion, doi:10.1088/1741-4326/ac2a87) compared flux-tube vs full-flux-surface vs global domains on W7-X/LHD, but no published work gives a quantitative dz-fixed tube-length convergence threshold (npol=10 vs 12/14) for linear ITG in the W7-X bean tube with GX's linked twist-and-shift BC. The GX paper (doi:10.1017/s0022377824000631) implements the Martin et al. generalized twist-and-shift BC but reports no such length-convergence study. The specific gap — no converged reference length exists for any BC in this loop (E20261203-01 only showed d(8)=3.17% marginally failing) — is genuine and the plan closes it with the smallest step.",
+  "feasibility": "Feasible: base input benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in exists; 'linked' BC valid for VMEC geometry; docs/Inputs.rst confirms ntheta/npol keys and that VMEC-only BCs are the alternatives; ntheta=48*npol keeps dz fixed (gotcha 13 protocol already validated in E20261203-01); absolute vmec_file path per gotcha 12; fields/moments off per gotcha 5. Cost estimates consistent with archived run times (npol10 ~502 GPU-s, ~linear in ntheta): 2 runs ~24 GPU-min, well under the 60-min cap and today's remaining 3.78 USD budget. Metric is gradable mechanically from Phi2_kyt in the .out.nc with re-usable archived npol=8/10 gamma values; fit-recipe error bar pre-registered.",
+  "closest_prior_work": [
+   {
+    "title": "Gyrokinetic simulations in stellarators using different computational domains",
+    "url": "https://doi.org/10.1088/1741-4326/ac2a87",
+    "relation": "Compares flux-tube vs full-flux-surface vs global domains for linear ITG and zonal flows in W7-X/LHD with adiabatic electrons (EUTERPE/GENE/stella); does not give a GX npol-length convergence scan or compare VMEC cut-location BCs at fixed dz."
+   },
+   {
+    "title": "Stellarator microinstabilities and turbulence at low magnetic shear",
+    "url": "https://doi.org/10.1017/s0022377818001022",
+    "relation": "Shows low-shear stellarator modes need multi-turn flux tubes (HSX); motivates the length scan but reports no quantitative npol convergence threshold for W7-X ITG in GX."
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "Implements the Martin et al. (2018) generalized twist-and-shift and the VMEC-only BCs ('exact periodic', 'continuous drifts', 'fix aspect') used by both plans; no published length-convergence study with them."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 beats Plan 2 on (i) cost: 24 GPU-min / 2 runs vs 48 GPU-min / 6 runs, a 2x cheaper step that better fits the 3.78 USD remaining budget and has half the exposure to per-run failures; (ii) logical order: Plan 1 establishes the converged linked reference length that the overall study goal (\"which BC + shortest accurate length\") needs as its anchor — E20261203-01 showed npol=8 marginally not converged and convergence of npol=10 itself is untested, so no reference currently exists; Plan 2's cross-BC conclusions will ultimately have to be quoted relative to a converged reference anyway. (iii) Both plans are equally clean on the key confounder (dz fixed via ntheta=48*npol, gotcha 13) and equally gradable. Plan 2's question (do VMEC-optimal cuts at gds21=0/gbdrift0=0 shorten the required tube, per Martin et al. 2018) is scientifically the more interesting one and is not literature-answered either, but it should run next loop once the shared reference length exists, and its reuse-avoidance of the confounded E20261202-04 data is correct but makes it the larger, riskier step now. Rejecting Plan 2 is not a rejection of its content — it is deferred, not invalidated; note one caveat for when it runs: with nkx=1 all BCs differ only through cut location (gotcha 14), which is exactly the quantity Plan 2 targets, but its pre-registered rule should also require the error bar check (already included).",
+  "n_searches": 4
+ },
+ "plan": {
+  "title": "W7-X linear ITG: extend linked-BC length scan to npol=12,14 to establish a converged reference length (dz fixed, ntheta=48*npol)",
+  "hypothesis": "The linked-BC gamma(ky) on W7-X is length-converged at npol=10: d(10) = |gamma(npol=10)-gamma(npol=12)|/gamma(12) <= 3% across the band-edge ky=0.3-0.9, and d(8) vs 12 stays in the 3-5% range seen in E20261203-01 (d(8 vs 10)=3.17%), so npol=10 (or 12 if 10 fails) is the reference length for all later BC comparisons.",
+  "motivation": "E20261203-01 ran a clean dz-fixed linked scan (npol=4,6,8,10) and found npol=8 marginally NOT converged (d(8)=3.17% at ky=0.4 vs the 3% rule). npol=10 was the longest tube run; convergence at npol=10 itself is untested, so no converged reference length exists yet. Cost data from that experiment (208/302/385/502 GPU-s for npol 4/6/8/10, roughly linear in ntheta) makes a npol=12 run ~600 GPU-s — cheap and the smallest step that closes this gap. npol=10 and npol=8 gamma(ky) values are already measured and archived from E20261203-01 and will be reused, not re-run.",
+  "preregistered": {
+   "metric": "From each new .out.nc, gamma(ky) = 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fit over the last 30% of output times, 3-window mean, per ky, using Phi2_kyt vs time from the output. d(n) = max over ky in [0.3, 0.9] of |gamma(n)-gamma(12)|/gamma(12), with gamma(10) and gamma(8) taken from the archived E20261203-01 linked_npol10 (ntheta=480) and linked_npol8 (ntheta=384) runs.",
+   "success_rule": "d(10) <= 3% over ky in [0.3,0.9] -> npol=10 is the adopted reference length. (Report also d_all_unstable(10) and d(8) vs 12.)",
+   "fail_rule": "d(10) > 3% over ky in [0.3,0.9]: then check d(12) vs 14 only if the second run was run; if d(12 vs 14) <= 3%, adopt npol=12 as reference and declare npol=10 not converged; if neither passes, report that the band-edge requires npol>12 and no reference is adopted this loop.",
+   "cases": "2 runs, both base input benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in, changes only: [Domain] ntheta = 48*npol, [Geometry] npol = 12 (ntheta=576) and npol = 14 (ntheta=672); t_max=200 kept; absolute vmec_file path /workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc (gotcha 12); fields/moments off.",
+   "error_bar": "Per-run fit-recipe uncertainty: |3-window-mean gamma minus single last-30%-window gamma|, max over ky (as in E20261203-01, where it was <=0.0105 i.e. <=1.5% relative); the rule is graded only if this error bar is < the reported d."
+  },
+  "runs": [
+   {
+    "name": "w7x_linked_npol12_ntheta576",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "ntheta 256 -> 576; npol 6 -> 12; vmec_file absolute path; t_max 200 unchanged",
+    "est_gpu_min": 11
+   },
+   {
+    "name": "w7x_linked_npol14_ntheta672",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "ntheta 256 -> 672; npol 6 -> 14; vmec_file absolute path; t_max 200 unchanged",
+    "est_gpu_min": 13
+   }
+  ],
+  "est_gpu_min_total": 24
+ },
+ "preregistered": {
+  "metric": "From each new .out.nc, gamma(ky) = 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) fit over the last 30% of output times, 3-window mean, per ky, using Phi2_kyt vs time from the output. d(n) = max over ky in [0.3, 0.9] of |gamma(n)-gamma(12)|/gamma(12), with gamma(10) and gamma(8) taken from the archived E20261203-01 linked_npol10 (ntheta=480) and linked_npol8 (ntheta=384) runs.",
+  "success_rule": "d(10) <= 3% over ky in [0.3,0.9] -> npol=10 is the adopted reference length. (Report also d_all_unstable(10) and d(8) vs 12.)",
+  "fail_rule": "d(10) > 3% over ky in [0.3,0.9]: then check d(12) vs 14 only if the second run was run; if d(12 vs 14) <= 3%, adopt npol=12 as reference and declare npol=10 not converged; if neither passes, report that the band-edge requires npol>12 and no reference is adopted this loop.",
+  "cases": "2 runs, both base input benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in, changes only: [Domain] ntheta = 48*npol, [Geometry] npol = 12 (ntheta=576) and npol = 14 (ntheta=672); t_max=200 kept; absolute vmec_file path /workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc (gotcha 12); fields/moments off.",
+  "error_bar": "Per-run fit-recipe uncertainty: |3-window-mean gamma minus single last-30%-window gamma|, max over ky (as in E20261203-01, where it was <=0.0105 i.e. <=1.5% relative); the rule is graded only if this error bar is < the reported d."
+ },
+ "jobs": [
+  {
+   "job": "w7x_linked_npol12_ntheta576",
+   "est_min": 11.0,
+   "dir": "/workspace/agent_runs/E20261203-02/w7x_linked_npol12_ntheta576",
+   "submitted": "2026-12-03T05:00:26+00:00",
+   "by_run": "E20261203-02-simulator-489056",
+   "reserved_usd": 0.0706,
+   "status": "ok",
+   "gpu_s": 613
+  },
+  {
+   "job": "w7x_linked_npol14_ntheta672",
+   "est_min": 13.0,
+   "dir": "/workspace/agent_runs/E20261203-02/w7x_linked_npol14_ntheta672",
+   "submitted": "2026-12-03T05:00:45+00:00",
+   "by_run": "E20261203-02-simulator-489056",
+   "reserved_usd": 0.0835,
+   "status": "ok",
+   "gpu_s": 735
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261203-02",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 1348,
+  "jobs": [
+   {
+    "job": "w7x_linked_npol12_ntheta576",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 613,
+    "n_times": 373,
+    "t_end": 200.00320082455823,
+    "linear": {
+     "gamma_total": 0.243363759102755,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      -0.0027391067788988138,
+      0.025589449738453278,
+      0.038933687736372395,
+      0.051351684838490154,
+      0.07730542505432687,
+      0.10088505500469122,
+      0.12156393310854985,
+      0.14272558107052508,
+      0.16228522169304896,
+      0.1746980127215685,
+      0.19877454732137864,
+      0.21805467606348874,
+      0.23182890960974809,
+      0.2402197655655457,
+      0.24415512303130943,
+      0.24466508507615825,
+      0.2423518517006454,
+      0.23779808505382813,
+      0.23179374147705537,
+      0.22502581363831914,
+      0.2179964162807975,
+      0.21115192900916233,
+      0.20493488817993108,
+      0.19973817345380276,
+      0.1958368102415884,
+      0.19335037341055047,
+      0.19225006272033568
+     ],
+     "gamma_max": 0.24466508507615825,
+     "ky_at_max": 1.600000023841858
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_linked_npol14_ntheta672",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 735,
+    "n_times": 392,
+    "t_end": 200.0006769471064,
+    "linear": {
+     "gamma_total": 0.2433630171299136,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      -0.004060867437637679,
+      0.025814445812756128,
+      0.038623207064852234,
+      0.05145535479612163,
+      0.07744413890636073,
+      0.10086456355116898,
+      0.12162499354576416,
+      0.14281881591228784,
+      0.16251040326211988,
+      0.17471447982329014,
+      0.1987671088950927,
+      0.21805464440066602,
+      0.23182899082606728,
+      0.24022020585634601,
+      0.24415594583690625,
+      0.24466592737915527,
+      0.24235251871137797,
+      0.2377983891353802,
+      0.23179354235203795,
+      0.2250249304541445,
+      0.21799524382284957,
+      0.21115042649995666,
+      0.20493336855408958,
+      0.19973659348048803,
+      0.19583511875921736,
+      0.19334857699410593,
+      0.19224825124363068
+     ],
+     "gamma_max": 0.24466592737915527,
+     "ky_at_max": 1.600000023841858
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261203-02 (loop 2): both pre-registered jobs ran and passed the verifier (2/2 ok, 1348 GPU-s total: npol12 613 s, npol14 735 s). Metric computed exactly as pre-registered using the same fit recipe as E20261203-01 (gamma(ky) = 0.5*d ln(Phi2_kyt)/dt, 3-window mean over the last 30% of output times, per ky, total Phi2 over kx; script archived at /workspace/agent_runs/E20261203-02/analysis.py, numbers in gamma_analysis.json).\n\nPRE-REGISTERED RESULT: d(10) = 1.25% (max over ky in [0.3,0.9], at ky=0.4) <= 3% -> SUCCESS RULE PASSES. npol=10 (ntheta=480) is the adopted converged reference length for the linked BC on W7-X linear ITG. Supporting numbers:\n- d(12 vs 14) = 0.82% (at ky=0.3), so npol=12 is also converged (consistent reference).\n- d(8 vs 12) = 4.46% (at ky=0.4) > 3%: npol=8 confirmed not converged, matching the marginal 3.17% found vs npol=10 in loop 1.\n- d_all_unstable(10 vs 12) = 4.57% but at ky=0.0 (a damped/non-growing mode, gamma~0); this is outside the pre-registered band-edge metric and is a relative-difference artifact of near-zero gamma.\n- Fit-recipe error bars: max |3-window-mean - single last-30%-window| = 0.0036 (npol12) and 0.0039 (npol14), i.e. ~1-3% relative only at the near-marginal band edge and far below d(10)=1.25%... (err/d = 0.29 at ky=0.4), so the error bar does not weaken the conclusion. Archived npol=10/8 gamma values from E20261203-01 were reused as pre-registered (cross-check: my refit of loop-1 data reproduces their archived gamma3 to <1e-4).\n\nVerdict for hypothesis: CONFIRMED. Reference length = npol=10 (ntheta=480, ~500 GPU-s per run).",
+  "numbers": {
+   "metric": "d(n) = max over ky in [0.3,0.9] of |gamma(n)-gamma(12)|/gamma(12); gamma = 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1), 3-window mean over last 30% of output times; gamma(10), gamma(8) from archived E20261203-01",
+   "jobs": {
+    "w7x_linked_npol12_ntheta576": {
+     "gpu_s": 613,
+     "status": "ok"
+    },
+    "w7x_linked_npol14_ntheta672": {
+     "gpu_s": 735,
+     "status": "ok"
+    }
+   },
+   "d10_band": 0.0125,
+   "d10_band_at_ky": 0.4,
+   "d12vs14_band": 0.0082,
+   "d12vs14_at_ky": 0.3,
+   "d8_band": 0.0446,
+   "d8_band_at_ky": 0.4,
+   "d10_all_unstable": 0.0457,
+   "d10_all_at_ky": 0.0,
+   "fit_recipe_err": {
+    "npol12": 0.0036,
+    "npol14": 0.0039
+   },
+   "gamma_band_ky": [
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9
+   ],
+   "gamma_npol10": [
+    0.038936,
+    0.052013,
+    0.076977,
+    0.101033,
+    0.121556,
+    0.142695,
+    0.161885
+   ],
+   "gamma_npol12": [
+    0.03892,
+    0.05137,
+    0.077311,
+    0.100892,
+    0.121563,
+    0.142727,
+    0.162278
+   ],
+   "gamma_npol14": [
+    0.038601,
+    0.051445,
+    0.077448,
+    0.10087,
+    0.121625,
+    0.142818,
+    0.162509
+   ],
+   "gamma_npol8": [
+    0.038118,
+    0.053662,
+    0.076279,
+    0.100677,
+    0.121179,
+    0.142252,
+    0.15958
+   ],
+   "computed_by": "python3 /workspace/agent_runs/E20261203-02/analysis.py (netCDF4 Phi2_kyt), results in /workspace/agent_runs/E20261203-02/gamma_analysis.json"
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261203-02: SUCCESS RULE PASSES. Both pre-registered jobs (npol=12 ntheta=576, npol=14 ntheta=672) ran and passed the verifier (2/2 ok, 1348 GPU-s total). I independently recomputed the pre-registered metric from the archived analysis JSONs: d(10 vs 12)=1.25% max over ky in [0.3,0.9] (at ky=0.4) <= 3%, so npol=10 (ntheta=480) is the adopted converged reference length for the linked BC on W7-X linear ITG. d(12 vs 14)=0.82% confirms 12 is also converged; d(8 vs 12)=4.46% > 3% confirms npol=8 is not converged, consistent with loop 1's 3.17%. Analyst numbers match verifier/archived data exactly; inputs match the pre-registered cases; fit-recipe error bars (max ~2e-4 in the band) are far below d(10). The d_all_unstable=4.57% at ky=0 is a near-zero-gamma artifact outside the pre-registered band and does not affect grading.",
+  "checks": [
+   {
+    "check": "Both pre-registered jobs passed the verifier",
+    "passed": true,
+    "evidence": "Verifier: 2/2 ok (npol12 613 GPU-s, npol14 735 GPU-s, 1348 total), out_nc present, finite, no log errors, t_end~200."
+   },
+   {
+    "check": "Job inputs match pre-registered cases",
+    "passed": true,
+    "evidence": "job.in files: npol12 has ntheta=576, npol=12; npol14 has ntheta=672, npol=14; geo_option=vmec with absolute vmec_file=/workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc."
+   },
+   {
+    "check": "Metric computed as pre-registered, no changed thresholds or dropped cases",
+    "passed": true,
+    "evidence": "Recomputed from archived gamma_analysis.json: d(10 vs 12)=0.0125 at ky=0.4, d(12 vs 14)=0.0082 at ky=0.3, d(8 vs 12)=0.0446 at ky=0.4 — exactly the analyst's numbers. Band ky in [0.3,0.9] only; the 4.57% all-unstable value is reported as supplementary, not substituted for the pre-registered metric."
+   },
+   {
+    "check": "Analyst numbers consistent with verifier output",
+    "passed": true,
+    "evidence": "Spot-checked gamma3(ky=0.3..0.9) for npol12 (0.03892, 0.05137, ..., 0.16228) and npol14 — agree with the archived .out.nc-based fit; gamma_npol10/gamma_npol8 match the archived E20261203-01 gamma3 values to the digits quoted."
+   },
+   {
+    "check": "Error bar adequate for the 3% threshold",
+    "passed": true,
+    "evidence": "Pre-registered rule: grade only if fit-recipe error < reported d. Band-edge errors are tiny (max err in ky 0.3-0.9: 1.98e-4 for npol12, 1.41e-4 for npol14, << d(10)=0.0125). The larger 3.6-3.9e-3 errors occur at ky=0.1 (damped, gamma~0), outside the band."
+   },
+   {
+    "check": "Success rule applied correctly",
+    "passed": true,
+    "evidence": "d(10)=1.25% <= 3% over ky in [0.3,0.9] -> npol=10 adopted as reference; consistent with d(12 vs 14)=0.82% <= 3%. d(8)=4.46% > 3% confirms npol=8 not converged, consistent with loop 1."
+   }
+  ],
+  "lessons": [
+   "npol=10 (ntheta=480, dz fixed) is the converged linked-BC reference length for W7-X linear ITG; npol=8 is not converged (4.46% vs 12). Use npol=10 for all subsequent BC comparisons (periodic/forced periodic, VMEC options).",
+   "Band-edge ky=0.3-0.4 is the only sensitive spot in the length scan; exclude non-growing modes (ky<=0.2, gamma~0) from relative-difference convergence metrics to avoid artifacts like the 4.6% at ky=0.",
+   "The two gamma_analysis.json formats differ (E20261203-01: flat dict keyed by run name; E20261203-02: nested under 'runs') — check the schema before scripting cross-experiment comparisons."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261203-02-planner-2489ee",
+   "role": "planner",
+   "duration_s": 101.6,
+   "usd_total": 0.09883,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-02-reviewer-bae683",
+   "role": "reviewer",
+   "duration_s": 151.0,
+   "usd_total": 0.15959,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-02-simulator-489056",
+   "role": "simulator",
+   "duration_s": 44.1,
+   "usd_total": 0.02999,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-02-analyst-2b2cd1",
+   "role": "analyst",
+   "duration_s": 141.9,
+   "usd_total": 0.0721,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261203-02-auditor-004b2c",
+   "role": "auditor",
+   "duration_s": 98.6,
+   "usd_total": 0.06983,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-03T04:55:55+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-03T05:00:08+00:00",
+   "msg": "approved: W7-X linear ITG: extend linked-BC length scan to npol=12,14 to establish a converged reference length (dz fixed, ntheta=48*npol)"
+  },
+  {
+   "t": "2026-12-03T05:27:17+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.19266666666666668,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796270082",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "llm": 0.3324,
+  "reranker": 0.6983,
+  "web": 0.005,
+  "gpu_live": 0.329
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
