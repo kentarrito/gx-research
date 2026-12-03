@@ -1,0 +1,61 @@
+{
+ "date_jst": "2026-12-03",
+ "cap_usd": 5.0,
+ "spent_usd": 4.5473,
+ "reserved_usd": 0,
+ "by_kind": {
+  "llm": 0.8005,
+  "reranker": 3.0252,
+  "web": 0.005,
+  "gpu": 0.7166,
+  "gpu_uncounted": 0.9532
+ },
+ "stop_reason": "budget: 0.17 USD left < 0.6",
+ "infra_errors": [],
+ "experiments": [
+  {
+   "id": "E20261203-01",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X linear ITG: clean length scan for linked BC with dz fixed (ntheta = 48*npol), npol = 4,6,8,10 + z-resolution control"
+  },
+  {
+   "id": "E20261203-02",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "W7-X linear ITG: extend linked-BC length scan to npol=12,14 to establish a converged reference length (dz fixed, ntheta=48*npol)"
+  },
+  {
+   "id": "E20261203-03",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X linear ITG: BC comparison at the converged reference length npol=10 (linked vs periodic vs exact periodic vs fix aspect)"
+  },
+  {
+   "id": "E20261203-04",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X linear ITG: exact-periodic BC length scan (npol = 8, 12, 14) to test whether its 36.7% band-edge discrepancy vs linked is a length artifact"
+  },
+  {
+   "id": "E20261203-05",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X linear ITG: forced-periodic BC length scan (npol = 4, 6, 8, dz fixed) \u2014 does 'periodic' converge at a shorter, cheaper tube than linked?"
+  },
+  {
+   "id": "E20261203-06",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "W7-X linear ITG: length scans for 'fix aspect' and 'continuous drifts' (npol = 4, 8, dz fixed) \u2014 do the VMEC-cut BCs converge at a shorter tube than linked's npol=10?"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.9532,
+ "finished_at": "2026-12-03T07:27:58+00:00"
+}
