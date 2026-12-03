@@ -4,7 +4,7 @@ Layout: `scripts/` (setup + run + analysis scripts), `results/` (plots, summary 
 agent learned while running experiments; **start there**: `notes/agents/README.md`), `notes/research_ideas/` (feasibility
 reviews of candidate GX research projects: cost, clarity, gradability, novelty), `notes/agent_structure.md` (proposed
 multi-agent structure for autonomous GX research: planner/reviewer/simulator/verifier/auditor, notes + rmtrain, cost cap),
-`agentloop/` (its implementation: seimei agents + Vast GPU + 5 USD/day cap; **runs daily at 18:00 JST by cron** via
+`agentloop/` (its implementation: seimei agents + Vast GPU + 5 USD/day cap; **runs daily at 06:00 JST by cron** via
 `scripts/cron_agent_day.sh`, up to 8 loops, a phone push at start and after every loop; manual run `bash scripts/run_agent_day.sh 2`),
 `results/agent_loop/` (experiment registry + per-agent-run tracking). Large raw output (`*.nc`) is not kept here.
 

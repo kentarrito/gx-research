@@ -231,13 +231,14 @@ time, 0.51 USD, is not counted by rule and bills while the pod is up). Details o
 
 ### 8.2 Daily schedule and phone pushes (2026-12-03)
 
-- **Cron** (EC2 user crontab, tag `# gx-agentloop-daily`): `0 9 * * *` UTC = **18:00 JST** every day ->
+- **Cron** (EC2 user crontab, tag `# gx-agentloop-daily`): `0 21 * * *` UTC = **06:00 JST** every day (user 2026-12-03; first set
+  to 18:00 JST, moved the same day; first cron firing 2026-12-04 06:00 JST, the 12-03 day was started by hand at 12:45 JST) ->
   `scripts/cron_agent_day.sh 8` (install/remove: `--install [loops]` / `--uninstall`). The day runs loops until **8 loops or the
   5 USD counted cap**, whichever comes first (MIN_LOOP_USD 0.6 stops it earlier). At ~0.4-0.6 USD counted and ~30-45 min per loop
-  (12-02 numbers) a full day is ~4-6 h, so it can run past JST midnight (ledger keeps the start date, see caveats above).
+  (12-02 numbers) a full day is ~4-6 h, i.e. it ends around noon JST.
   Real money is higher than the counted cap: the reranker pod's GPU time (~0.3 USD/h on 12-02) is not counted by the user's rule.
 - The wrapper takes `flock .agentloop/day.lock` (a day still running at the next 18:00 -> push "day NOT started", skipped),
-  `git pull --ff-only`, then runs the orchestrator in the foreground (cron detaches it); log `.agentloop/<date>/day.log`, cron's own
+  `git pull --ff-only`, then runs the orchestrator in the foreground (cron detaches it; by hand: `nohup bash scripts/cron_agent_day.sh 8 &`); log `.agentloop/<date>/day.log`, cron's own
   output `.agentloop/cron.log`. It pushes only if the day cannot start or the orchestrator dies (non-zero exit).
 - **Pushes from the orchestrator** (`notify()` -> `SEIMEI_/scripts/notify.sh send`, priority high for failures):
   `day started` (max loops, budget left); after **every loop** a title `loop k/N: <outcome>` from `loop_outcome()`, body = plan title,
@@ -258,7 +259,7 @@ time, 0.51 USD, is not counted by rule and bills while the pod is up). Details o
   exercised (the second test's auditor submitted directly).
 - Tests 2026-12-03: two fake-GPU 1-loop runs (real GLM, 0.15 USD on the 12-03 ledger): start / loop / day-done pushes sent with 0
   failures; the classifier labels the four 12-02 experiments NO RUN, NO RUN, SUCCESS, NO CLEAR RESULT (E01/E02 were the apt-failure
-  loops; under today's code they would end as FAILED (GPU provisioning)). Not tested: a real cron firing (first one 2026-12-03 18:00 JST).
+  loops; under today's code they would end as FAILED (GPU provisioning)). Not tested: a real cron firing (first one 2026-12-04 06:00 JST).
 
 ## Sources
 - AI Scientist v2: https://arxiv.org/abs/2504.08066 ; https://github.com/sakanaai/ai-scientist-v2

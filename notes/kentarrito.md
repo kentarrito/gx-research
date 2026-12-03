@@ -406,12 +406,17 @@ I got this
 
 ## Dec 3
 
-- [x] Daily agent loop at 18:00 JST (cron, up to 8 loops / 5 USD) with ntfy pushes at start and per loop outcome; Dec 2 summary
-    * `scripts/cron_agent_day.sh` (cron `0 9 * * *` UTC); outcome labels SUCCESS / RESULT / NO CLEAR RESULT / NO RUN / FAILED; auditor re-asked once if it gives no verdict
-    * tested with 2 fake-GPU loops (0.15 USD, pushes ok); first real firing 2026-12-03 18:00 JST; details notes/agent_structure.md §8.2
+- [ ] Daily agent loop at 06:00 JST (cron, up to 8 loops / 5 USD) with ntfy pushes at start and per loop outcome; Dec 2 summary
+    * `scripts/cron_agent_day.sh` (cron `0 21 * * *` UTC = 06:00 JST; was 18:00 JST in the first version); outcome labels SUCCESS / RESULT / NO CLEAR RESULT / NO RUN / FAILED; auditor re-asked once if it gives no verdict
+    * tested with 2 fake-GPU loops (0.15 USD, pushes ok); first cron firing 2026-12-04 06:00 JST; details notes/agent_structure.md §8.2
+    * follow-up: moved to 06:00 JST; today's full day (max 8 loops) started by hand at 12:45 JST; open until that day ends
     * Dec 2 summary given in chat; Cyclone spectrum vs GX reference (<= 3e-4 except ky 0.05) added to notes/agents/02_experiment_log.md
 '''
 This session is named kentarrito plasma 2. I wanna set daily seimei expeiriment automatically start jst 6pm everyday. You should send ntfy when it starts and when every loop finishes. In the ntfy message, I would like to know success or fail or didnt get meaningful result from simulation or something like that. 
 
 Also I want you to summarize the expeirments yesterday. Im also curious about cyclone bench especially.
+'''
+
+'''
+Oh no please modify it to jst 6am in the morning. Also you can start the full run today from now. You should start one for each day at 6am from tmrw. Today is special because it has passed 6am already
 '''

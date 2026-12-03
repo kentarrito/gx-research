@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Daily entry point of the GX agent loop, run by cron at 18:00 JST (09:00 UTC; the EC2 clock is UTC, Japan has no DST).
+# Daily entry point of the GX agent loop, run by cron at 06:00 JST (21:00 UTC of the previous day; EC2 clock is UTC, Japan has no DST).
 # usage: bash scripts/cron_agent_day.sh [MAX_LOOPS=8]          # foreground; cron detaches it
 #        bash scripts/cron_agent_day.sh --install [MAX_LOOPS]   # add/replace the crontab line (idempotent)
 #        bash scripts/cron_agent_day.sh --uninstall             # remove the crontab line
@@ -15,7 +15,7 @@ PY="$HOME/.venv-gxagent/bin/python"
 
 if [ "${1:-}" = "--install" ]; then
   L=${2:-8}
-  line="0 9 * * * bash $REPO/scripts/cron_agent_day.sh $L >> $REPO/.agentloop/cron.log 2>&1 $TAG"
+  line="0 21 * * * bash $REPO/scripts/cron_agent_day.sh $L >> $REPO/.agentloop/cron.log 2>&1 $TAG"
   ( crontab -l 2>/dev/null | grep -v "$TAG"; echo "$line" ) | crontab -
   crontab -l | grep "$TAG"; exit 0
 fi
