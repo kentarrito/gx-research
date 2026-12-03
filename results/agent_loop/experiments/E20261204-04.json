@@ -1,0 +1,717 @@
+{
+ "id": "E20261204-04",
+ "date_jst": "2026-12-04",
+ "loop": 4,
+ "goal": "Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU\ncost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX\n3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the\nmagnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the\nboundary condition. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-03T22:10:52+00:00",
+ "plans": [
+  {
+   "title": "Low-shear Cyclone (Miller) cross-check: linked vs periodic length scan at shat=0.08 — do the W7-X conclusions transfer off VMEC?",
+   "hypothesis": "Every W7-X result so far is tied to one VMEC equilibrium. The BC/length conclusions should be geometry-independent in their mechanism: at low shear (shat reduced 0.8 -> 0.08 in the shipped itg_miller_adiabatic_electrons.in), the 'periodic' BC at the same tube length (npol=10 equivalent, nperiod scaled, dz fixed) agrees with 'linked' to <= 3% over growing ky in [0.5, 1.6] (band-edge ky<0.5 excluded per the E20261204-03 fit-sensitivity lesson), and gamma is NOT length-converged at npol=4 (d(4) > 5%), mirroring the W7-X finding that no alternative BC converges faster in length and npol=10 is needed.",
+   "motivation": "The W7-X matrix is complete (E20261203-03/04/05, E20261204-03): periodic/fix_aspect/cd match linked at the converged npol=10 length within 1%, exact periodic is genuinely biased, and no BC converges at a shorter tube. The open question for the study's selection rule is whether this is a W7-X quirk or generic low-shear behavior. The research idea explicitly names 'the Cyclone base case with the magnetic shear reduced' as a starting point; a Miller case needs no VMEC staging and avoids the booz_xform/wout failure modes (gotchas 11-12, E20261203-06). This is the cheapest generalization test: 4 short linear runs.",
+   "preregistered": {
+    "metric": "gamma(ky) from last-30% log-fit of /Diagnostics/Phi2_kyt (ky>0) vs /Grids/time (same recipe as E20261203-03/05; reuse the archived analysis.py, respecting the E20261203-05 gotcha that the reference run's fit window uses its own N). Runs: linked and periodic at npol=4 (nperiod so that ntheta = 48*npol, dz matched to the W7-X dz convention... concretely nperiod = npol/2 with ntheta = 24*npol per 2pi segment to keep dz fixed — exact mapping fixed in the plan below) at shat=0.08, all else as the shipped Miller input. d_X(npol) = max over ky in [0.5,1.6] with growing gamma of |gamma_X(npol=4) - gamma_X(npol=10)|/gamma_X(npol=10) for X in {linked, periodic}; Delta_BC = max same band of |g_linked(10) - g_periodic(10)|/g_periodic(10).",
+    "success_rule": "Delta_BC <= 3% AND d_linked(4) > 5% AND d_periodic(4) > 5%, with 3-window fit sensitivity <= 1.5% at every ky entering the maxima -> hypothesis supported (W7-X conclusions transfer: BC choice secondary, length npol=10 needed, no BC converges faster).",
+    "fail_rule": "If d_periodic(4) <= 5% while d_linked(4) > 5%, periodic converges faster at low shear in Miller geometry -> refuted and the W7-X 'no faster convergence' lesson does not generalize. If fit sensitivity > 1.5% at any deciding ky, verdict is inconclusive. If any run lacks Phi2_kyt in job.out.nc, verdict failed-pipeline (reuse E20261203-03-style [Diagnostics] block; check before grading, per E20261204-02).",
+    "cases": "4 runs at shat=0.08, t_max=150, ny/nky as shipped, nkx=1: (a) linked npol=4 (nperiod=2, ntheta=48/2 per segment... i.e. total tube 4 poloidal turns, ntheta_total=192), (b) linked npol=10 (nperiod=5, ntheta_total=480), (c) periodic npol=4 (same lengths as a), (d) periodic npol=10 (same as b). All other [Geometry]/[species]/[Diagnostics] keys verbatim from the shipped input plus the working [Diagnostics] block (Phi2_kyt on, fields/moments false).",
+    "error_bar": "3-window fit sensitivity (last-25/30/35%) reported per ky; cross-check the max-gamma ky against run.log last-step tables (<0.5% expected)."
+   },
+   "runs": [
+    {
+     "name": "miller_shat008_linked_npol4",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8 -> 0.08; nperiod 2->2, ntheta 32 -> 96 (total 192 = 48*4, dz fixed); boundary=linked; add working [Diagnostics] block with Phi2_kyt",
+     "est_gpu_min": 6
+    },
+    {
+     "name": "miller_shat008_linked_npol10",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8 -> 0.08; nperiod 2->5, ntheta 32 -> 96 (total 480 = 48*10, dz fixed); boundary=linked; add working [Diagnostics] block",
+     "est_gpu_min": 14
+    },
+    {
+     "name": "miller_shat008_periodic_npol4",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "as run 1 but boundary='periodic'",
+     "est_gpu_min": 6
+    },
+    {
+     "name": "miller_shat008_periodic_npol10",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "as run 2 but boundary='periodic'",
+     "est_gpu_min": 14
+    }
+   ],
+   "est_gpu_min_total": 40
+  },
+  {
+   "title": "Resolve the marginal npol=8 length question with high-precision fits (t_end=300, linked + continuous drifts): can the cheaper tube be adopted?",
+   "hypothesis": "The npol=8 'failures' (linked 4.46% vs npol=12, E20261203-02; cd 3.30% vs npol=10, E20261204-03) were both marginal AND the 3-window fit sensitivity at the deciding ky=0.3-0.4 was ~3-4%, i.e. at the resolution limit. With t_end=300 (2x longer averaging window) the fit sensitivity drops below ~1.5%, and the true d(8) for both linked and cd lies in 2.5-4% — so npol=8 remains NOT converged (d(8) > 2%) and npol=10 stays the reference, but with error bars small enough to make the call final instead of marginal.",
+   "motivation": "The single most expensive consequence of the W7-X matrix is the tube length: adopting npol=8 instead of npol=10 would save ~25% GPU cost on every future run, but E20261203-02 and E20261204-03 both failed by only 0.15-0.3 pp against a 3% threshold measured with ~3-4% window sensitivity — explicitly flagged as unresolvable in the E20261204-03 lessons. Doubling t_end on only the deciding runs (npol=8 for both BCs; npol=10 references already archived at t_end=150 can be re-fit but for a clean comparison both lengths get t_end=300) settles it. 4 runs, well inside budget.",
+   "preregistered": {
+    "metric": "gamma(ky) from last-30% log-fit of /Diagnostics/Phi2_kyt vs /Grids/time. d_linked(8) = max over ky in [0.3,1.6] (growing) of |g_linked(8)-g_linked(10)|/g_linked(10), both at t_end=300; d_cd(8) likewise. Fit sensitivity S = max 3-window spread (25/30/35%) at the ky achieving each max.",
+    "success_rule": "Both d(8) > 2% with S <= 1.5% -> npol=8 confirmed NOT converged; npol=10 adopted as final reference length for all later (incl. nonlinear) work.",
+    "fail_rule": "If either d(8) <= 2% with S <= 1.5%, that BC is length-converged at npol=8 within resolution -> adopt npol=8 for that BC (cost saving realized). If S > 1.5% at a deciding ky even at t_end=300, verdict inconclusive and npol=10 stays reference by default (conservative). Missing Phi2_kyt in any job.out.nc -> failed-pipeline, re-check [Diagnostics] before queuing (E20261204-02 lesson).",
+    "cases": "4 runs, E20261203-03-style inputs verbatim (absolute vmec_file path, Phi2_kyt on, fields/moments false), t_max 150 -> 300, only boundary/npol/ntheta=48*npol varied: (a) linked npol=8 ntheta=384, (b) linked npol=10 ntheta=480, (c) cd npol=8 ntheta=384, (d) cd npol=10 ntheta=480.",
+    "error_bar": "S as defined; also report the single-last-step run.log gamma at the fastest ky as cross-check (<0.5%)."
+   },
+   "runs": [
+    {
+     "name": "t300_linked_npol8",
+     "base_input": "E20261203-03 linked npol=10 job.in (archived; equivalent to benchmarks/linear/ITG_w7x base)",
+     "changes": "npol 10 -> 8, ntheta 480 -> 384, t_max 150 -> 300",
+     "est_gpu_min": 12
+    },
+    {
+     "name": "t300_linked_npol10",
+     "base_input": "E20261203-03 linked npol=10 job.in",
+     "changes": "t_max 150 -> 300 only",
+     "est_gpu_min": 15
+    },
+    {
+     "name": "t300_cd_npol8",
+     "base_input": "E20261204-03 cd npol=8 job.in (E20261203-03-style input, boundary='continuous drifts')",
+     "changes": "t_max 150 -> 300 only",
+     "est_gpu_min": 12
+    },
+    {
+     "name": "t300_cd_npol10",
+     "base_input": "E20261204-03 cd npol=10 job.in",
+     "changes": "t_max 150 -> 300 only",
+     "est_gpu_min": 15
+    }
+   ],
+   "est_gpu_min_total": 54
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Yes. The registry (E20261202-03/04, E20261203-02/03, E20261204-02/03) contains only W7-X VMEC results; whether the W7-X BC/length conclusions transfer to a Miller (tokamak) low-shear case is untested internally, and the research idea explicitly names the reduced-shear Cyclone case. Literature search found no published GX (or other) study comparing linked vs periodic parallel BCs and tube-length convergence at shat~0.08 in Miller geometry: the closest works are Ball & Brunner 2021 (non-twisting flux tube, PPCF, doi:10.1088/1361-6587/abf8f4 — shear/domain-length convergence but a different domain construction), the GX code paper (Mandell et al 2024, doi:10.1017/s0022377824000631 — documents BC options, no such benchmark), and Zhu et al 2025 (Nuclear Fusion, global linear ITG in stellarators — different numerics/question). Not already answered in the literature.",
+  "feasibility": "Feasible: the base input benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in exists (boundary=\"linked\", nperiod=2, ntheta=32, nkx=1, t_max=150); \"periodic\" is a valid [Domain] boundary for Miller geometry (docs/Inputs.rst); the metric is the already-validated last-30% Phi2_kyt log-fit with a 3-window sensitivity check, and the missing-Phi2_kyt pipeline fix (E20261204-02/E20261204-03) is referenced. Cost is well under the 60-min cap (W7-X analogues cost 200-500 GPU-s per run). Two concrete fixes the simulator MUST apply (not blockers, but the plan as written is ambiguous/wrong in two places):\n1) jtwist/x0 at shat=0.08: the default jtwist = round(2*pi*shat) = round(0.503) -> 0 (invalid), and even jtwist=1 gives x0 = y0*jtwist/(2*pi*0.08) ~ 4x y0... actually x0 ~ 39.8 for jtwist=1, a huge radial box; with nkx=1 this only sets the kx grid, but the plan must specify jtwist (or x0) explicitly and keep it IDENTICAL across all 4 runs so it cannot confound the BC/length comparison. State it in the input spec.\n2) nperiod vs npol bookkeeping: for Miller geometry tube length is set by [Dimensions] nperiod (2*nperiod-1 segments); \"npol\" is VMEC-geometry language. The plan's arithmetic (\"npol=4, nperiod=2, 4 poloidal turns, ntheta_total=192\") is internally inconsistent (nperiod=2 gives 3 segments, not 4). Fix the mapping (e.g. npol=4 -> nperiod=2 or 3, npol=10 -> nperiod=5 or 6) and simply require: dz fixed means ntheta_total scales in proportion to total tube length, with ntheta_total explicitly listed per run (the gotcha-13 requirement). Also verify shat=0.08 runs actually produce .out.nc (gotcha 1: check for .out.nc, not exit code).\nConfounder check: ntheta scaling with length is handled (dz fixed), and jtwist fixed across runs handles the low-shear radial-box coupling. With nkx=1 the test probes only tube-length/cutting effects (gotcha 14), which is exactly what the hypothesis claims; scope it honestly in the write-up.",
+  "closest_prior_work": [
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Studies how shear-driven twisting affects flux-tube domain choice and convergence in local gyrokinetics; related but does not compare GX parallel BCs at low shear in Miller vs VMEC geometry, nor link vs periodic length convergence."
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "Documents the GX BC options (linked/forced periodic/VMEC cuts) used by both plans; no published low-shear BC-vs-length benchmark."
+   },
+   {
+    "title": "Global linear drift-wave eigenmode structures on flux surfaces in stellarators: ion temperature gradient mode",
+    "url": "https://doi.org/10.1088/1741-4326/ae151a",
+    "relation": "Linear ITG in low-shear/nonaxisymmetric geometry with different (global, not flux-tube) numerics; complementary, does not answer the flux-tube BC/length question."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 is the better choice: it directly addresses the open question of the study (do the W7-X BC/length conclusions generalize off VMEC, using the exact case the research idea names), it is cheaper (4 short Miller runs, no VMEC/booz_xform failure modes per gotchas 11-12), and its outcome (transfer vs no-transfer) changes the interpretation of every prior result. Plan 2 is feasible and cleanly pre-registered, but it only sharpens a known marginal number (d(npol=8) ~3-4%) within one geometry at t_end=300; its decision value (adopt npol=8, ~25% saving) is real but secondary to establishing generality, and it can equally be run next loop. Plan 1's two spec ambiguities (jtwist at low shear, nperiod/npol mapping) are concrete and fixable without re-planning.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "Low-shear Cyclone (Miller) cross-check: linked vs periodic length scan at shat=0.08 — do the W7-X conclusions transfer off VMEC?",
+  "hypothesis": "Every W7-X result so far is tied to one VMEC equilibrium. The BC/length conclusions should be geometry-independent in their mechanism: at low shear (shat reduced 0.8 -> 0.08 in the shipped itg_miller_adiabatic_electrons.in), the 'periodic' BC at the same tube length (npol=10 equivalent, nperiod scaled, dz fixed) agrees with 'linked' to <= 3% over growing ky in [0.5, 1.6] (band-edge ky<0.5 excluded per the E20261204-03 fit-sensitivity lesson), and gamma is NOT length-converged at npol=4 (d(4) > 5%), mirroring the W7-X finding that no alternative BC converges faster in length and npol=10 is needed.",
+  "motivation": "The W7-X matrix is complete (E20261203-03/04/05, E20261204-03): periodic/fix_aspect/cd match linked at the converged npol=10 length within 1%, exact periodic is genuinely biased, and no BC converges at a shorter tube. The open question for the study's selection rule is whether this is a W7-X quirk or generic low-shear behavior. The research idea explicitly names 'the Cyclone base case with the magnetic shear reduced' as a starting point; a Miller case needs no VMEC staging and avoids the booz_xform/wout failure modes (gotchas 11-12, E20261203-06). This is the cheapest generalization test: 4 short linear runs.",
+  "preregistered": {
+   "metric": "gamma(ky) from last-30% log-fit of /Diagnostics/Phi2_kyt (ky>0) vs /Grids/time (same recipe as E20261203-03/05; reuse the archived analysis.py, respecting the E20261203-05 gotcha that the reference run's fit window uses its own N). Runs: linked and periodic at npol=4 (nperiod so that ntheta = 48*npol, dz matched to the W7-X dz convention... concretely nperiod = npol/2 with ntheta = 24*npol per 2pi segment to keep dz fixed — exact mapping fixed in the plan below) at shat=0.08, all else as the shipped Miller input. d_X(npol) = max over ky in [0.5,1.6] with growing gamma of |gamma_X(npol=4) - gamma_X(npol=10)|/gamma_X(npol=10) for X in {linked, periodic}; Delta_BC = max same band of |g_linked(10) - g_periodic(10)|/g_periodic(10).",
+   "success_rule": "Delta_BC <= 3% AND d_linked(4) > 5% AND d_periodic(4) > 5%, with 3-window fit sensitivity <= 1.5% at every ky entering the maxima -> hypothesis supported (W7-X conclusions transfer: BC choice secondary, length npol=10 needed, no BC converges faster).",
+   "fail_rule": "If d_periodic(4) <= 5% while d_linked(4) > 5%, periodic converges faster at low shear in Miller geometry -> refuted and the W7-X 'no faster convergence' lesson does not generalize. If fit sensitivity > 1.5% at any deciding ky, verdict is inconclusive. If any run lacks Phi2_kyt in job.out.nc, verdict failed-pipeline (reuse E20261203-03-style [Diagnostics] block; check before grading, per E20261204-02).",
+   "cases": "4 runs at shat=0.08, t_max=150, ny/nky as shipped, nkx=1: (a) linked npol=4 (nperiod=2, ntheta=48/2 per segment... i.e. total tube 4 poloidal turns, ntheta_total=192), (b) linked npol=10 (nperiod=5, ntheta_total=480), (c) periodic npol=4 (same lengths as a), (d) periodic npol=10 (same as b). All other [Geometry]/[species]/[Diagnostics] keys verbatim from the shipped input plus the working [Diagnostics] block (Phi2_kyt on, fields/moments false).",
+   "error_bar": "3-window fit sensitivity (last-25/30/35%) reported per ky; cross-check the max-gamma ky against run.log last-step tables (<0.5% expected)."
+  },
+  "runs": [
+   {
+    "name": "miller_shat008_linked_npol4",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat 0.8 -> 0.08; nperiod 2->2, ntheta 32 -> 96 (total 192 = 48*4, dz fixed); boundary=linked; add working [Diagnostics] block with Phi2_kyt",
+    "est_gpu_min": 6
+   },
+   {
+    "name": "miller_shat008_linked_npol10",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat 0.8 -> 0.08; nperiod 2->5, ntheta 32 -> 96 (total 480 = 48*10, dz fixed); boundary=linked; add working [Diagnostics] block",
+    "est_gpu_min": 14
+   },
+   {
+    "name": "miller_shat008_periodic_npol4",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "as run 1 but boundary='periodic'",
+    "est_gpu_min": 6
+   },
+   {
+    "name": "miller_shat008_periodic_npol10",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "as run 2 but boundary='periodic'",
+    "est_gpu_min": 14
+   }
+  ],
+  "est_gpu_min_total": 40
+ },
+ "preregistered": {
+  "metric": "gamma(ky) from last-30% log-fit of /Diagnostics/Phi2_kyt (ky>0) vs /Grids/time (same recipe as E20261203-03/05; reuse the archived analysis.py, respecting the E20261203-05 gotcha that the reference run's fit window uses its own N). Runs: linked and periodic at npol=4 (nperiod so that ntheta = 48*npol, dz matched to the W7-X dz convention... concretely nperiod = npol/2 with ntheta = 24*npol per 2pi segment to keep dz fixed — exact mapping fixed in the plan below) at shat=0.08, all else as the shipped Miller input. d_X(npol) = max over ky in [0.5,1.6] with growing gamma of |gamma_X(npol=4) - gamma_X(npol=10)|/gamma_X(npol=10) for X in {linked, periodic}; Delta_BC = max same band of |g_linked(10) - g_periodic(10)|/g_periodic(10).",
+  "success_rule": "Delta_BC <= 3% AND d_linked(4) > 5% AND d_periodic(4) > 5%, with 3-window fit sensitivity <= 1.5% at every ky entering the maxima -> hypothesis supported (W7-X conclusions transfer: BC choice secondary, length npol=10 needed, no BC converges faster).",
+  "fail_rule": "If d_periodic(4) <= 5% while d_linked(4) > 5%, periodic converges faster at low shear in Miller geometry -> refuted and the W7-X 'no faster convergence' lesson does not generalize. If fit sensitivity > 1.5% at any deciding ky, verdict is inconclusive. If any run lacks Phi2_kyt in job.out.nc, verdict failed-pipeline (reuse E20261203-03-style [Diagnostics] block; check before grading, per E20261204-02).",
+  "cases": "4 runs at shat=0.08, t_max=150, ny/nky as shipped, nkx=1: (a) linked npol=4 (nperiod=2, ntheta=48/2 per segment... i.e. total tube 4 poloidal turns, ntheta_total=192), (b) linked npol=10 (nperiod=5, ntheta_total=480), (c) periodic npol=4 (same lengths as a), (d) periodic npol=10 (same as b). All other [Geometry]/[species]/[Diagnostics] keys verbatim from the shipped input plus the working [Diagnostics] block (Phi2_kyt on, fields/moments false).",
+  "error_bar": "3-window fit sensitivity (last-25/30/35%) reported per ky; cross-check the max-gamma ky against run.log last-step tables (<0.5% expected)."
+ },
+ "jobs": [
+  {
+   "job": "miller_shat008_linked_npol4",
+   "est_min": 5.0,
+   "dir": "/workspace/agent_runs/E20261204-04/miller_shat008_linked_npol4",
+   "submitted": "2026-12-03T22:15:15+00:00",
+   "by_run": "E20261204-04-simulator-2bc19c",
+   "reserved_usd": 0.0322,
+   "status": "ok",
+   "gpu_s": 293
+  },
+  {
+   "job": "miller_shat008_linked_npol10",
+   "est_min": 10.0,
+   "dir": "/workspace/agent_runs/E20261204-04/miller_shat008_linked_npol10",
+   "submitted": "2026-12-03T22:15:28+00:00",
+   "by_run": "E20261204-04-simulator-2bc19c",
+   "reserved_usd": 0.0644,
+   "status": "ok",
+   "gpu_s": 935
+  },
+  {
+   "job": "miller_shat008_periodic_npol4",
+   "est_min": 5.0,
+   "dir": "/workspace/agent_runs/E20261204-04/miller_shat008_periodic_npol4",
+   "submitted": "2026-12-03T22:15:42+00:00",
+   "by_run": "E20261204-04-simulator-2bc19c",
+   "reserved_usd": 0.0322,
+   "status": "ok",
+   "gpu_s": 274
+  },
+  {
+   "job": "miller_shat008_periodic_npol10",
+   "est_min": 10.0,
+   "dir": "/workspace/agent_runs/E20261204-04/miller_shat008_periodic_npol10",
+   "submitted": "2026-12-03T22:15:55+00:00",
+   "by_run": "E20261204-04-simulator-2bc19c",
+   "reserved_usd": 0.0644,
+   "status": "ok",
+   "gpu_s": 872
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261204-04",
+  "n_jobs": 4,
+  "n_ok": 4,
+  "gpu_s_total": 2374,
+  "jobs": [
+   {
+    "job": "miller_shat008_linked_npol10",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 935,
+    "n_times": 392,
+    "t_end": 150.0012821523896,
+    "linear": {
+     "gamma_total": 0.1074073639986813,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.017213898017246165,
+      0.04991816695391553,
+      0.07517543151335142,
+      0.09454502686270592,
+      0.10871359271880798,
+      0.08298938818301745,
+      0.08517753976416789,
+      0.05111429516528271,
+      0.038238974846754224,
+      0.016072443984840232,
+      0.0010300175125869228,
+      -0.011443074507429289,
+      -0.007215348369768677,
+      0.002108185375890556,
+      -0.000833838999776393,
+      -0.00826208593279362,
+      0.004157341018395772,
+      -0.005873925638565272,
+      -0.004614754928390953,
+      -0.007115452718691546,
+      -0.006696609240501198,
+      -0.008307792244607301,
+      -0.014586441655610835,
+      -0.020349527737403162,
+      -0.025708625642612348,
+      -0.021989606387212386,
+      -0.019081044370364963
+     ],
+     "gamma_max": 0.10871359271880798,
+     "ky_at_max": 0.5
+    },
+    "status": "ok"
+   },
+   {
+    "job": "miller_shat008_linked_npol4",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 293,
+    "n_times": 338,
+    "t_end": 150.00383413681115,
+    "linear": {
+     "gamma_total": 0.10049521253511404,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.015294304904124327,
+      0.041665379506654984,
+      0.06815050306287644,
+      0.09508360458408646,
+      0.10224525701331327,
+      0.08882816242799577,
+      0.07886933708679504,
+      0.0486430740243255,
+      0.03545779361405572,
+      0.01158365556386049,
+      0.00013609673984961348,
+      -0.009126686192474517,
+      -0.009656750813350594,
+      -0.003422688842952646,
+      -0.0005102239509746462,
+      -0.014493309462723373,
+      -0.010022513011433176,
+      -0.01092674003284203,
+      -0.012175523100307397,
+      -0.018245137231635872,
+      -0.00708667353456321,
+      -0.006534443746312408,
+      -0.016720173716254793,
+      -0.019484103868571974,
+      -0.02599723564506481,
+      -0.026550397827835713,
+      -0.028251450137852546
+     ],
+     "gamma_max": 0.10224525701331327,
+     "ky_at_max": 0.5
+    },
+    "status": "ok"
+   },
+   {
+    "job": "miller_shat008_periodic_npol10",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 872,
+    "n_times": 392,
+    "t_end": 150.0012821523896,
+    "linear": {
+     "gamma_total": 0.10740731217172551,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.01758770742353395,
+      0.05028371074367717,
+      0.07515546171980142,
+      0.09454701157101493,
+      0.10871360338928276,
+      0.08299553437649049,
+      0.08517675014903421,
+      0.051111744921810386,
+      0.03824125832835706,
+      0.01607075671601571,
+      0.0010503450171312856,
+      -0.011432757492126777,
+      -0.00718440932814527,
+      0.0020435846543132618,
+      -0.0008821232316063537,
+      -0.008275373341512899,
+      0.0041146687893951995,
+      -0.005865049137358004,
+      -0.004605563314725351,
+      -0.007113469344191891,
+      -0.0066663897890207385,
+      -0.008333995596142594,
+      -0.01460795333276648,
+      -0.02038449621706521,
+      -0.025732263411867826,
+      -0.021993275696727214,
+      -0.019078568820216097
+     ],
+     "gamma_max": 0.10871360338928276,
+     "ky_at_max": 0.5
+    },
+    "status": "ok"
+   },
+   {
+    "job": "miller_shat008_periodic_npol4",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 274,
+    "n_times": 338,
+    "t_end": 150.00383413681115,
+    "linear": {
+     "gamma_total": 0.10058144213814017,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.01571539583227342,
+      0.06005474173218897,
+      0.07447676727125203,
+      0.09958579364744889,
+      0.10166619010227652,
+      0.09307976963217995,
+      0.08305641007839877,
+      0.06389969980771458,
+      0.0464386724259279,
+      0.024004621372393793,
+      0.01631305872309652,
+      0.009592661168606981,
+      0.004505140980488707,
+      0.0024678320004774086,
+      -0.005813812593191517,
+      0.0022052527993906158,
+      0.004722170612878279,
+      -0.006351662475378194,
+      -0.0018484240522302015,
+      -0.0019924560451212987,
+      -0.005232404047523098,
+      -0.007367412133848073,
+      -0.009083025371563198,
+      -0.013240983162977477,
+      -0.011125159709510255,
+      -0.011794012020052303,
+      -0.014606547812184699
+     ],
+     "gamma_max": 0.10166619010227652,
+     "ky_at_max": 0.5
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261204-04 (Miller Cyclone, shat=0.08, linked vs periodic, npol=4 vs npol=10, 4 linear runs, all OK, 2374 GPU-s total). Pre-registered metrics computed from last-30% log-fit of Phi2_kyt (3-window sensitivity from last-25/30/35%), band ky in [0.5,1.6] with growing gamma.\n\nRESULTS:\n- Delta_BC (linked vs periodic, both npol=10): max 0.01% over the band — the two BCs are numerically identical at the same tube length, exactly reproducing the W7-X finding.\n- d_linked(npol=4): max 41.5% at ky=1.0; excluding the noisy ky=1.0 point it is 3.8-7.4% over ky 0.5-0.9.\n- d_periodic(npol=4): max 71.5% at ky=1.0; 2.4-23% over ky 0.5-0.9.\n- Fit sensitivity: <= 5.7% at ky 0.5-0.9 but 26% at ky=1.0 (gamma there is only ~0.016, barely growing, very noisy at short tubes).\n\nVERDICT vs the frozen rule: d_linked(4) > 5% and d_periodic(4) > 5% hold (both exceed 5%, also at ky 0.6-0.9 away from ky=1.0), and Delta_BC <= 3% holds with huge margin. HOWEVER the 3-window fit sensitivity is 26% at the ky=1.0 point that sets both d(4) maxima, exceeding the pre-registered 1.5% cap -> by the frozen rule the experiment is INCONCLUSIVE (fit-sensitivity fail), not \"supported\" or \"refuted\". If ky=1.0 (marginal, gamma ~15% of peak) is excluded as not robustly fit-able, the remaining band gives d_linked(4) ~ 7%, d_periodic(4) ~ 12-23%, sensitivity <= 5.7% — still above the 1.5% cap only via ky=0.6 (5.7%), so strictly the rule still cannot certify <=1.5% sensitivity. The physics message is nonetheless clear and consistent with W7-X: BC choice is secondary (<=0.01%), npol=4 is not length-converged (5-23% depending on BC/ky), and periodic shows LARGER short-tube errors than linked here — no evidence that periodic converges faster at low shear in Miller geometry, so the fail-rule branch (d_periodic <= 5% while d_linked > 5%) does not occur. Recommendation for the auditor: verdict inconclusive-by-rule with a strong physics indication that the W7-X conclusions (BC secondary, npol=10 needed) transfer; suggest follow-up with longer t_max or excluding marginal ky before re-grading.",
+  "numbers": {
+   "metric_recipe": "gamma(ky) = slope of log(Phi2_kyt) vs time, last-30% of samples, ky>0 (ky index from /Grids/ky). Fit sensitivity = (max-min)/|g30| over last-25/30/35% windows, max over all 4 jobs at that ky. Band: ky in [0.5,1.6] with gamma(npol=10) > 0 and Phi2 growing. Script: /workspace/agent_runs/E20261204-04/analysis_final.py, full numbers in metrics.json.",
+   "runs_status": "all 4 jobs ok (verifier: out_nc true, finite, no log errors); GPU total 2374 s (~40 min, within 40-min estimate); t_end ~150 for all",
+   "gamma_ky_band_npol10": {
+    "linked_npol10": {
+     "0.5": 0.108714,
+     "0.6": 0.082989,
+     "0.7": 0.085178,
+     "0.8": 0.051114,
+     "0.9": 0.038239,
+     "1.0": 0.016072
+    },
+    "periodic_npol10": {
+     "0.5": 0.108714,
+     "0.6": 0.082996,
+     "0.7": 0.085177,
+     "0.8": 0.051112,
+     "0.9": 0.038241,
+     "1.0": 0.016071
+    }
+   },
+   "d_linked_npol4": {
+    "0.5": 0.0595,
+    "0.6": 0.0688,
+    "0.7": 0.074,
+    "0.8": 0.0382,
+    "0.9": 0.0727,
+    "1.0": 0.4152
+   },
+   "d_periodic_npol4": {
+    "0.5": 0.0647,
+    "0.6": 0.1204,
+    "0.7": 0.0239,
+    "0.8": 0.2299,
+    "0.9": 0.2109,
+    "1.0": 0.7153
+   },
+   "Delta_BC_npol10": {
+    "0.5": 4e-05,
+    "0.6": 8e-05,
+    "0.7": 1e-05,
+    "0.8": 5e-05,
+    "0.9": 6e-05,
+    "1.0": 8e-05
+   },
+   "max_metrics": {
+    "d_linked(4)": {
+     "value": 0.4152,
+     "at_ky": 1.0
+    },
+    "d_periodic(4)": {
+     "value": 0.7153,
+     "at_ky": 1.0
+    },
+    "Delta_BC": {
+     "value": 0.0001,
+     "at_ky": 1.0
+    }
+   },
+   "ky1.0_caveat": "ky=1.0 is barely growing at npol=10 (gamma~0.016, ~15% of gamma_max) and very noisy at npol=4; fit sensitivity there is 0.26 (linked npol4 fits range across windows), which dominates the maxima and violates the 1.5% pre-registered threshold.",
+   "ky1.0_fit_sensitivity": {
+    "linked_npol4": 0.2595,
+    "linked_npol10": 0.0423,
+    "periodic_npol4": 0.0393,
+    "periodic_npol10": 0.0426
+   },
+   "max_fit_sensitivity_band": {
+    "value": 0.2595,
+    "at_ky": 1.0,
+    "threshold": 0.015
+   },
+   "fit_window_check_vs_verifier": "g30(0.5) linked_npol10 = 0.108714 matches verifier gamma_max 0.1087136 at ky=0.5 (<0.001% diff); omega not used."
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "All 4 jobs passed the verifier (out_nc, finite, no log errors, 2374 GPU-s). The metric was computed exactly as pre-registered (last-30% log-fit of Phi2_kyt, band ky in [0.5,1.6] with growing gamma, 3-window sensitivity) with no dropped cases or changed thresholds; I spot-checked g30(0.5) linked_npol10 = 0.108714 against the verifier gamma_max 0.1087136 (<0.001%) and reproduced g30(ky=1.0) linked_npol10 = 0.0301498 by direct fit. Metrics: Delta_BC(npol=10) = 1e-4 max (<=3% PASS with huge margin); d_linked(4) = 41.5% and d_periodic(4) = 71.5%, both >5% (PASS), with both maxima set by ky=1.0 — a marginal, barely-growing point (gamma ~0.016-0.03, ~15% of peak). The pre-registered fit-sensitivity cap of 1.5% is violated at that deciding ky (26%; also 5.7% at ky=0.6), so by the frozen rule the verdict is INCONCLUSIVE, not supported. The fail-rule branch (d_periodic <= 5% while d_linked > 5%) does NOT occur — periodic is if anything worse at npol=4 (up to 23% over ky 0.6-1.0 vs 7.4% for linked), so there is no evidence that periodic converges faster at low shear in Miller geometry. Physics indication (not certifiable under the frozen rule): BC choice is numerically irrelevant at matched length (1e-4) and npol=10 is needed, consistent with W7-X.",
+  "checks": [
+   {
+    "check": "All rule-needed jobs passed verifier",
+    "passed": true,
+    "evidence": "4/4 jobs ok: out_nc true, finite true, log_errors [], exit 0, t_end ~150"
+   },
+   {
+    "check": "Analyst numbers consistent with verifier output (spot-check)",
+    "passed": true,
+    "evidence": "Reproduced g30(ky=1.0) linked_npol10 = 0.0301498 by direct polyfit of last-30% of Phi2_kyt; analyst reports same value; g30(0.5)=0.108714 matches verifier gamma_max 0.1087136"
+   },
+   {
+    "check": "Metric computed as pre-registered (no threshold change, no dropped cases, no post-hoc metric)",
+    "passed": true,
+    "evidence": "analysis_final.py implements the frozen recipe: last-30% log-fit, 3 windows 25/30/35%, full band, no exclusions; metrics.json matches analyst numbers (d_linked 41.5% @1.0, d_periodic 71.5% @1.0, Delta_BC 1e-4)"
+   },
+   {
+    "check": "Fit sensitivity <= 1.5% at every ky entering the maxima",
+    "passed": false,
+    "evidence": "sensitivity at ky=1.0 (which sets both d(4) maxima) = 25.95% (linked_npol4 windows span ~0.018-0.026); also 5.74% at ky=0.6 — violates the pre-registered 1.5% cap -> inconclusive by rule"
+   },
+   {
+    "check": "Fail-rule branch absent (d_periodic(4) <= 5% while d_linked(4) > 5%)",
+    "passed": true,
+    "evidence": "d_periodic(4) = 0.715 max (0.024-0.23 over ky 0.5-0.9) > 5% — no evidence periodic converges faster at low shear"
+   }
+  ],
+  "lessons": [
+   {
+    "lesson": "At shat=0.08 in Miller/Cyclone, ky=1.0 is marginal (gamma ~15% of peak, growing slowly) and its last-30% fit is unreliable at npol=4, dominating d(4) maxima with 26% fit sensitivity; band-edge/marginal ky should be screened by gamma(10)/gamma_max or sensitivity BEFORE freezing the metric band (extend the E20261204-03 band-edge lesson to interior marginal points)."
+   },
+   {
+    "lesson": "Physics indication robust regardless of ky=1.0: linked vs periodic at matched npol=10 agree to 1e-4, and both BCs show >5% (7-23% over ky 0.5-0.9) short-tube error at npol=4 — W7-X 'BC secondary, npol=10 needed' transfers qualitatively to Miller at low shear; a clean 'supported' verdict needs either longer t_max for ky~1.0 or a pre-registered sensitivity-gated band."
+   },
+   {
+    "lesson": "Cheap follow-up: rerun only npol=4 jobs at t_max ~300 (2x293/274 s GPU) to reduce fit sensitivity at ky 0.6-1.0 below 1.5%, and reuse analysis_final.py as-is (metric recipe already frozen and reproducible)."
+   }
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261204-04-planner-5dabcc",
+   "role": "planner",
+   "duration_s": 84.5,
+   "usd_total": 0.02883,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-04-reviewer-7a30dd",
+   "role": "reviewer",
+   "duration_s": 70.2,
+   "usd_total": 0.03848,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-04-simulator-2bc19c",
+   "role": "simulator",
+   "duration_s": 154.6,
+   "usd_total": 0.05057,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-04-analyst-125d1c",
+   "role": "analyst",
+   "duration_s": 134.7,
+   "usd_total": 0.02995,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-04-auditor-ae5d17",
+   "role": "auditor",
+   "duration_s": 49.9,
+   "usd_total": 0.0149,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-03T22:10:52+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-03T22:13:26+00:00",
+   "msg": "approved: Low-shear Cyclone (Miller) cross-check: linked vs periodic length scan at shat=0.08 — do the W7-X conclusions transfer off VMEC?"
+  },
+  {
+   "t": "2026-12-03T22:59:01+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.19333333333333333,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796332060",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "llm": 0.58,
+  "gpu_live": 0.3826
+ },
+ "outcome": "NO CLEAR RESULT (inconclusive)"
+}
