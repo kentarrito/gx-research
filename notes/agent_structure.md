@@ -237,7 +237,7 @@ time, 0.51 USD, is not counted by rule and bills while the pod is up). Details o
   5 USD counted cap**, whichever comes first (MIN_LOOP_USD 0.6 stops it earlier). At ~0.4-0.6 USD counted and ~30-45 min per loop
   (12-02 numbers) a full day is ~4-6 h, i.e. it ends around noon JST.
   Real money is higher than the counted cap: the reranker pod's GPU time (~0.3 USD/h on 12-02) is not counted by the user's rule.
-- The wrapper takes `flock .agentloop/day.lock` (a day still running at the next 18:00 -> push "day NOT started", skipped),
+- The wrapper takes `flock .agentloop/day.lock` (a day still running at the next 06:00 -> push "day NOT started", skipped),
   `git pull --ff-only`, then runs the orchestrator in the foreground (cron detaches it; by hand: `nohup bash scripts/cron_agent_day.sh 8 &`); log `.agentloop/<date>/day.log`, cron's own
   output `.agentloop/cron.log`. It pushes only if the day cannot start or the orchestrator dies (non-zero exit).
 - **Pushes from the orchestrator** (`notify()` -> `SEIMEI_/scripts/notify.sh send`, priority high for failures):
