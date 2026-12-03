@@ -1,0 +1,522 @@
+{
+ "id": "E20261204-02",
+ "date_jst": "2026-12-04",
+ "loop": 2,
+ "goal": "Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU\ncost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX\n3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the\nmagnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the\nboundary condition. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-03T21:19:08+00:00",
+ "plans": [
+  {
+   "title": "W7-X linear ITG: self-contained continuous-drifts length scan (npol = 4, 8, 10, dz fixed) — completes the BC matrix and tests cd convergence rate",
+   "hypothesis": "The 'continuous drifts' BC converges in tube length no faster than 'linked' (as 'periodic' and 'fix aspect' did not): with dz held fixed (ntheta = 48*npol), d_cd(8) = max over ky in [0.3,1.6] (gamma growing) of |gamma_cd(npol=8)-gamma_cd(npol=10)|/gamma_cd(npol=10) <= 3%, and d_cd(4) > 3%. Additionally, at npol=10 cd agrees with the archived linked npol=10 gamma (E20261203-03) to <=3% across the band, completing the BC matrix with a clean, same-pipeline cd reference (fixing the E20261203-06 wout-staging failure).",
+   "motivation": "The BC-vs-length matrix is missing exactly one clean cell: continuous drifts at the converged npol=10 reference length. E20261202-04 found cd~linked within 1% but with the length/resolution confound (gotcha 13); E20261203-06's cd runs all died on the relative vmec_file path (gotcha 12). If cd is length-converged at npol=8 or even 4, it is the cheapest accurate BC for low-shear linear scans; if it behaves like the others (npol=10 needed), the recommendation converges to 'periodic or cd at npol=10' with exact periodic excluded (36.7% band-edge bias, E20261203-04).",
+   "preregistered": {
+    "metric": "gamma(ky) from Phi2_kyt last-30% log-fit, i1=int(0.7*N) using each run's OWN N; band ky in [0.3,1.6] restricted to growing modes; d_cd(n) = max |gamma_cd_n - gamma_cd_10|/gamma_cd_10; cross-BC Delta_cd_linked(10) = max |gamma_cd_10 - gamma_linked_10(E20261203-03)|/gamma_linked_10",
+    "success_rule": "d_cd(8) <= 3% AND Delta_cd_linked(10) <= 3%",
+    "fail_rule": "any run fails verifier (no .out.nc or <100 growing band points) -> fail; d_cd(8) > 3% -> hypothesis refuted; if d_cd(8) <= 3% but Delta_cd_linked(10) > 3%, verdict split/inconclusive with band-edge residuals reported separately (ky 0.3-0.9 vs ky >= 1.0)",
+    "cases": "3 runs: cd npol=4 (ntheta=192), cd npol=8 (ntheta=384), cd npol=10 (ntheta=480), all else identical to shipped itg_w7x_adiabatic_electrons.in",
+    "error_bar": "3-window fit mean (window shifts +/-10% of window length) as fit error; previous experiments showed fit error < 0.6%, far below the 3% threshold"
+   },
+   "runs": [
+    {
+     "name": "cd_npol4",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"continuous drifts\"; npol = 4.0; ntheta = 192; vmec_file = \"/workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc\" (absolute path, gotcha 12)",
+     "est_gpu_min": 5
+    },
+    {
+     "name": "cd_npol8",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"continuous drifts\"; npol = 8.0; ntheta = 384; vmec_file absolute as above",
+     "est_gpu_min": 6
+    },
+    {
+     "name": "cd_npol10",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"continuous drifts\"; npol = 10.0; ntheta = 480; vmec_file absolute as above",
+     "est_gpu_min": 9
+    }
+   ],
+   "est_gpu_min_total": 20
+  },
+  {
+   "title": "W7-X linear ITG: cheapest-accurate-setting test — continuous drifts at npol=4 and 8 vs the archived linked npol=10 reference",
+   "hypothesis": "The 'continuous drifts' BC at a short tube matches the length-converged linked result: with dz fixed (ntheta = 48*npol), d(npol=8) = max over growing ky in [0.3,1.6] of |gamma_cd_8 - gamma_linked_10|/gamma_linked_10 <= 3% (gamma_linked_10 from the archived E20261203-03 linked npol=10 run), while d(npol=4) > 3%. If supported, 'continuous drifts at npol=8' becomes the cheapest accurate setting (~355 GPU-s, 30% cheaper than npol=10) for low-shear linear scans.",
+   "motivation": "Everything else in the BC matrix is settled: linked reference = npol=10 (E20261203-02); at npol=10, periodic 0.26%, fix aspect 0.55%, exact periodic biased 36.7% at band edge (E20261203-03/-04). The only open cell is continuous drifts' own length convergence; its npol=10 runs died in E20261203-06 on a relative vmec_file path. This plan is the cheap version of that missing cell: reuse the archived, independently verified linked npol=10 gamma(ky) as reference and run only 2 new cd runs (~10 GPU-min). E20261202-04 suggests cd vs linked agreement is ~1%, so npol=8 has a good chance of passing.",
+   "preregistered": {
+    "metric": "gamma(ky) = 0.5*ln(Phi2_kyt[i2]/Phi2_kyt[i1])/(t2-t1) with i1=int(0.7*N) using each run's OWN N (gotcha from E20261203-05); reference = archived E20261203-03 linked npol=10 gamma_ky list (N=368 for that run); band ky in [0.3,1.6], growing modes only; d(n) = max relative difference",
+    "success_rule": "d(8) <= 3% across the band",
+    "fail_rule": "any run fails verifier (no .out.nc) -> fail (check wout staging and absolute vmec_file before queuing, gotcha 12); d(8) > 3% -> refuted, npol=10 remains the minimum reference length for all BCs; report d(4) and band-edge (ky 0.3-0.9) vs ky>=1.0 residuals in both cases",
+    "cases": "2 runs: cd npol=4 (ntheta=192), cd npol=8 (ntheta=384)",
+    "error_bar": "3-window fit mean (shifts +/-10%) as fit error, historically < 0.6% << 3% threshold"
+   },
+   "runs": [
+    {
+     "name": "cd_npol4",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"continuous drifts\"; npol = 4.0; ntheta = 192; vmec_file = \"/workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc\" (absolute path)",
+     "est_gpu_min": 5
+    },
+    {
+     "name": "cd_npol8",
+     "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+     "changes": "boundary = \"continuous drifts\"; npol = 8.0; ntheta = 384; vmec_file absolute as above",
+     "est_gpu_min": 6
+    }
+   ],
+   "est_gpu_min_total": 11
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The single genuinely missing cell in the loop's BC-vs-length matrix: tube-length convergence of the VMEC 'continuous drifts' BC on W7-X linear ITG. All cd runs to date either carried a length/resolution confound (E20261202-04, Delta_cd8=1.05% at fixed ntheta=256) or died on vmec_file staging (E20261203-06). The closest literature (Martin et al. 2018 PPCC F, generalized twist-and-shift BCs for low-shear devices; Sánchez et al. 2021 NF, domain comparison in EUTERPE/GENE/stella; St-Onge et al. 2022 phase-shift-periodic BC) does not answer GX-specific cd length convergence on W7-X ITG. Plan 1 is novel relative to prior loop work because it produces a same-pipeline cd npol=10 reference (Plan 2 reuses a cross-BC archived gamma list as reference, which mixes fit-window/N and BC differences).",
+  "feasibility": "Feasible: boundary = \"continuous drifts\" is a documented GX VMEC BC (docs/Inputs.rst [Domain] boundary); the shipped base input benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in exists; the npol=10 run cost ~500 GPU-s in E20261203-03 so 3 runs ≈ 20 GPU-min fits the 60-min cap and the ~$0.5 remaining budget with margin. The known staging failure of E20261203-06 is addressed via the absolute vmec_file path (gotcha 12). dz is held fixed (ntheta = 48*npol), so length and parallel resolution are not confounded (gotcha 13). The metric (last-30% log-fit with i1=int(0.7*N) using each run's own N) is gradable mechanically from .out.nc; success/fail rules are pre-registered with explicit inconclusive branch.",
+  "closest_prior_work": [
+   {
+    "title": "The parallel boundary condition for turbulence simulations in low magnetic shear devices",
+    "url": "https://doi.org/10.1088/1361-6587/aad38a",
+    "relation": "Establishes the generalized twist-and-shift / low-shear parallel BC formalism (basis for GX's VMEC BCs) but does not measure tube-length convergence of 'continuous drifts' in GX on W7-X linear ITG."
+   },
+   {
+    "title": "Gyrokinetic simulations in stellarators using different computational domains",
+    "url": "https://doi.org/10.1088/1741-4326/ac2a87",
+    "relation": "Compares flux-tube vs full-flux-surface vs global domains for W7-X/LHD linear ITG (adiabatic electrons) in other codes; does not scan flux-tube length per GX boundary option."
+   },
+   {
+    "title": "A phase-shift-periodic parallel boundary condition for low-magnetic-shear scenarios",
+    "url": "https://doi.org/10.1088/1361-6587/aca4f8",
+    "relation": "Related low-shear BC variant; no GX W7-X npol-length convergence data."
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "Describes the code and its boundary options; no convergence-in-tube-length study of the present question."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 contains Plan 2's entire test set (cd npol=4 and 8) plus a clean, same-pipeline cd npol=10 self-convergence reference, at ~9 extra GPU-min. Plan 2's headline metric compares cd gamma against the ARCHIVED E20261203-03 linked npol=10 gamma list — a cross-BC, cross-experiment reference with its own N=368 output cadence and fit windows; a >3% residual there could not distinguish cd-vs-linked physics differences from pipeline/fit differences (Plan 2's verdict would be confounded). Plan 1's d_cd(8) vs d_cd(10) is internally clean, and its cross-BC Delta_cd_linked(10) is computed at matched npol=10 length, with a pre-registered inconclusive branch separating band-edge residuals if the cross-check fails. Cost (~20 GPU-min, well under the 60-min cap and remaining budget) is a fair price for removing that confound.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "W7-X linear ITG: self-contained continuous-drifts length scan (npol = 4, 8, 10, dz fixed) — completes the BC matrix and tests cd convergence rate",
+  "hypothesis": "The 'continuous drifts' BC converges in tube length no faster than 'linked' (as 'periodic' and 'fix aspect' did not): with dz held fixed (ntheta = 48*npol), d_cd(8) = max over ky in [0.3,1.6] (gamma growing) of |gamma_cd(npol=8)-gamma_cd(npol=10)|/gamma_cd(npol=10) <= 3%, and d_cd(4) > 3%. Additionally, at npol=10 cd agrees with the archived linked npol=10 gamma (E20261203-03) to <=3% across the band, completing the BC matrix with a clean, same-pipeline cd reference (fixing the E20261203-06 wout-staging failure).",
+  "motivation": "The BC-vs-length matrix is missing exactly one clean cell: continuous drifts at the converged npol=10 reference length. E20261202-04 found cd~linked within 1% but with the length/resolution confound (gotcha 13); E20261203-06's cd runs all died on the relative vmec_file path (gotcha 12). If cd is length-converged at npol=8 or even 4, it is the cheapest accurate BC for low-shear linear scans; if it behaves like the others (npol=10 needed), the recommendation converges to 'periodic or cd at npol=10' with exact periodic excluded (36.7% band-edge bias, E20261203-04).",
+  "preregistered": {
+   "metric": "gamma(ky) from Phi2_kyt last-30% log-fit, i1=int(0.7*N) using each run's OWN N; band ky in [0.3,1.6] restricted to growing modes; d_cd(n) = max |gamma_cd_n - gamma_cd_10|/gamma_cd_10; cross-BC Delta_cd_linked(10) = max |gamma_cd_10 - gamma_linked_10(E20261203-03)|/gamma_linked_10",
+   "success_rule": "d_cd(8) <= 3% AND Delta_cd_linked(10) <= 3%",
+   "fail_rule": "any run fails verifier (no .out.nc or <100 growing band points) -> fail; d_cd(8) > 3% -> hypothesis refuted; if d_cd(8) <= 3% but Delta_cd_linked(10) > 3%, verdict split/inconclusive with band-edge residuals reported separately (ky 0.3-0.9 vs ky >= 1.0)",
+   "cases": "3 runs: cd npol=4 (ntheta=192), cd npol=8 (ntheta=384), cd npol=10 (ntheta=480), all else identical to shipped itg_w7x_adiabatic_electrons.in",
+   "error_bar": "3-window fit mean (window shifts +/-10% of window length) as fit error; previous experiments showed fit error < 0.6%, far below the 3% threshold"
+  },
+  "runs": [
+   {
+    "name": "cd_npol4",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "boundary = \"continuous drifts\"; npol = 4.0; ntheta = 192; vmec_file = \"/workspace/gx/benchmarks/linear/ITG_w7x/wout_w7x.nc\" (absolute path, gotcha 12)",
+    "est_gpu_min": 5
+   },
+   {
+    "name": "cd_npol8",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "boundary = \"continuous drifts\"; npol = 8.0; ntheta = 384; vmec_file absolute as above",
+    "est_gpu_min": 6
+   },
+   {
+    "name": "cd_npol10",
+    "base_input": "benchmarks/linear/ITG_w7x/itg_w7x_adiabatic_electrons.in",
+    "changes": "boundary = \"continuous drifts\"; npol = 10.0; ntheta = 480; vmec_file absolute as above",
+    "est_gpu_min": 9
+   }
+  ],
+  "est_gpu_min_total": 20
+ },
+ "preregistered": {
+  "metric": "gamma(ky) from Phi2_kyt last-30% log-fit, i1=int(0.7*N) using each run's OWN N; band ky in [0.3,1.6] restricted to growing modes; d_cd(n) = max |gamma_cd_n - gamma_cd_10|/gamma_cd_10; cross-BC Delta_cd_linked(10) = max |gamma_cd_10 - gamma_linked_10(E20261203-03)|/gamma_linked_10",
+  "success_rule": "d_cd(8) <= 3% AND Delta_cd_linked(10) <= 3%",
+  "fail_rule": "any run fails verifier (no .out.nc or <100 growing band points) -> fail; d_cd(8) > 3% -> hypothesis refuted; if d_cd(8) <= 3% but Delta_cd_linked(10) > 3%, verdict split/inconclusive with band-edge residuals reported separately (ky 0.3-0.9 vs ky >= 1.0)",
+  "cases": "3 runs: cd npol=4 (ntheta=192), cd npol=8 (ntheta=384), cd npol=10 (ntheta=480), all else identical to shipped itg_w7x_adiabatic_electrons.in",
+  "error_bar": "3-window fit mean (window shifts +/-10% of window length) as fit error; previous experiments showed fit error < 0.6%, far below the 3% threshold"
+ },
+ "jobs": [
+  {
+   "job": "cd_npol4",
+   "est_min": 5.0,
+   "dir": "/workspace/agent_runs/E20261204-02/cd_npol4",
+   "submitted": "2026-12-03T21:21:25+00:00",
+   "by_run": "E20261204-02-simulator-fcb43b",
+   "reserved_usd": 0.0322,
+   "status": "ok",
+   "gpu_s": 209
+  },
+  {
+   "job": "cd_npol8",
+   "est_min": 6.0,
+   "dir": "/workspace/agent_runs/E20261204-02/cd_npol8",
+   "submitted": "2026-12-03T21:21:37+00:00",
+   "by_run": "E20261204-02-simulator-fcb43b",
+   "reserved_usd": 0.0387,
+   "status": "ok",
+   "gpu_s": 387
+  },
+  {
+   "job": "cd_npol10",
+   "est_min": 9.0,
+   "dir": "/workspace/agent_runs/E20261204-02/cd_npol10",
+   "submitted": "2026-12-03T21:21:50+00:00",
+   "by_run": "E20261204-02-simulator-fcb43b",
+   "reserved_usd": 0.058,
+   "status": "ok",
+   "gpu_s": 500
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261204-02",
+  "n_jobs": 3,
+  "n_ok": 3,
+  "gpu_s_total": 1096,
+  "jobs": [
+   {
+    "job": "cd_npol10",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 500,
+    "n_times": 368,
+    "t_end": 200.0040765318203,
+    "linear": {
+     "gamma_total": 0.24335899950191048,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      -0.00039411703954223617,
+      0.022674973121901337,
+      0.038956098719146376,
+      0.052104681780071715,
+      0.07714487197730675,
+      0.10110043266668318,
+      0.12163868294159565,
+      0.14285526110036478,
+      0.16210682964297987,
+      0.1747494072676224,
+      0.1987817412507088,
+      0.21805534546238958,
+      0.2318288370876019,
+      0.2402199367746467,
+      0.24415433437774814,
+      0.244661442396457,
+      0.24234643476757944,
+      0.2377935044029156,
+      0.23179165289476955,
+      0.22502735764927748,
+      0.2180021498551962,
+      0.2111606259015138,
+      0.20494391463538572,
+      0.19974543024999333,
+      0.1958424482563068,
+      0.1933564924130241,
+      0.1922584960906815
+     ],
+     "gamma_max": 0.244661442396457,
+     "ky_at_max": 1.600000023841858
+    },
+    "status": "ok"
+   },
+   {
+    "job": "cd_npol4",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 209,
+    "n_times": 332,
+    "t_end": 200.00158086145504,
+    "linear": {
+     "gamma_total": 0.2433354993760465,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      -0.008584759539044856,
+      0.013193404702434349,
+      0.031062158627245876,
+      0.05555046221521159,
+      0.0772819405959408,
+      0.09784394295153943,
+      0.11879036970426046,
+      0.13387240774364595,
+      0.14887115795216507,
+      0.1747930274011931,
+      0.1988026912222496,
+      0.21806328930951488,
+      0.23182957108748956,
+      0.2402112945999533,
+      0.2441416186185957,
+      0.2446381385436399,
+      0.24229620281054887,
+      0.23771634539981082,
+      0.2317130159908461,
+      0.22498651845042786,
+      0.2180321919948868,
+      0.2112633006294471,
+      0.2050866782835016,
+      0.19988795399617088,
+      0.1959652886286426,
+      0.1934675472119481,
+      0.19238013044240102
+     ],
+     "gamma_max": 0.2446381385436399,
+     "ky_at_max": 1.600000023841858
+    },
+    "status": "ok"
+   },
+   {
+    "job": "cd_npol8",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 387,
+    "n_times": 349,
+    "t_end": 200.00168906296508,
+    "linear": {
+     "gamma_total": 0.24334425093039422,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      -0.002546047524324787,
+      0.02102899314069434,
+      0.037735223455526615,
+      0.05382605087007717,
+      0.07649340304534813,
+      0.10059947076192392,
+      0.1214136496024594,
+      0.1426390021652409,
+      0.1599462335267208,
+      0.17476676618719514,
+      0.1987908362532414,
+      0.21805663960965926,
+      0.23182732680177326,
+      0.24021611017622643,
+      0.24414683900690512,
+      0.24464332649058418,
+      0.24231501613983464,
+      0.2377590802548986,
+      0.2317713854526184,
+      0.2250340413279724,
+      0.21803964253879635,
+      0.2112208694686308,
+      0.20501009812368698,
+      0.19980322729023745,
+      0.19588967174887545,
+      0.19340189971728758,
+      0.19231386290402888
+     ],
+     "gamma_max": 0.24464332649058418,
+     "ky_at_max": 1.600000023841858
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": null,
+ "verdict": {
+  "status": "failed",
+  "summary": "All 3 pre-registered cd runs (npol=4/8/10, 1096 GPU-s) completed with verifier status ok, but the pre-registered metric could not be computed: job.out.nc contains no Phi2_kyt (only header scalars), so analysis.py crashes with IndexError and the analyst produced no result (ANALYST RESULT null). The verifier's gamma_ky arrays are last-step log-gammas from run.log, not the registered last-30% Phi2_kyt log-fit. The success rule (d_cd(8)<=3% AND Delta_cd_linked(10)<=3%) was therefore never evaluated as pre-registered: verdict failed, not supported or refuted. Raw log gammas look nearly identical across npol, but that is an unregistered metric and cannot support the hypothesis.",
+  "checks": [
+   {
+    "check": "pre-registered jobs ran and passed verifier",
+    "passed": true,
+    "evidence": "verifier: 3/3 ok, 1096 GPU-s, exit_code 0, out_nc true, finite true"
+   },
+   {
+    "check": "registered metric (Phi2_kyt last-30% log-fit) computable and analyst numbers consistent with verifier",
+    "passed": false,
+    "evidence": "ANALYST RESULT is null; analysis.py crashes: 'IndexError: Phi2_kyt not found in /' because job.out.nc contains only header scalars (ny,nx,ntheta,...,code_info), no Phi2_kyt or t variables (checked all 3 jobs)."
+   },
+   {
+    "check": "verifier gamma_ky equals the registered metric",
+    "passed": false,
+    "evidence": "verifier gamma_ky matches the last-step instantaneous log-gammas printed in run.log (e.g. cd_npol4 ky=1.6: 0.244645 in both; ky=2.7: 0.192371 in both), not a last-30% window log-fit; spot-check via run.log tables."
+   },
+   {
+    "check": "success rule d_cd(8)<=3% and Delta_cd_linked10<=3% evaluated as registered",
+    "passed": false,
+    "evidence": "Never evaluated with the registered metric; no dropped cases or changed thresholds, but the required data are missing so the rule cannot be graded."
+   }
+  ],
+  "lessons": [
+   "Before grading, confirm Phi2_kyt (and t) actually exist in each job.out.nc; the verifier's out_nc:true/finite checks passed while the spectra variables were absent.",
+   "The verifier's linear.gamma_ky are last-step instantaneous gammas parsed from run.log tables, not the pre-registered last-30% window log-fit — never substitute one for the other.",
+   "Diagnose why continuous-drifts W7-X runs wrote no Phi2_kyt (compare a working E20261203-03 out.nc / its input [Diagnostics] section) before re-running the cd length scan; the GPU cost (~18 GPU-min) is otherwise wasted."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261204-02-planner-177cff",
+   "role": "planner",
+   "duration_s": 69.3,
+   "usd_total": 0.03471,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-02-reviewer-e809b1",
+   "role": "reviewer",
+   "duration_s": 41.2,
+   "usd_total": 0.03001,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-02-simulator-fcb43b",
+   "role": "simulator",
+   "duration_s": 58.3,
+   "usd_total": 0.01234,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-02-analyst-629fe9",
+   "role": "analyst",
+   "duration_s": 146.6,
+   "usd_total": 0.04256,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-02-auditor-08ac6e",
+   "role": "auditor",
+   "duration_s": 91.6,
+   "usd_total": 0.02404,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-03T21:19:08+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-03T21:20:58+00:00",
+   "msg": "approved: W7-X linear ITG: self-contained continuous-drifts length scan (npol = 4, 8, 10, dz fixed) — completes the BC matrix and tests cd convergence rate"
+  },
+  {
+   "t": "2026-12-03T21:44:17+00:00",
+   "msg": "verdict: failed"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.19333333333333333,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796332060",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "llm": 0.2396,
+  "gpu_live": 0.1418
+ },
+ "outcome": "FAILED (auditor: experiment failed)"
+}
