@@ -1,0 +1,19 @@
+{
+ "date_jst": "2026-12-05",
+ "cap_usd": 5.0,
+ "spent_usd": 0.1166,
+ "reserved_usd": 0,
+ "by_kind": {
+  "gpu": 0.1166,
+  "gpu_uncounted": 0.0909
+ },
+ "stop_reason": "GPU provisioning failed before any agent ran: instance 64139038 not ready after 900s",
+ "infra_errors": [
+  "GX provisioning attempt 1: instance 64137289 not ready after 900s",
+  "reranker attempt 1: reranker boot failed (rc=1): no=2152 score.pt (1, 2560) |w|=1.481 -> /workspace/qwen3-reranker-4b/score.pt\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/usr/lib/python3.12/json/__init__.py\", line 293, in load\n    return loads(fp.read(),\n           ^^^^^^^^^^^^^^^"
+ ],
+ "problems": {},
+ "experiments": [],
+ "uncounted_reranker_gpu_usd": 0.0909,
+ "finished_at": "2026-12-04T21:45:13+00:00"
+}
