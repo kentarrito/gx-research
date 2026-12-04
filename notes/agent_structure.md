@@ -3,7 +3,7 @@
 Status: **implemented 2026-12-02 in `agentloop/`** (see §8 for what was built and how it differs from the proposal). This note reviews the user's plan (planner -> simulator -> result checker, knowledge
 notes + rmtrain from SEIMEI exp33, daily cost cap), says what the recent "AI scientist" literature suggests, and proposes a
 structure and a build order. Facts about our own GX runs come from `agents/02_experiment_log.md`; facts about exp33 come from
-`SEIMEI_/exp27_kentarrito_rmtrain_exps/exp33_staged_rm/{METHOD1,RESULTS1}.md`.
+`SEIMEI_plasma/exp27_kentarrito_rmtrain_exps/exp33_staged_rm/{METHOD1,RESULTS1}.md`.
 
 ## 1. The user's plan (as proposed)
 
@@ -181,7 +181,7 @@ instance at the end of the day; seimei runs on the EC2; no human gate on verdict
 |---|---|---|
 | Orchestrator (code, no LLM) | `agentloop/orchestrator.py` | day -> loops; planner (2 plans) -> reviewer gate (one re-plan) -> plan frozen -> GX instance -> simulator -> code waits for the GPU queue -> verifier -> one fix round -> analyst -> auditor; git push per loop; `finally`: destroy all instances, day summary, phone push |
 | Cost ledger | `agentloop/ledger.py` | append-only per JST day (`.agentloop/<date>/ledger.jsonl`, untracked); spent = closed entries + live GX dph x uptime; `reserve()` before every GPU job (worst case = 2x estimate) and before creating the instance (25 min); 0.25 USD safety margin |
-| Vast | `agentloop/vast.py` | CLI keyed via `~/.config/vastai` (key never in argv); only `gx-agent-*` labels; GX instance: cheapest 1-GPU 3090/4090/A5000/A6000 <= 0.60 USD/h, GX pinned to the local clone's commit; reranker pod: `SEIMEI_/scripts/vast_remote.sh reranker` (ships seimei/, scripts/ only, no keys) |
+| Vast | `agentloop/vast.py` | CLI keyed via `~/.config/vastai` (key never in argv); only `gx-agent-*` labels; GX instance: cheapest 1-GPU 3090/4090/A5000/A6000 <= 0.60 USD/h, GX pinned to the local clone's commit; reranker pod: `SEIMEI_plasma/scripts/vast_remote.sh reranker` (ships seimei/, scripts/ only, no keys) |
 | GPU policy | orchestrator `gpu_policy()` + `agentloop/watchdog.py` (cron, 10 min) | > 1 GX instance or > 1 GPU -> extras destroyed; heartbeat older than 25 min or cap reached -> all `gx-agent-*` destroyed + push |
 | GX jobs | `agentloop/gx.py`, `agentloop/remote/run_job.sh` | `gx_submit` writes the input, starts the job detached; jobs queue on a GPU `flock`; killed at 2x the estimate |
 | Verifier (change 3) | `agentloop/remote/verify_gx.py` | per job: out.nc exists, finite, log errors, linear gamma(ky) from Phi2_kyt (never omega_kxkyt), nonlinear Q block average + saturation test; plus a daily Cyclone linear **build check** (gamma_max 0.143 at ky 0.40 +- 3 %) |
@@ -240,7 +240,7 @@ time, 0.51 USD, is not counted by rule and bills while the pod is up). Details o
 - The wrapper takes `flock .agentloop/day.lock` (a day still running at the next 06:00 -> push "day NOT started", skipped),
   `git pull --ff-only`, then runs the orchestrator in the foreground (cron detaches it; by hand: `nohup bash scripts/cron_agent_day.sh 8 &`); log `.agentloop/<date>/day.log`, cron's own
   output `.agentloop/cron.log`. It pushes only if the day cannot start or the orchestrator dies (non-zero exit).
-- **Pushes from the orchestrator** (`notify()` -> `SEIMEI_/scripts/notify.sh send`, priority high for failures):
+- **Pushes from the orchestrator** (`notify()` -> `SEIMEI_plasma/scripts/notify.sh send`, priority high for failures):
   `day started` (max loops, budget left); after **every loop** a title `loop k/N: <outcome>` from `loop_outcome()`, body = plan title,
   GX jobs ok/total + GPU min, Cyclone build check pass/fail, the auditor's verdict summary (280 chars), loop min/USD and day USD;
   `day done` with a tally of outcomes. Outcome labels:

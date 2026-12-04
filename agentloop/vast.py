@@ -217,7 +217,7 @@ def provision_gx(date: str) -> Host:
 
 # ------------------------------------------------------------------------------------------------ reranker pod
 def provision_reranker() -> str:
-    """Qwen3-Reranker-4B behind rmsearch (SEIMEI_/scripts/vast_remote.sh reranker). Returns the /rmsearch URL."""
+    """Qwen3-Reranker-4B behind rmsearch (SEIMEI_plasma/scripts/vast_remote.sh reranker). Returns the /rmsearch URL."""
     existing = [d for d in ours() if d.get("label") == C.RERANKER_LABEL]
     if existing:
         info = {"iid": int(existing[0]["id"]), "gpu_name": existing[0].get("gpu_name"), "dph": float(existing[0].get("dph_total") or 0)}
@@ -229,7 +229,7 @@ def provision_reranker() -> str:
     _save_hosts(hosts)
     h = wait_ready(info["iid"], C.RERANKER_LABEL)
     if "REMOTE_OK" not in h.run("cat /workspace/boot.ok 2>/dev/null", timeout=30).stdout:
-        # ship seimei/ + scripts/ + setup.py only (no exp*, notes, .env*): same rule as SEIMEI_/scripts/vast_up.sh
+        # ship seimei/ + scripts/ + setup.py only (no exp*, notes, .env*): same rule as SEIMEI_plasma/scripts/vast_up.sh
         with tempfile.TemporaryDirectory() as td:
             tgz = Path(td) / "s.tgz"
             with tarfile.open(tgz, "w:gz") as tar:

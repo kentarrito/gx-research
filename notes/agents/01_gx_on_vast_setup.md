@@ -34,4 +34,4 @@ Instance became `running` ~1 min after create; SSH worked ~10 s later.
 ## Run
 `cd <case dir>; /workspace/gx/gx input.in` (single GPU, no mpirun needed). Outputs next to the input: `.out.nc`, `.big.nc` (fields/moments),
 `.restart.nc`, `.eik.out`/`.eiknc.nc` (geometry). Run anything > a few minutes with `nohup`, and poll with short ssh calls
-(the SEIMEI Vast runbook, `SEIMEI_/notes/ai/10_vast_ai_from_ec2.md`, reports ssh/tool calls that wait ~10 min get killed).
+(the SEIMEI Vast runbook, `SEIMEI_plasma/notes/ai/10_vast_ai_from_ec2.md`, reports ssh/tool calls that wait ~10 min get killed).

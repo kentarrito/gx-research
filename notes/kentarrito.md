@@ -430,3 +430,10 @@ How are the daily gx experiments going? Is it succeessful??
 
 Explain what the AI found so far in detail. Since I dont know so much about this field, I want you to explain technical terms in detail. Give me background info too.
 '''
+
+- [x] Rename SEIMEI_ to SEIMEI_plasma, clone SEIMEI_rmtrain (kentarrito/main), repoint paths
+    * gx-research paths (agentloop/config.py, scripts/*agent_day.sh, notes) and ~/AGENTS.md now use ~/SEIMEI_plasma; ~/.venv-gxagent editable install repointed
+    * temporary symlink ~/SEIMEI_ -> SEIMEI_plasma kept so the Dec 4 orchestrator (started with the old path) keeps working; remove after it ends
+'''
+Wanna create a different directory for rmtrain experiment. Rename the current one to SEIMEI_plasma, and git clone one to SEIMEI_rmtrain. In the new repo, switch the branch to kentarrito/main. Also change agent md so accordingly
+'''

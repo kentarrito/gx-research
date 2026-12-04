@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Dict, Tuple
 
 REPO = Path(__file__).resolve().parent.parent                       # ~/gx-research
-SEIMEI_DIR = Path(os.path.expanduser("~/SEIMEI_"))                  # reference only: .env.ec2, notify.sh, reranker bootstrap
+SEIMEI_DIR = Path(os.path.expanduser("~/SEIMEI_plasma"))                  # reference only: .env.ec2, notify.sh, reranker bootstrap
 ENV_FILE = SEIMEI_DIR / ".env.ec2"
 STATE = Path(os.environ.get("AGENTLOOP_STATE", REPO / ".agentloop"))  # untracked: ledger, seimei runs, work dirs
 NOTES_DIR = Path(os.environ.get("AGENTLOOP_NOTES", REPO / "notes" / "agents"))
