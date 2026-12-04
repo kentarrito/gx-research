@@ -28,6 +28,7 @@ class Ledger:
         self.file: Path = paths.ledger
         self.live: Dict[str, Dict[str, Any]] = {}       # instance key -> {dph, start (epoch), counted (bool)}
         self.reserved: Dict[str, float] = {}             # reservation id -> usd
+        self.scope: Optional[Dict[str, Any]] = None      # per-problem sub-cap (user 2026-12-05: half the day's cap each)
 
     # ------------------------------------------------------------- entries
     def add(self, kind: str, usd: float, **meta: Any) -> None:
@@ -83,8 +84,25 @@ class Ledger:
         """Spent + reserved + the cost of tearing down what is running (10 min of the live dph)."""
         return self.spent() + sum(self.reserved.values()) + self.live_dph() * (10 / 60)
 
-    def remaining(self) -> float:
+    def global_remaining(self) -> float:
         return self.cap - C.SAFETY_MARGIN_USD - self.committed()
+
+    def remaining(self) -> float:
+        """What may still be spent now: the day's cap, and inside a problem scope also that problem's share."""
+        r = self.global_remaining()
+        if self.scope:
+            r = min(r, self.scope["limit"] - self.scope_spent() - sum(self.reserved.values()))
+        return r
+
+    # ------------------------------------------------------------- per-problem scope
+    def set_scope(self, name: Optional[str], limit_usd: float = 0.0) -> None:
+        """Spending from now on counts against `name`'s share (limit_usd) as well as the day's cap; None ends the scope."""
+        self.scope = {"name": name, "limit": float(limit_usd), "base": self.spent()} if name else None
+        if name:
+            self.add("scope", 0.0, scope=name, limit=float(limit_usd))
+
+    def scope_spent(self) -> float:
+        return self.spent() - self.scope["base"] if self.scope else 0.0
 
     def can_spend(self, usd: float) -> bool:
         return usd <= self.remaining()

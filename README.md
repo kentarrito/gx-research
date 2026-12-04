@@ -5,7 +5,9 @@ agent learned while running experiments; **start there**: `notes/agents/README.m
 reviews of candidate GX research projects: cost, clarity, gradability, novelty), `notes/agent_structure.md` (proposed
 multi-agent structure for autonomous GX research: planner/reviewer/simulator/verifier/auditor, notes + rmtrain, cost cap),
 `agentloop/` (its implementation: seimei agents + Vast GPU + 5 USD/day cap; **runs daily at 06:00 JST by cron** via
-`scripts/cron_agent_day.sh`, up to 8 loops, a phone push at start and after every loop; manual run `bash scripts/run_agent_day.sh 2`),
+`scripts/cron_agent_day.sh`, up to 8 loops: 4 on the low-shear BC problem (nonlinear), then 4 on negative triangularity
+(idea 01), each with half the cap, see `agentloop/problems.py`; a phone push at start and after every loop; manual run `bash scripts/run_agent_day.sh 2`),
+`notes/agents/feedback/` (feedback on runs/outcomes from the user, Claude or agents; injected into every loop agent's context),
 `results/agent_loop/` (experiment registry + per-agent-run tracking). Large raw output (`*.nc`) is not kept here.
 
 GX (https://gx.readthedocs.io, repo `https://bitbucket.org/gyrokinetics/gx`) is a GPU-native gyrokinetic code

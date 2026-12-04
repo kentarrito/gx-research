@@ -12,6 +12,7 @@ from . import config as C
 from .vast import Host
 
 RUNS = "/workspace/agent_runs"
+VAR = "/workspace/gx_var"          # patched GX copies, one per experiment
 OUT_LIMIT = 2800
 
 _JOB_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$")
@@ -40,14 +41,39 @@ class GXBackend:
         if p.returncode != 0:
             raise RuntimeError(f"write {remote}: {p.stderr[-300:]}")
 
-    def submit(self, exp_id: str, job: str, input_text: str, est_min: float) -> str:
+    def submit(self, exp_id: str, job: str, input_text: str, est_min: float, build: str = "stock") -> str:
         d = f"{RUNS}/{exp_id}/{job}"
+        binary = "/workspace/gx/gx"
+        if build == "patched":
+            vd = f"{VAR}/{exp_id}"
+            if not self.exec(f"test -f {vd}/.built && test ! -f {vd}/.needs_build && echo OK", timeout=20)[1].strip().startswith("OK"):
+                raise ValueError("no up-to-date patched build for this experiment: gx_patch, then gx_build first")
+            binary = f"{vd}/gx"
         if self.exec(f"test -e {d} && echo EXISTS", timeout=20)[1].strip().startswith("EXISTS"):
             raise ValueError(f"job '{job}' already exists in this experiment; pick a new name")
         self.write_file(f"{d}/job.in", input_text)
         t = int(est_min * 60 * C.JOB_KILL_FACTOR) + 60
-        self.h.run(f"nohup bash /workspace/agentloop/run_job.sh {d} {t} > /dev/null 2>&1 &", timeout=60, check=True)
+        self.h.run(f"nohup bash /workspace/agentloop/run_job.sh {d} {t} {binary} > /dev/null 2>&1 &", timeout=60, check=True)
         return d
+
+    # ---- agent code edits: a per-experiment copy of GX on the instance (agentloop/remote/patch_gx.py)
+    def patch(self, exp_id: str, path: str, old_text: str, new_text: str) -> Dict[str, Any]:
+        tmp = f"/workspace/agentloop/tmp_{exp_id}"
+        self.write_file(f"{tmp}/old.txt", old_text)
+        self.write_file(f"{tmp}/new.txt", new_text)
+        rc, out = self.exec(f"python3 /workspace/agentloop/patch_gx.py apply {shlex.quote(exp_id)} {shlex.quote(path)} "
+                            f"{tmp}/old.txt {tmp}/new.txt", timeout=600)    # first call copies the GX tree
+        try:
+            return json.loads(out.strip().splitlines()[-1])
+        except Exception:
+            return {"ok": False, "error": f"patch helper output unreadable (rc {rc}): {out[-500:]}"}
+
+    def build_variant(self, exp_id: str) -> Tuple[bool, str]:
+        rc, out = self.exec(f"python3 /workspace/agentloop/patch_gx.py build {shlex.quote(exp_id)}", timeout=1500)
+        return rc == 0 and "BUILD_OK" in out, out[-2000:]
+
+    def patch_diff(self, exp_id: str) -> str:
+        return self.exec(f"cat {VAR}/{exp_id}/AGENT_PATCH.diff 2>/dev/null", timeout=30)[1]
 
     def verify(self, exp_id: str) -> Dict[str, Any]:
         rc, out = 0, ""
@@ -60,7 +86,7 @@ class GXBackend:
     def cancel_all(self, exp_id: Optional[str] = None) -> None:
         pat = f"{RUNS}/{exp_id}" if exp_id else RUNS
         self.h.run(f"for d in {pat}/*/ {pat}/*/*/; do [ -f $d/job.in ] && [ ! -f $d/started ] && touch $d/cancel; done; "
-                   f"pkill -INT -f '/workspace/gx/gx job.in' || true", timeout=60)
+                   f"pkill -INT -f '/gx job[.]in' || true", timeout=60)
 
     def running(self, exp_id: str) -> List[str]:
         v = self.verify(exp_id)
@@ -80,7 +106,22 @@ class FakeGX:
             return 0, "[Dimensions]\n ntheta = 24\n nky = 16\n[Domain]\n boundary = \"linked\"\n[Time]\n t_max = 150.0\n"
         return 0, f"(fake exec) {cmd[:200]}"
 
-    def submit(self, exp_id: str, job: str, input_text: str, est_min: float) -> str:
+    def patch(self, exp_id: str, path: str, old_text: str, new_text: str) -> Dict[str, Any]:
+        self.patches = getattr(self, "patches", {})
+        self.patches.setdefault(exp_id, []).append(path)
+        self.built = {k for k in getattr(self, "built", set()) if k != exp_id}
+        return {"ok": True, "file": path, "diff_vs_stock": f"--- a/{path}\n+++ b/{path}\n-{old_text[:80]}\n+{new_text[:80]}"}
+
+    def build_variant(self, exp_id: str) -> Tuple[bool, str]:
+        self.built = getattr(self, "built", set()) | {exp_id}
+        return True, "BUILD_OK (fake)"
+
+    def patch_diff(self, exp_id: str) -> str:
+        return "\n".join(getattr(self, "patches", {}).get(exp_id, []))
+
+    def submit(self, exp_id: str, job: str, input_text: str, est_min: float, build: str = "stock") -> str:
+        if build == "patched" and exp_id not in getattr(self, "built", set()):
+            raise ValueError("no up-to-date patched build for this experiment: gx_patch, then gx_build first")
         self.jobs.setdefault(exp_id, {})
         if job in self.jobs[exp_id]:
             raise ValueError(f"job '{job}' already exists in this experiment; pick a new name")

@@ -7,6 +7,10 @@ Per loop: planner (2 plans) -> reviewer (gate: literature, feasibility, cost; on
 (pre-registered rule) -> GX instance provisioned (budget reserved first) -> simulator queues jobs -> code waits for the
 queue (budget watch) -> verifier -> one fix round if jobs failed -> analyst -> auditor -> registry + notes pushed.
 The day ends (instances destroyed in `finally`) after the loops, on budget exhaustion, or on an error.
+
+Problems (agentloop/problems.py, user 2026-12-05): the day works through SCHEDULE in order (BC, then NT), each with at
+most `loops` loops and `usd` dollars (a ledger scope), so the first problem cannot eat the second's share. Every agent's
+context carries the open feedback (notes/agents/feedback/) that applies to its role and problem.
 """
 from __future__ import annotations
 
@@ -20,21 +24,17 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import config as C
+from . import notes as N
 from . import registry as R
 from . import vast as V
 from .agents import run_agent
 from .gx import FakeGX, GXBackend
 from .ledger import BudgetExceeded, Ledger
+from .problems import PROBLEMS, SCHEDULE, Problem
 
 log = logging.getLogger("agentloop")
 
-GOAL = """Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel
-boundary condition (`[Domain] boundary`: "linked" twist-and-shift, "periodic"/"forced periodic", and for VMEC geometry
-"exact periodic", "continuous drifts", "fix aspect") and which flux-tube length give accurate results at the lowest GPU
-cost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX
-3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the
-magnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the
-boundary condition. Each experiment is one small, verifiable step that the next one builds on."""
+GOAL = PROBLEMS["bc"].goal     # kept for imports; the day uses the per-problem goals in agentloop/problems.py
 
 MIN_LOOP_USD = 0.6            # do not start a loop with less than this left
 GX_SETUP_MIN = 25             # minutes of GPU billed for boot + build, reserved before creating the instance
@@ -133,10 +133,14 @@ class Heartbeat(threading.Thread):
 
 # ------------------------------------------------------------------------------------------------ day
 class Day:
-    def __init__(self, loops: int, use_reranker: bool, use_git: bool, goal: str = GOAL) -> None:
+    def __init__(self, loops: int, use_reranker: bool, use_git: bool, problems: Optional[List[str]] = None) -> None:
         self.paths = C.Paths()
         self.ledger = Ledger(self.paths)
-        self.loops, self.use_reranker, self.use_git, self.goal = loops, use_reranker, use_git, goal
+        self.loops, self.use_reranker, self.use_git = loops, use_reranker, use_git
+        self.problems: List[Problem] = [PROBLEMS[k] for k in (problems or SCHEDULE)]
+        self.problem: Problem = self.problems[0]
+        self.goal = self.problem.goal
+        self.problem_stats: Dict[str, Dict[str, Any]] = {}
         self.reranker_url: Optional[str] = None
         self.gx_future: Optional[asyncio.Future] = None
         self.gx_backend: Any = None
@@ -217,20 +221,41 @@ class Day:
         return self.gx_future
 
     async def _provision_reranker(self) -> None:
+        """Reranker pod for the knowledge notes. A pod that fails to boot is destroyed at once and one fresh pod is tried
+        (user 2026-12-05: on 12-04 a stuck pod billed 0.81 USD all day while every agent ran without notes)."""
         if not self.use_reranker or C.FAKE:
             return
-        try:
-            url = await asyncio.to_thread(V.provision_reranker)
-            info = V.load_hosts().get("reranker", {})
-            self.ledger.gpu_start(C.RERANKER_LABEL, float(info.get("dph") or 0), start_epoch=info.get("created"), counted=False)
-            self.reranker_url = url
-            log.info("reranker ready")
-        except Exception as e:
-            log.error("reranker failed, running without notes: %s", e)
-            info = V.load_hosts().get("reranker")
-            if info:
-                self.ledger.gpu_start(C.RERANKER_LABEL, float(info.get("dph") or 0), start_epoch=info.get("created"),
-                                      counted=False)
+        for attempt in (1, 2):
+            try:
+                url = await asyncio.to_thread(V.provision_reranker)
+                info = V.load_hosts().get("reranker", {})
+                self.ledger.gpu_start(C.RERANKER_LABEL, float(info.get("dph") or 0), start_epoch=info.get("created"), counted=False)
+                self.reranker_url = url
+                log.info("reranker ready (attempt %d)", attempt)
+                return
+            except Exception as e:
+                log.error("reranker attempt %d failed: %s", attempt, e)
+                self.infra_errors.append(f"reranker attempt {attempt}: {str(e)[:300]}")
+                info = V.load_hosts().get("reranker")
+                if info:     # book what the failed pod billed (uncounted by rule), blacklist its machine, destroy it
+                    self.ledger.gpu_start(C.RERANKER_LABEL, float(info.get("dph") or 0), start_epoch=info.get("created"),
+                                          counted=False)
+                    try:
+                        d = next((x for x in await asyncio.to_thread(V.list_instances)
+                                  if int(x["id"]) == int(info.get("iid") or -1)), {})
+                        if d.get("machine_id") is not None:
+                            V.BAD_MACHINES.add(d["machine_id"])
+                    except Exception as le:
+                        log.warning("could not look up the failed reranker's machine: %s", le)
+                try:
+                    ids = await asyncio.to_thread(V.teardown, ("reranker",))
+                    log.info("destroyed failed reranker pod(s) %s", ids)
+                except Exception as te:
+                    log.error("could not destroy the failed reranker pod: %s", te)
+                self.ledger.gpu_stop(C.RERANKER_LABEL)
+        log.error("reranker failed twice: the day runs without knowledge notes (feedback is still injected)")
+        notify("gx-agent: notes reranker unavailable", "two reranker pods failed to boot and were destroyed; the day runs "
+               "without knowledge notes (feedback and the registry still reach the agents)")
 
     def gpu_policy(self) -> None:
         """Too many GPUs -> destroy the extras (only gx-agent-* instances are ever touched)."""
@@ -285,8 +310,8 @@ class Day:
 
     # ---------------------------------------------------------- one loop
     def _ctx(self, exp: Dict[str, Any], extra: str = "") -> str:
-        parts = [f"Experiment id: {exp['id']} (loop {exp['loop']}). JST date {self.paths.date}.",
-                 f"Budget left today: {self.ledger.remaining():.2f} USD of {self.ledger.cap:.2f}."]
+        parts = [f"Experiment id: {exp['id']} (loop {exp['loop']}, problem {exp.get('problem', '').upper()}). JST date {self.paths.date}.",
+                 f"Budget left for this problem today: {self.ledger.remaining():.2f} USD (day cap {self.ledger.cap:.2f})."]
         if exp.get("plan"):
             parts.append("APPROVED PLAN (pre-registered rule is frozen):\n" + json.dumps(exp["plan"], indent=1, ensure_ascii=False))
         return "\n\n".join(parts + ([extra] if extra else []))
@@ -295,7 +320,8 @@ class Day:
         if self.ledger.remaining() < 0.02:
             raise BudgetExceeded("no budget for the next agent")
         log.info("[%s] %s start (left %.2f USD)", exp["id"], role, self.ledger.remaining())
-        r = await run_agent(role, exp, self.ledger, self.paths, self.goal, self._ctx(exp, extra), loop,
+        fb = N.feedback_digest(exp.get("problem", ""), role)
+        r = await run_agent(role, exp, self.ledger, self.paths, self.goal, self._ctx(exp, "\n\n".join(x for x in (fb, extra) if x)), loop,
                             gx_future=self.gx_future, reranker_url=self.reranker_url, attempt=attempt)
         rec = r["record"]
         log.info("[%s] %s done: %.0fs, %d steps, %d+%d tok, %.4f USD, stop=%s, notes in=%d written=%d, err=%s",
@@ -304,13 +330,14 @@ class Day:
         return r
 
     async def loop(self, k: int) -> Dict[str, Any]:
-        exp = R.new(self.paths.date, k, self.goal)
+        exp = R.new(self.paths.date, k, self.goal, self.problem.key)
         R.event(exp, "planning")
         feedback = ""
         approved = None
         for attempt in ("", "_r2"):
             exp["plans"] = []
-            pl = await self.agent("planner", exp, k, extra=("Registry digest:\n" + R.digest() + feedback), attempt=attempt)
+            pl = await self.agent("planner", exp, k, extra=(f"Registry digest (problem {self.problem.key.upper()}):\n" +
+                                                                 R.digest(problem=self.problem.key) + feedback), attempt=attempt)
             plans = exp.get("plans") or []
             if not plans:
                 R.event(exp, f"planner{attempt} produced no valid plan")
@@ -393,7 +420,8 @@ class Day:
         done: List[Dict[str, Any]] = []
         try:
             notify(f"gx-agent {self.paths.date}: day started",
-                   f"up to {self.loops} loops until the {self.ledger.cap:.0f} USD cap ({self.ledger.remaining():.2f} USD left); "
+                   "problems: " + ", ".join(f"{p.key.upper()} up to {p.loops} loops / {p.usd:.2f} USD" for p in self.problems) +
+                   f"; at most {self.loops} loops, {self.ledger.cap:.0f} USD cap ({self.ledger.remaining():.2f} USD left); "
                    f"reranker {'on' if self.use_reranker else 'off'}. A push follows every loop.")
             self._adopt()
             rr = asyncio.ensure_future(self._provision_reranker())
@@ -406,41 +434,61 @@ class Day:
             if self.gx_future.done() and self.gx_future.exception():
                 self.stop_reason = f"GPU provisioning failed before any agent ran: {str(self.gx_future.exception())[:200]}"
                 notify("gx-agent: GPU provisioning failed", self.stop_reason[:180])
-            for k in range(1, self.loops + 1):
-                if self.stop_reason:
+            k = 0
+            for prob in self.problems:
+                if self.stop_reason or k >= self.loops:
                     break
-                if self.ledger.remaining() < MIN_LOOP_USD:
-                    self.stop_reason = f"budget: {self.ledger.remaining():.2f} USD left < {MIN_LOOP_USD}"
-                    break
-                if self.stop_reason:
-                    break
-                t_loop, usd0 = time.time(), self.ledger.spent()
-                try:
-                    exp = await self.loop(k)
-                except BudgetExceeded as e:
-                    self.stop_reason = f"budget: {e}"
-                    notify(f"gx-agent {self.paths.date} loop {k}/{self.loops}: STOPPED (budget)",
-                           f"daily cap reached inside the loop: {str(e)[:150]}; "
-                           f"day {self.ledger.spent():.2f} of {self.ledger.cap:.0f} USD")
-                    break
-                except Exception as e:
-                    self.stop_reason = f"error in loop {k}: {type(e).__name__}: {e}"
-                    log.exception("loop %d crashed", k)
-                    notify(f"gx-agent {self.paths.date} loop {k}/{self.loops}: FAILED (loop crashed)",
-                           f"{type(e).__name__}: {str(e)[:200]}. Day stops; instances are destroyed. "
-                           f"Log .agentloop/{self.paths.date}/day.log", "high")
-                    break
-                done.append(exp)
-                cost = {kk: round(v, 4) for kk, v in self.ledger.by_kind().items()}
-                exp["cost_usd_day_so_far"] = cost
-                label, prio = loop_outcome(exp)
-                exp["outcome"] = label
-                R.save(exp)
-                if self.use_git:
-                    git_push(f"agentloop {self.paths.date} loop {k}: {exp['id']} {exp['status']} "
-                             f"({(exp.get('verdict') or {}).get('status', '-')})")
-                notify(f"gx-agent {self.paths.date} loop {k}/{self.loops}: {label}",
-                       loop_message(exp, label, (time.time() - t_loop) / 60, self.ledger.spent() - usd0, self.ledger), prio)
+                self.problem, self.goal = prob, prob.goal
+                self.ledger.set_scope(prob.key, prob.usd)
+                tag = prob.key.upper()
+                st = self.problem_stats.setdefault(prob.key, {"loops": 0, "usd": 0.0, "limit_usd": prob.usd,
+                                                              "max_loops": prob.loops, "stop": ""})
+                log.info("problem %s: up to %d loops, %.2f USD (%s)", tag, prob.loops, prob.usd, prob.idea)
+                for _ in range(prob.loops):
+                    if self.stop_reason or k >= self.loops:
+                        break
+                    if self.ledger.global_remaining() < MIN_LOOP_USD:
+                        self.stop_reason = f"budget: {self.ledger.global_remaining():.2f} USD left < {MIN_LOOP_USD}"
+                        break
+                    if self.ledger.remaining() < MIN_LOOP_USD:
+                        st["stop"] = (f"problem budget: {self.ledger.remaining():.2f} USD of its {prob.usd:.2f} left "
+                                      f"< {MIN_LOOP_USD}")
+                        break
+                    k += 1
+                    t_loop, usd0 = time.time(), self.ledger.spent()
+                    try:
+                        exp = await self.loop(k)
+                    except BudgetExceeded as e:
+                        if self.ledger.global_remaining() < MIN_LOOP_USD:
+                            self.stop_reason = f"budget: {e}"
+                        else:
+                            st["stop"] = f"problem budget: {e}"
+                        notify(f"gx-agent {self.paths.date} loop {k}/{self.loops} [{tag}]: STOPPED (budget)",
+                               f"{'daily cap' if self.stop_reason else tag + ' share'} reached inside the loop: "
+                               f"{str(e)[:150]}; day {self.ledger.spent():.2f} of {self.ledger.cap:.0f} USD")
+                        break
+                    except Exception as e:
+                        self.stop_reason = f"error in loop {k}: {type(e).__name__}: {e}"
+                        log.exception("loop %d crashed", k)
+                        notify(f"gx-agent {self.paths.date} loop {k}/{self.loops} [{tag}]: FAILED (loop crashed)",
+                               f"{type(e).__name__}: {str(e)[:200]}. Day stops; instances are destroyed. "
+                               f"Log .agentloop/{self.paths.date}/day.log", "high")
+                        break
+                    done.append(exp)
+                    st["loops"] += 1
+                    cost = {kk: round(v, 4) for kk, v in self.ledger.by_kind().items()}
+                    exp["cost_usd_day_so_far"] = cost
+                    label, prio = loop_outcome(exp)
+                    exp["outcome"] = label
+                    R.save(exp)
+                    if self.use_git:
+                        git_push(f"agentloop {self.paths.date} loop {k} [{tag}]: {exp['id']} {exp['status']} "
+                                 f"({(exp.get('verdict') or {}).get('status', '-')})")
+                    notify(f"gx-agent {self.paths.date} loop {k}/{self.loops} [{tag}]: {label}",
+                           loop_message(exp, label, (time.time() - t_loop) / 60, self.ledger.spent() - usd0, self.ledger), prio)
+                st["usd"] = round(self.ledger.scope_spent(), 4)
+                st["stop"] = st["stop"] or (f"day stopped: {self.stop_reason}" if self.stop_reason else f"{st['loops']} loops done")
+                self.ledger.set_scope(None)
             self.stop_reason = self.stop_reason or f"{len(done)} loops finished"
         except Exception as e:
             self.stop_reason = f"error: {type(e).__name__}: {e}"
@@ -459,7 +507,8 @@ class Day:
             for key in list(self.ledger.live):
                 self.ledger.gpu_stop(key)
             summary = {**self.ledger.summary(), "stop_reason": self.stop_reason, "infra_errors": self.infra_errors,
-                       "experiments": [{"id": e["id"], "status": e["status"],
+                       "problems": self.problem_stats,
+                       "experiments": [{"id": e["id"], "problem": e.get("problem"), "status": e["status"],
                                         "verdict": (e.get("verdict") or {}).get("status"), "outcome": e.get("outcome"),
                                         "title": (e.get("plan") or {}).get("title")} for e in done],
                        "uncounted_reranker_gpu_usd": round(sum(x["usd"] for x in self.ledger.entries()
@@ -473,8 +522,9 @@ class Day:
             for e in done:
                 key = (e.get("outcome") or loop_outcome(e)[0]).split(" (")[0]
                 tally[key] = tally.get(key, 0) + 1
+            per = "; ".join(f"{pk.upper()} {v['loops']} loops {v['usd']:.2f} USD" for pk, v in self.problem_stats.items())
             notify(f"gx-agent {self.paths.date}: day done",
-                   f"{len(done)} loops: " + (", ".join(f"{n} {k}" for k, n in tally.items()) or "none") +
+                   f"{len(done)} loops ({per}): " + (", ".join(f"{n} {k}" for k, n in tally.items()) or "none") +
                    f". {summary['spent_usd']:.2f} USD of {self.ledger.cap:.0f} counted (+{summary['uncounted_reranker_gpu_usd']:.2f} "
                    f"reranker GPU, uncounted). Stop: {self.stop_reason[:120]}. Instances destroyed.")
 
@@ -542,7 +592,8 @@ async def check(use_reranker: bool) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--loops", type=int, default=2)
+    ap.add_argument("--loops", type=int, default=2, help="max loops in total (the per-problem limits also apply)")
+    ap.add_argument("--problems", default=",".join(SCHEDULE), help=f"comma-separated, in order; known: {','.join(PROBLEMS)}")
     ap.add_argument("--no-reranker", action="store_true")
     ap.add_argument("--no-git", action="store_true")
     ap.add_argument("--check", action="store_true", help="infrastructure test only (GX build + reranker), no agents")
@@ -553,7 +604,7 @@ def main() -> None:
     if a.check:
         asyncio.run(check(not a.no_reranker))
         return
-    asyncio.run(Day(a.loops, not a.no_reranker, not a.no_git).run())
+    asyncio.run(Day(a.loops, not a.no_reranker, not a.no_git, [x.strip() for x in a.problems.split(",") if x.strip()]).run())
 
 
 if __name__ == "__main__":

@@ -77,7 +77,7 @@ class RoleCfg:
 
 
 ROLE_CFG: Dict[str, RoleCfg] = {
-    "planner": RoleCfg(max_steps=24, max_usd=0.15),
+    "planner": RoleCfg(max_steps=30, max_usd=0.15),     # 24 until 2026-12-05 (planner now also searches)
     "reviewer": RoleCfg(max_steps=24, max_usd=0.15),
     "simulator": RoleCfg(max_steps=40, max_usd=0.25),
     "analyst": RoleCfg(max_steps=30, max_usd=0.20),
@@ -98,8 +98,8 @@ RERANKER_IMAGE = "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404"
 RERANKER_MAX_DPH = 0.60
 RERANKER_DISK_GB = 80
 
-LOOP_GPU_MIN = 60                 # GPU minutes an approved plan may request per loop (sum of job estimates)
-JOB_MAX_MIN = 30                  # one job's estimate may not exceed this
+LOOP_GPU_MIN = 120                # GPU minutes an approved plan may request per loop (sum of job estimates); 60 until 2026-12-05
+JOB_MAX_MIN = 90                  # one job's estimate may not exceed this; 30 until 2026-12-05 (user: raised for nonlinear runs)
 JOB_KILL_FACTOR = 2.0             # a job is killed at this x its estimate
 POLL_S = 60                       # orchestrator poll of the job queue (code, not an agent)
 HEARTBEAT_STALE_MIN = 25          # watchdog destroys gx-agent instances when the orchestrator heartbeat is older
@@ -112,6 +112,12 @@ NOTE_COOLDOWN = 2
 NOTE_MAX_PER_RUN = 2
 NOTE_WRITE_MAX_PER_RUN = 3
 NOTE_MAX_CHARS = 4000
+
+# ---------------------------------------------------------------- feedback (user 2026-12-05)
+FEEDBACK_DIR = NOTES_DIR / "feedback"   # notes/agents/feedback/NNN_<slug>.md: feedback from the user, Claude or loop agents
+FEEDBACK_WRITE_MAX_PER_RUN = 1
+FEEDBACK_CTX_MAX = 10             # open/standing entries injected into every agent's context: all from user/claude first,
+FEEDBACK_CTX_AGENT_MAX = 5        # then at most this many of the newest agent-written ones (agents write eagerly, 12-05 test)
 
 
 @dataclass

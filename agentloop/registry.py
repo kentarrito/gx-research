@@ -19,10 +19,11 @@ def _path(exp_id: str) -> Path:
     return EXP_DIR / f"{exp_id}.json"
 
 
-def new(date: str, loop: int, goal: str) -> Dict[str, Any]:
+def new(date: str, loop: int, goal: str, problem: str = "bc") -> Dict[str, Any]:
     EXP_DIR.mkdir(parents=True, exist_ok=True)
     n = len(list(EXP_DIR.glob(f"E{date.replace('-', '')}-*.json"))) + 1
-    e = {"id": f"E{date.replace('-', '')}-{n:02d}", "date_jst": date, "loop": loop, "goal": goal, "status": "planning",
+    e = {"id": f"E{date.replace('-', '')}-{n:02d}", "date_jst": date, "loop": loop, "problem": problem, "goal": goal,
+         "status": "planning",
          "created": C.utc_now(), "plans": [], "review": None, "plan": None, "preregistered": None, "jobs": [],
          "verifier": None, "results": None, "verdict": None, "cost_usd": {}, "agent_runs": [], "events": []}
     save(e)
@@ -48,15 +49,18 @@ def all_entries() -> List[Dict[str, Any]]:
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(EXP_DIR.glob("E*.json"))]
 
 
-def digest(max_items: int = 12) -> str:
-    """Short text of past experiments for the planner (newest last)."""
+def digest(max_items: int = 12, problem: str = "") -> str:
+    """Short text of past experiments for the planner (newest last); with `problem`, only that problem's experiments."""
+    from .problems import problem_of
     lines = []
-    for e in all_entries()[-max_items:]:
+    entries = [e for e in all_entries() if not problem or problem_of(e) == problem]
+    for e in entries[-max_items:]:
         plan = e.get("plan") or {}
         v = e.get("verdict") or {}
         lines.append(
             f"- {e['id']} [{e.get('status')}] {plan.get('title', '(no plan approved)')}\n"
             f"  hypothesis: {str(plan.get('hypothesis', ''))[:300]}\n"
             f"  verdict: {v.get('status', '-')}: {str(v.get('summary', ''))[:400]}\n"
-            f"  lessons: {'; '.join(str(x)[:200] for x in (v.get('lessons') or [])[:3])}")
+            f"  lessons: {'; '.join(str(x)[:200] for x in (v.get('lessons') or [])[:3])}"
+            + (f"\n  addressed feedback: {', '.join(map(str, plan['addresses_feedback']))}" if plan.get("addresses_feedback") else ""))
     return "\n".join(lines) or "(no experiments yet)"

@@ -62,8 +62,12 @@ COMMON = """You are the {role} agent of an automated research loop that studies 
 gyrokinetic code (https://gx.readthedocs.io). The loop: planner -> reviewer -> simulator -> (verifier script) -> analyst
 -> auditor. Every experiment is recorded in a registry (read_registry). Shared memory lives in notes/agents/
 (list_notes, read_repo); you may add at most {max_notes} short notes with write_note when you learned something a later
-agent should know (a working recipe, an error and its fix, a dead end). Be concrete and honest; never invent numbers,
-papers or file contents. Money is tight (5 USD per day for everything), so do not waste steps.
+agent should know (a working recipe, an error and its fix, a dead end). FEEDBACK on earlier runs from the user, Claude
+or other agents lives in notes/agents/feedback/: the items that apply to you are listed in your context under
+"FEEDBACK" (read_feedback shows all); take them into account. You may leave one piece of feedback on a specific earlier
+run, experiment, verdict or plan with write_feedback (a concrete problem and what should change). Be concrete and
+honest; never invent numbers, papers or file contents. Money is tight (5 USD per day for everything, split between
+research problems), so do not waste steps.
 
 Research goal for today:
 {goal}
@@ -71,14 +75,20 @@ Research goal for today:
 
 ROLE_TASK = {
     "planner": """Your task: propose the NEXT small experiment toward the goal, as 2 alternative plans (submit_plan twice).
-1. read_registry (past experiments, verdicts, lessons) and the relevant notes (list_notes; read the idea file
-   notes/research_ideas/03_low_shear_boundary_conditions.md and notes/agents/03_gx_gotchas.md). Check input keys and
-   base inputs in the GX source with read_gx / grep_gx (docs/Inputs.rst, benchmarks/linear/...).
-2. Each plan: one clear hypothesis; a PRE-REGISTERED success rule (metric computed from GX output, threshold, fail rule,
-   error bar) fixed now and graded later without judgment calls; runs with GX base inputs and the exact changes; honest
-   GPU-minute estimates. Prefer cheap linear runs that build on what is already known; do not repeat a finished
-   experiment unless the plan fixes its stated flaw.
-3. If a reviewer rejected an earlier plan in this loop, address its requested changes (shown below).
+1. read_registry (this problem's past experiments, verdicts, lessons; the digest below is already filtered to it), the
+   FEEDBACK in your context, and the relevant notes (list_notes; the idea file named in the goal and
+   notes/agents/03_gx_gotchas.md). Check input keys and base inputs in the GX source with read_gx / grep_gx
+   (docs/Inputs.rst, benchmarks/linear/..., benchmarks/nonlinear/...).
+2. Search briefly (1-3 queries; literature_search first, web_search if needed) for published values and methods your
+   plan depends on (reference fluxes or growth rates, resolutions others used, known results to compare with), so the
+   plan builds on what is known instead of rediscovering it.
+3. Each plan: one clear hypothesis; a PRE-REGISTERED success rule (metric computed from GX output, threshold, fail rule,
+   error bar) fixed now and graded later without judgment calls; a threshold larger than the error bar; runs with GX base
+   inputs and the exact changes; honest GPU-minute estimates (from measured s/step where possible). Follow the goal's
+   scope and fidelity ladder; do not repeat a finished experiment unless the plan fixes its stated flaw. Set
+   code_change only when no GX input option can do what the plan needs (GX source edits are possible but slower and
+   riskier); list feedback ids you respond to in addresses_feedback.
+4. If a reviewer rejected an earlier plan in this loop, address its requested changes (shown below).
 Then finish with one line naming the two plan titles.""",
     "reviewer": """Your task: review the proposed plans BEFORE any GPU time is spent.
 1. Read the plans below. Search the literature (literature_search first, web_search if needed; 2-5 queries) for the closest
@@ -88,7 +98,10 @@ Then finish with one line naming the two plan titles.""",
    whether the pre-registered rule can be graded from the output without judgment.
 3. Look for confounders: when a plan varies one parameter (e.g. tube length npol), ask what else changes with it (e.g. grid
    points per unit length if ntheta is held fixed) and whether the pre-registered metric can separate the effects.
-4. Compare the plans pairwise and approve the better one, or reject both with concrete requested changes. Approve
+4. If a plan has a code_change (GX source edit), check that no input option already does it and that the change is
+   minimal and testable; reject vague code changes.
+5. Check the plans against the FEEDBACK in your context (an open item that a plan ignores is a reason to ask for changes).
+6. Compare the plans pairwise and approve the better one, or reject both with concrete requested changes. Approve
    only if it is not already answered in the literature you found, feasible, gradable and within budget.
 Then submit_review and finish.""",
     "simulator": """Your task: run the APPROVED plan's GX jobs.
@@ -97,7 +110,10 @@ Then submit_review and finish.""",
    notes/agents/03_gx_gotchas.md first (fields/moments off for scans; GX exits 0 without output when geometry fails).
 2. For each run in the plan, write the complete input file with the plan's changes and gx_submit it with an honest
    estimate. Use the plan's run names as job names. Keep the total within the approved GPU minutes.
-3. If you are fixing failed jobs (verifier output below), read their run.log (gx_exec: tail), fix the input and submit
+3. If the approved plan has a code_change: implement exactly that with gx_patch (read the file first; old_text verbatim),
+   then gx_build (compiles a per-experiment copy and queues a Cyclone check job on it), then submit the plan's runs with
+   build='patched' (and any stock reference runs with the default build). Never edit GX without a code_change.
+4. If you are fixing failed jobs (verifier output below), read their run.log (gx_exec: tail), fix the input and submit
    under a NEW job name (e.g. <name>_fix1). Do not resubmit unchanged inputs.
 Do not wait for the jobs: finish once they are queued, with one line per job (name, what changed, estimate).""",
     "analyst": """Your task: compute the PRE-REGISTERED metric(s) from the finished jobs. Do not change the rule.
@@ -110,9 +126,12 @@ Then finish.""",
 reviewer who reads logs, not just the summary.
 1. Check: did the jobs that the rule needs pass the verifier? Are the analyst's numbers consistent with the verifier
    output (spot-check one with gx_exec)? Was the metric computed as pre-registered (no changed threshold, no dropped
-   cases, no post-hoc metric)? Is the error bar adequate for the threshold?
+   cases, no post-hoc metric)? Is the error bar adequate for the threshold? If GX was patched (gx_patch in the
+   record): is the diff what the plan's code_change asked for, and did the patched_cbc_check job pass (gamma_max 0.143 at
+   ky 0.40 unless the change is meant to alter it)?
 2. submit_verdict: supported / refuted / inconclusive / failed, with checks and 1-3 lessons for the next planner.
-3. If the experiment taught something reusable, write_note. Then finish.""",
+3. If the experiment taught something reusable, write_note. If a specific earlier run or decision needs fixing by a
+   later agent, write_feedback. Then finish.""",
 }
 
 
@@ -126,13 +145,15 @@ async def run_agent(role: str, exp: Dict[str, Any], ledger: Ledger, paths: C.Pat
                     loop: int, gx_future=None, reranker_url: Optional[str] = None, attempt: str = "") -> Dict[str, Any]:
     rc = C.ROLE_CFG[role]
     run_id = f"{exp['id']}-{role}{attempt}-{uuid.uuid4().hex[:6]}"
-    rt = Runtime(role=role, exp=exp, ledger=ledger, paths=paths, gx_future=gx_future, run_id=run_id)
+    rt = Runtime(role=role, exp=exp, ledger=ledger, paths=paths, gx_future=gx_future, run_id=run_id,
+                 problem=exp.get("problem", ""))
     token = RT.set(rt)
     usd_budget = max(0.0, min(rc.max_usd, ledger.remaining()))
     pin, pout = C.LLM_PRICES.get(rc.model, (1.0, 4.0))
     token_limit = int(usd_budget / (pin / 1e6 * 0.85 + pout / 1e6 * 0.15))   # ~85 % of tokens are input in tool loops
     rec: Dict[str, Any] = {
-        "run_id": run_id, "date_jst": paths.date, "loop": loop, "exp_id": exp["id"], "role": role, "attempt": attempt,
+        "run_id": run_id, "date_jst": paths.date, "loop": loop, "exp_id": exp["id"], "problem": exp.get("problem"),
+        "role": role, "attempt": attempt,
         "model": rc.model, "effort": rc.effort, "max_steps": rc.max_steps, "token_limit": token_limit,
         "started_at": C.utc_now(), "notes_enabled": bool(reranker_url)}
     work = paths.work(exp["id"])
@@ -183,6 +204,7 @@ async def run_agent(role: str, exp: Dict[str, Any], ledger: Ledger, paths: C.Pat
         "web_usd": round(rt.counters["web_queries"] * C.WEB_SEARCH_USD, 4),
         "notes_inserted": kn.get("inserted", []), "note_points": kn.get("points", 0), "note_failures": kn.get("failures", 0),
         "notes_written": rt.counters["notes_written"], "jobs_submitted": rt.counters["jobs_submitted"],
+        "feedback_written": rt.counters["feedback_written"], "gx_patches": rt.counters["gx_patches"],
         "gx_exec_calls": rt.counters["gx_exec"],
         "stop_reason": _stop_reason(out.get("run_dir")) or ("error" if error else None),
         "token_limit_hit": bool(_meta(out.get("run_dir")).get("token_limit_hit")),

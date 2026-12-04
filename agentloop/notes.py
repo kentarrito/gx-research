@@ -150,3 +150,81 @@ def write_bundle(role: str, out_dir: Path) -> Optional[Path]:
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
     return out_dir
+
+
+# ------------------------------------------------------------------------------------------------ feedback (user 2026-12-05)
+# notes/agents/feedback/NNN_<slug>.md, one piece of feedback per file, written by the user, Claude or a loop agent about a
+# run, an experiment, a verdict, a plan or a whole problem. Header lines ("- key: value") make it machine-readable:
+#   target: E20261204-07 | problem:bc | problem:nt | all      for: planner, reviewer | all
+#   from:   user | claude | <role> agent (...)                   status: open | standing | addressed (<how/where>)
+# open/standing entries are injected into every agent's context (orchestrator), filtered by problem and role.
+FB_KEYS = ("target", "from", "date", "status", "for")
+
+
+def parse_feedback(p: Path) -> Dict[str, str]:
+    text = p.read_text(encoding="utf-8")
+    d = {"path": rel(p), "id": "F" + (re.match(r"(\d+)_", p.name).group(1) if re.match(r"(\d+)_", p.name) else p.stem),
+         "title": next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), p.stem)}
+    for k in FB_KEYS:
+        m = re.search(rf"^- {k}:\s*(.*)$", text, re.M | re.I)
+        d[k] = m.group(1).strip() if m else ""
+    d["body"] = re.sub(r"^# .*\n|^- (?:%s):.*\n" % "|".join(FB_KEYS), "", text, flags=re.M | re.I).strip()
+    return d
+
+
+def all_feedback() -> List[Dict[str, str]]:
+    if not C.FEEDBACK_DIR.is_dir():
+        return []
+    return [parse_feedback(p) for p in sorted(C.FEEDBACK_DIR.glob("[0-9]*.md"))]
+
+
+def _fb_applies(fb: Dict[str, str], problem: str, role: str) -> bool:
+    if not fb["status"].lower().startswith(("open", "standing")):
+        return False
+    tgt = fb["target"].lower()
+    if problem and tgt.startswith("problem:") and tgt.split(":", 1)[1].strip() != problem:
+        return False
+    m = re.match(r"(e\d{8}-\d+)", tgt)
+    if problem and m:                       # feedback on an experiment goes to that experiment's problem only
+        try:
+            from . import registry as R
+            from .problems import problem_of
+            if problem_of(R.load(m.group(1).upper())) != problem:
+                return False
+        except Exception:
+            pass
+    roles = [r.strip().lower() for r in re.split(r"[,\s]+", fb["for"]) if r.strip()]
+    return not roles or "all" in roles or role in roles
+
+
+def feedback_digest(problem: str, role: str, max_items: int = C.FEEDBACK_CTX_MAX) -> str:
+    """Text block of the open/standing feedback that applies to this role and problem (newest last)."""
+    items = [f for f in all_feedback() if _fb_applies(f, problem, role)]
+    human = [f for f in items if "agent" not in f["from"].lower()]
+    agent = [f for f in items if "agent" in f["from"].lower()][-C.FEEDBACK_CTX_AGENT_MAX:]
+    items = (human + agent)[-max_items:]
+    if not items:
+        return ""
+    out = ["FEEDBACK on earlier runs (notes/agents/feedback/; from the user, Claude or other agents). Follow it unless "
+           "measured data contradict it; if your work addresses an item, say so (planner: list its id in the plan's "
+           "addresses_feedback). Full text: read_repo <path>."]
+    for f in items:
+        body = " ".join(f["body"].split())
+        out.append(f"- {f['id']} [{f['status']}; from {f['from']}; target {f['target']}; {f['date']}] {f['title']}\n  "
+                   f"{body[:700]}{' ...' if len(body) > 700 else ''}  ({f['path']})")
+    return "\n".join(out)
+
+
+def write_feedback(author: str, target: str, title: str, body: str, for_roles: str, date: str) -> Path:
+    title = " ".join(title.split())[:120]
+    body = body.strip()
+    if not title or not body or not target.strip():
+        raise ValueError("title, target and body are required")
+    if len(body) > C.NOTE_MAX_CHARS:
+        raise ValueError(f"body is {len(body)} chars; keep feedback under {C.NOTE_MAX_CHARS}")
+    C.FEEDBACK_DIR.mkdir(parents=True, exist_ok=True)
+    nums = [int(m.group(1)) for p in C.FEEDBACK_DIR.glob("*.md") if (m := re.match(r"(\d+)_", p.name))]
+    p = C.FEEDBACK_DIR / f"{max(nums, default=0) + 1:03d}_{slug(title)}.md"
+    p.write_text(f"# {title}\n\n- target: {' '.join(target.split())[:120]}\n- from: {author}\n- date: {date}\n"
+                 f"- status: open\n- for: {' '.join(for_roles.split())[:80] or 'all'}\n\n{body}\n", encoding="utf-8")
+    return p

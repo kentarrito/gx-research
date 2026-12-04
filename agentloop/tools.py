@@ -38,8 +38,10 @@ class Runtime:
     paths: C.Paths
     gx_future: Optional["asyncio.Future[Any]"] = None   # resolves to a GX backend (provisioned by the orchestrator)
     run_id: str = ""
+    problem: str = ""
     counters: Dict[str, Any] = field(default_factory=lambda: {"web_queries": 0, "lit_queries": 0, "tool_errors": 0,
-                                                              "notes_written": [], "jobs_submitted": [], "gx_exec": 0})
+                                                              "notes_written": [], "jobs_submitted": [], "gx_exec": 0,
+                                                              "feedback_written": [], "gx_patches": 0})
     seen_urls: Set[str] = field(default_factory=set)
     submitted: Dict[str, Any] = field(default_factory=dict)  # role output (plan / review / result / verdict)
 
@@ -153,6 +155,54 @@ class ReadRegistryTool(BaseTool):
             return err(f"no experiment {exp_id}")
         e = {k: v for k, v in e.items() if k not in ("events", "agent_runs")}
         return clip(json.dumps(e, ensure_ascii=False, default=str), 6000)
+
+
+class ReadFeedbackTool(BaseTool):
+    name = "read_feedback"
+    description = ("Feedback on earlier runs, experiments, verdicts and plans (notes/agents/feedback/), written by the user, "
+                   "Claude or other agents. Open/standing items for your role are already in your context; this tool also "
+                   "shows addressed items. Optional filter: a target such as an experiment id (E20261204-07) or "
+                   "'problem:bc'.")
+    parameters = {"type": "object", "properties": {"target": {"type": "string"}}, "required": []}
+
+    async def __call__(self, shared_ctx, messages, target: str = "", **kw) -> str:
+        t = (target or "").strip().lower()
+        items = [f for f in N.all_feedback() if not t or t in f["target"].lower() or t in f["body"].lower()]
+        if not items:
+            return "(no feedback" + (f" matching {target!r})" if t else ")")
+        return clip("\n\n".join(f"{f['id']} [{f['status']}; from {f['from']}; target {f['target']}; for {f['for']}; "
+                                 f"{f['date']}] {f['title']} ({f['path']})\n{f['body'][:1200]}" for f in items), 6000)
+
+
+class WriteFeedbackTool(BaseTool):
+    name = "write_feedback"
+    description = ("Leave feedback on a specific run, experiment, verdict or plan for later agents (saved in "
+                   "notes/agents/feedback/, shown to every later agent it applies to until a human marks it addressed). "
+                   "Use it for a concrete problem or request about earlier work (e.g. 'E20261204-07: all jobs were killed "
+                   "at 2x the estimate; estimates for npol>=8 must use the measured s/step'), not for general lessons "
+                   "(write_note) or progress reports. Check the FEEDBACK in your context / read_feedback first and do not "
+                   "repeat an item that already says the same thing.")
+    parameters = {"type": "object", "properties": {
+        "target": {"type": "string", "description": "what it is about: an experiment id, 'problem:bc', 'problem:nt' or 'all'"},
+        "title": {"type": "string"},
+        "body": {"type": "string", "description": "the issue, the evidence (numbers, files), and what should change"},
+        "for_roles": {"type": "string", "description": "comma-separated roles that should act on it (planner, reviewer, "
+                                                       "simulator, analyst, auditor) or 'all'"}},
+        "required": ["target", "title", "body", "for_roles"]}
+
+    async def __call__(self, shared_ctx, messages, target: str = "", title: str = "", body: str = "", for_roles: str = "all",
+                       **kw) -> str:
+        r = rt()
+        if len(r.counters["feedback_written"]) >= C.FEEDBACK_WRITE_MAX_PER_RUN:
+            return err(f"feedback limit reached ({C.FEEDBACK_WRITE_MAX_PER_RUN} per run)")
+        try:
+            p = N.write_feedback(f"{r.role} agent ({r.exp['id']}, run {r.run_id}, {C.ROLE_CFG[r.role].model})",
+                                 target, title, body, for_roles, r.paths.date)
+        except ValueError as e:
+            return err(str(e))
+        rel = N.rel(p)
+        r.counters["feedback_written"].append(rel)
+        return f"saved {rel}"
 
 
 # ------------------------------------------------------------------------------------------------ literature
@@ -297,59 +347,142 @@ class GxExecTool(BaseTool):
         return f"[exit {rc}]\n{out}"
 
 
+async def submit_job(r: "Runtime", job: str, input_text: str, est_minutes: Any, build: str = "stock") -> str:
+    """Budget checks + ledger reservation + queueing, shared by gx_submit and gx_build's check job."""
+    e = r.exp
+    if not valid_job_name(job):
+        return err("bad job name (letters, digits, _ . - ; max 40)")
+    try:
+        est = float(est_minutes)
+    except Exception:
+        return err("est_minutes must be a number")
+    if not (0 < est <= C.JOB_MAX_MIN):
+        return err(f"est_minutes must be in (0, {C.JOB_MAX_MIN}]")
+    if len(input_text or "") < 50 or "[" not in input_text:
+        return err("input_text must be the complete GX input file")
+    if build not in ("stock", "patched"):
+        return err("build must be 'stock' or 'patched'")
+    used = sum(j["est_min"] for j in e["jobs"])
+    allowed = float((e.get("plan") or {}).get("est_gpu_min_total") or C.LOOP_GPU_MIN)
+    allowed = min(allowed * 1.25, C.LOOP_GPU_MIN)        # 25 % slack over the approved plan for test runs
+    if used + est > allowed:
+        return err(f"GPU minutes exhausted for this experiment: used {used:.0f} + {est:.0f} > {allowed:.0f}")
+    try:
+        g = await r.gx()
+    except Exception as ex:
+        return err(f"GPU instance not available: {ex}")
+    dph = float(getattr(getattr(g, "h", None), "dph", 0) or C.MAX_DPH)
+    worst = est * C.JOB_KILL_FACTOR / 60 * dph
+    rid = f"job:{e['id']}:{job}"
+    try:
+        r.ledger.reserve(rid, worst)
+    except BudgetExceeded as ex:
+        return err(str(ex))
+    try:
+        d = await asyncio.to_thread(g.submit, e["id"], job, input_text, est, build)
+    except Exception as ex:
+        r.ledger.release(rid)
+        return err(str(ex))
+    rec = {"job": job, "est_min": est, "dir": d, "submitted": C.utc_now(), "by_run": r.run_id, "reservation": rid,
+           "reserved_usd": round(worst, 4), "build": build}
+    e["jobs"].append(rec)
+    R.save(e)
+    r.counters["jobs_submitted"].append(job)
+    return (f"queued {job} ({build} GX) in {d} (est {est:.0f} min, killed at {est * C.JOB_KILL_FACTOR:.0f} min; "
+            f"GPU minutes used {used + est:.0f}/{allowed:.0f})")
+
+
 class GxSubmitTool(BaseTool):
     name = "gx_submit"
     description = ("Queue one GX run on the GPU (jobs run one at a time). Give the COMPLETE GX input file text and an "
                    "honest runtime estimate in minutes (RTX 3090: linear Cyclone 16 ky t_max=150 took 5 min; nonlinear "
-                   "Cyclone 192x64, Nm=8 Nl=4, t_max=400 took 7 min). The job is killed at 2x the estimate. The total of "
-                   "all estimates may not exceed the approved plan's GPU minutes. Returns the job folder. Then finish: "
-                   "the system waits for the jobs and runs the verifier.")
+                   "Cyclone 192x64, ntheta=24, Nm=8 Nl=4, t_max=400 took 7 min = 0.027 s/step; nonlinear W7-X ~1 h; cost "
+                   "scales ~linearly with ntheta*nx*ny*Nm*Nl and steps). The job is killed at 2x the estimate. The total of "
+                   "all estimates may not exceed the approved plan's GPU minutes. build='patched' runs the experiment's "
+                   "patched GX (gx_patch + gx_build first); default 'stock'. Returns the job folder. Then finish: the "
+                   "system waits for the jobs and runs the verifier.")
     parameters = {"type": "object", "properties": {
         "job": {"type": "string", "description": "job name: letters, digits, _ . - (e.g. linked_npol1)"},
         "input_text": {"type": "string", "description": "the full GX .in file (TOML)"},
-        "est_minutes": {"type": "number", "description": "expected GPU minutes"}},
+        "est_minutes": {"type": "number", "description": "expected GPU minutes"},
+        "build": {"type": "string", "enum": ["stock", "patched"], "description": "which GX binary (default stock)"}},
         "required": ["job", "input_text", "est_minutes"]}
 
-    async def __call__(self, shared_ctx, messages, job: str = "", input_text: str = "", est_minutes: float = 0, **kw) -> str:
+    async def __call__(self, shared_ctx, messages, job: str = "", input_text: str = "", est_minutes: float = 0,
+                       build: str = "stock", **kw) -> str:
+        return await submit_job(rt(), job, input_text, est_minutes, build or "stock")
+
+
+class GxPatchTool(BaseTool):
+    name = "gx_patch"
+    description = ("Edit the GX source code for THIS experiment only: replaces old_text (copied verbatim from the file, "
+                   "must occur exactly once) by new_text in a per-experiment copy of GX on the GPU instance "
+                   "(/workspace/gx_var/<exp_id>/); the stock /workspace/gx is never changed. Only allowed when the "
+                   "approved plan has a code_change. Read the file first (read_gx, or gx_exec cat of the copy after an "
+                   "earlier edit). Call gx_build after the last edit, then submit jobs with build='patched'.")
+    parameters = {"type": "object", "properties": {
+        "path": {"type": "string", "description": "file inside the GX repo, e.g. src/geometry.cu or geometry_modules/miller/gx_geo.py"},
+        "old_text": {"type": "string"}, "new_text": {"type": "string"},
+        "reason": {"type": "string", "description": "one line: what this edit does and why (goes into the record)"}},
+        "required": ["path", "old_text", "new_text", "reason"]}
+
+    async def __call__(self, shared_ctx, messages, path: str = "", old_text: str = "", new_text: str = "", reason: str = "",
+                       **kw) -> str:
+        r = rt()
+        if not str((r.exp.get("plan") or {}).get("code_change") or "").strip():
+            return err("the approved plan has no code_change: GX source edits are not allowed in this experiment")
+        if not old_text or old_text == new_text:
+            return err("old_text must be non-empty and differ from new_text")
+        try:
+            g = await r.gx()
+        except Exception as e:
+            return err(f"GPU instance not available: {e}")
+        res = await asyncio.to_thread(g.patch, r.exp["id"], path, old_text, new_text)
+        if not res.get("ok"):
+            return err(str(res.get("error")))
+        r.counters["gx_patches"] += 1
+        r.exp.setdefault("gx_patch", {"edits": [], "build": None})
+        r.exp["gx_patch"]["edits"].append({"file": res.get("file"), "reason": reason[:300], "by_run": r.run_id,
+                                           "t": C.utc_now()})
+        r.exp["gx_patch"]["build"] = "needs_build"
+        R.save(r.exp)
+        return f"edited {res.get('file')} in the experiment's GX copy; diff vs stock (tail):\n{res.get('diff_vs_stock', '')}"
+
+
+class GxBuildTool(BaseTool):
+    name = "gx_build"
+    description = ("Compile the experiment's patched GX copy (after gx_patch; incremental, a few minutes, more if a header "
+                   "changed) and, if it compiles, queue the Cyclone linear benchmark on it as job 'patched_cbc_check' "
+                   f"(~8 GPU-min, counted in the plan's GPU minutes; stock GX gives gamma_max 0.143 at ky 0.40). Returns "
+                   "the build log tail. On failure fix with gx_patch and call gx_build again.")
+    parameters = {"type": "object", "properties": {}, "required": []}
+
+    async def __call__(self, shared_ctx, messages, **kw) -> str:
         r = rt()
         e = r.exp
-        if not valid_job_name(job):
-            return err("bad job name (letters, digits, _ . - ; max 40)")
-        try:
-            est = float(est_minutes)
-        except Exception:
-            return err("est_minutes must be a number")
-        if not (0 < est <= C.JOB_MAX_MIN):
-            return err(f"est_minutes must be in (0, {C.JOB_MAX_MIN}]")
-        if len(input_text or "") < 50 or "[" not in input_text:
-            return err("input_text must be the complete GX input file")
-        used = sum(j["est_min"] for j in e["jobs"])
-        allowed = float((e.get("plan") or {}).get("est_gpu_min_total") or C.LOOP_GPU_MIN)
-        allowed = min(allowed * 1.25, C.LOOP_GPU_MIN)        # 25 % slack over the approved plan for test runs
-        if used + est > allowed:
-            return err(f"GPU minutes exhausted for this experiment: used {used:.0f} + {est:.0f} > {allowed:.0f}")
+        if not (e.get("gx_patch") or {}).get("edits"):
+            return err("nothing to build: no gx_patch edit in this experiment")
         try:
             g = await r.gx()
         except Exception as ex:
             return err(f"GPU instance not available: {ex}")
-        dph = float(getattr(getattr(g, "h", None), "dph", 0) or C.MAX_DPH)
-        worst = est * C.JOB_KILL_FACTOR / 60 * dph
-        rid = f"job:{e['id']}:{job}"
-        try:
-            r.ledger.reserve(rid, worst)
-        except BudgetExceeded as ex:
-            return err(str(ex))
-        try:
-            d = await asyncio.to_thread(g.submit, e["id"], job, input_text, est)
-        except Exception as ex:
-            r.ledger.release(rid)
-            return err(str(ex))
-        rec = {"job": job, "est_min": est, "dir": d, "submitted": C.utc_now(), "by_run": r.run_id, "reservation": rid,
-               "reserved_usd": round(worst, 4)}
-        e["jobs"].append(rec)
+        ok, log_tail = await asyncio.to_thread(g.build_variant, e["id"])
+        e["gx_patch"]["build"] = "ok" if ok else "failed"
+        e["gx_patch"]["diff"] = clip(await asyncio.to_thread(g.patch_diff, e["id"]), 6000)
         R.save(e)
-        r.counters["jobs_submitted"].append(job)
-        return f"queued {job} in {d} (est {est:.0f} min, killed at {est * C.JOB_KILL_FACTOR:.0f} min; GPU minutes used {used + est:.0f}/{allowed:.0f})"
+        if not ok:
+            r.counters["tool_errors"] += 1
+            return f"[build failed]\n{log_tail}"
+        try:
+            base = (C.GX_SRC / "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in").read_text()
+            base = base.replace("fields = true", "fields = false").replace("moments = true", "moments = false")
+        except Exception as ex:
+            return f"build ok, but the check input could not be read ({ex}); submit your own Cyclone check with build='patched'"
+        n = sum(1 for j in e["jobs"] if str(j["job"]).startswith("patched_cbc_check"))
+        q = await submit_job(r, "patched_cbc_check" + (f"_{n + 1}" if n else ""), base, 8, "patched")
+        e["gx_patch"]["check_job"] = q
+        R.save(e)
+        return f"build ok.\n{log_tail[-800:]}\nCheck job: {q}"
 
 
 class GxJobsTool(BaseTool):
@@ -373,7 +506,11 @@ PLAN_SPEC = (
     '"preregistered": {"metric": str (exact number(s) computed from .out.nc), "success_rule": str (threshold, decided '
     'now), "fail_rule": str, "cases": str, "error_bar": str (how uncertainty is estimated)}, '
     '"runs": [{"name": str, "base_input": str (path under /workspace/gx/benchmarks or "new"), "changes": str, '
-    '"est_gpu_min": number}], "est_gpu_min_total": number}')
+    '"est_gpu_min": number}] (ONE entry per GX job = one input file; a 15-point scan is 15 entries), '
+    '"est_gpu_min_total": number, '
+    '"code_change": str (OPTIONAL: only if GX source must be edited; which file, what change, why no input option does it; '
+    'the simulator then patches a per-experiment GX copy and adds ~8 GPU-min for a Cyclone check of the patched build), '
+    '"addresses_feedback": [str] (OPTIONAL: ids of the feedback items this plan responds to, e.g. ["F001"])}')
 
 
 def validate_plan(p: Dict[str, Any]) -> List[str]:
@@ -520,14 +657,21 @@ class SubmitVerdictTool(BaseTool):
         return "verdict recorded; now finish"
 
 
-CUSTOM_TOOLS = [ListNotesTool, ReadRepoTool, WriteNoteTool, ReadRegistryTool, CountingWebSearchTool, LiteratureSearchTool, ReadGxTool, GrepGxTool,
-                GxExecTool, GxSubmitTool, GxJobsTool, SubmitPlanTool, SubmitReviewTool, SaveResultTool, SubmitVerdictTool]
+CUSTOM_TOOLS = [ListNotesTool, ReadRepoTool, WriteNoteTool, ReadRegistryTool, ReadFeedbackTool, WriteFeedbackTool,
+                CountingWebSearchTool, LiteratureSearchTool, ReadGxTool, GrepGxTool, GxExecTool, GxSubmitTool, GxPatchTool,
+                GxBuildTool, GxJobsTool, SubmitPlanTool, SubmitReviewTool, SaveResultTool, SubmitVerdictTool]
+
+_FB = ["read_feedback", "write_feedback"]        # every role (user 2026-12-05)
 
 ROLE_TOOLS = {
-    "planner": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "write_note", "submit_plan"],
+    # planner got literature_search / web_search on 2026-12-05 (user); simulator got gx_patch / gx_build the same day
+    "planner": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "literature_search", "web_search",
+                "write_note", *_FB, "submit_plan"],
     "reviewer": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "literature_search", "web_search", "write_note",
-                 "submit_review"],
-    "simulator": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "gx_submit", "gx_jobs", "write_note"],
-    "analyst": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "gx_jobs", "write_note", "save_result"],
-    "auditor": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "write_note", "submit_verdict"],
+                 *_FB, "submit_review"],
+    "simulator": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "gx_submit", "gx_patch",
+                  "gx_build", "gx_jobs", "write_note", *_FB],
+    "analyst": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "gx_jobs", "write_note", *_FB,
+                "save_result"],
+    "auditor": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "write_note", *_FB, "submit_verdict"],
 }

@@ -437,3 +437,20 @@ Explain what the AI found so far in detail. Since I dont know so much about this
 '''
 Wanna create a different directory for rmtrain experiment. Rename the current one to SEIMEI_plasma, and git clone one to SEIMEI_rmtrain. In the new repo, switch the branch to kentarrito/main. Also change agent md so accordingly
 '''
+
+## Dec 5
+
+- [x] agentloop: BC problem to nonlinear, 4+4 loops with idea 01 (half cap each), feedback store, planner search, GX code edits, reranker retry
+    * user choices (asked first): half budget each (2.5 USD) with order BC then NT; GPU limits 90 min/job, 120 min/loop; planner gets web+literature search; GX edit tool on the GPU instance only; failed reranker pod destroyed + 1 retry
+    * tool check: web_search / literature_search / write_note work (live test); planner had no search and no role had edit before (edit was off by design: it would write on the shared EC2)
+    * feedback: notes/agents/feedback/ (README = format), injected into every agent's context; pointer note notes/agents/05_feedback.md + ~/AGENTS.md; F001 = your nonlinear decision
+    * tested offline (stub day, FakeGX tools, 1 real-GLM loop per problem, 0.21 USD); gx_patch not yet run on a real instance; details notes/agent_structure.md §8.3
+'''
+1. Yeah lets point to the planner about non-linear thingy. I wanna also add this feedback system. Prepare some place for user or some agent to put feedback to some runs or outcomes, and let any gx agent to be able to refer to the feedback. Feedback should be organised somewhere in the agent note directory. Also you should add knowledge siting the feedback file so that agent can refer to it from next time. 
+
+Also from tmrw, I wanna spend 4 loop for the current problem and 4 loop for a new problem (lets go with the first research idea). 
+
+Also please check if websearch and edit tool are working properly. Websesrch let planner check info on the web and edit let it modify gx code and write note. Please check this point.
+
+Regarding my instruction, if you have another suggestion, ask me before you modify it.
+'''

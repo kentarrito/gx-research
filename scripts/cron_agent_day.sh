@@ -3,7 +3,8 @@
 # usage: bash scripts/cron_agent_day.sh [MAX_LOOPS=8]          # foreground; cron detaches it
 #        bash scripts/cron_agent_day.sh --install [MAX_LOOPS]   # add/replace the crontab line (idempotent)
 #        bash scripts/cron_agent_day.sh --uninstall             # remove the crontab line
-# The day runs loops until MAX_LOOPS or the 5 USD/JST-day cap (agentloop/config.py), whichever comes first.
+# The day runs loops until MAX_LOOPS or the 5 USD/JST-day cap (agentloop/config.py), whichever comes first. Since 2026-12-05
+# it works through the problems in agentloop/problems.py in order (BC: 4 loops / 2.5 USD, then NT: 4 loops / 2.5 USD).
 # Phone pushes (ntfy, SEIMEI_plasma/scripts/notify.sh) come from the orchestrator: day started, every loop (SUCCESS / RESULT /
 # NO CLEAR RESULT / NO RUN / FAILED), day done. This wrapper only pushes when the day cannot start or the process dies.
 # Log: .agentloop/<JST date>/day.log (appended), cron's own output: .agentloop/cron.log.

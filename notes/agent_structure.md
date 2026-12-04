@@ -261,6 +261,43 @@ time, 0.51 USD, is not counted by rule and bills while the pod is up). Details o
   failures; the classifier labels the four 12-02 experiments NO RUN, NO RUN, SUCCESS, NO CLEAR RESULT (E01/E02 were the apt-failure
   loops; under today's code they would end as FAILED (GPU provisioning)). Not tested: a real cron firing (first one 2026-12-04 06:00 JST).
 
+### 8.3 Two problems per day, feedback, planner search, GX code edits (2026-12-05)
+
+User decisions 2026-12-05 (`kentarrito.md`, Dec 5): problem BC moves to **nonlinear** runs; from the 2026-12-05 06:00 JST
+run the day spends **4 loops on BC, then 4 loops on research idea 01** (negative triangularity, "NT"); each problem gets
+**at most half the cap (2.5 USD)**; GPU limits raised to **90 GPU-min per job, 120 per experiment**; the planner gets web
+search; agents may edit GX code; a failed reranker pod is destroyed and retried once; a feedback store for runs/outcomes.
+
+| Piece | File | What it does |
+|---|---|---|
+| Problems | `agentloop/problems.py` | `PROBLEMS` (key, idea file, loops, USD, goal text) and `SCHEDULE = ["bc", "nt"]`; registry entries carry `problem`; the planner's digest is filtered to its problem; `--problems nt` runs a subset |
+| Budget split | `agentloop/ledger.py` `set_scope` | inside a problem, `remaining()` = min(day cap left, problem share left); a problem stops when < 0.6 USD of its share is left, the next problem still runs; `day_summary.json` has `problems: {bc: {loops, usd, stop}, ...}`; pushes are tagged `[BC]` / `[NT]` |
+| Goals | `problems.py` `BC_GOAL`, `NT_GOAL` | BC: nonlinear adiabatic-electron Q_i (cost/saturation first, BC at matched length, Q vs tube length, exact periodic); NT: adiabatic electrons, pre-registered delta rule, linear delta x shat pre-scan, then nonlinear Q |
+| Feedback | `notes/agents/feedback/` (format in its README), `notes.py` `feedback_digest`/`write_feedback`, tools `read_feedback`/`write_feedback` (all roles, 1 write per run) | open/standing items are injected into every agent's context, filtered by role (`for`) and problem (`target`: `problem:x`, or an experiment id resolved through the registry); user/Claude items first, then the newest 5 agent items; planner lists `addresses_feedback`. Pointer note `notes/agents/05_feedback.md` (in the knowledge pool) and `~/AGENTS.md` |
+| Planner search | `tools.ROLE_TOOLS["planner"]` | `literature_search` (OpenAlex) + `web_search` (Google CSE, 0.005 USD/query, DuckDuckGo fallback); planner max_steps 24 -> 30 |
+| GX code edits | `tools.GxPatchTool`/`GxBuildTool`, `gx.py` `patch`/`build_variant`, `remote/patch_gx.py`, `remote/run_job.sh` (3rd arg = binary) | only when the approved plan has `code_change`; exact-text replacement in a per-experiment copy `/workspace/gx_var/<exp>/` on the GPU instance (stock `/workspace/gx` untouched; path escapes refused); incremental `make` with `PWD` set and `geometry.cu` recompiled (GX_PATH is baked in at compile time from `$PWD`); then a `patched_cbc_check` Cyclone job on the patched binary; `gx_submit(build="patched")`; diff + build status in the registry (`gx_patch`); auditor checks diff and check job. seimei's own `edit` stays off: it would write on the shared EC2 that holds the keys |
+| Reranker | `orchestrator._provision_reranker` | failed boot -> pod destroyed at once, machine blacklisted, one fresh pod tried; second failure -> push "notes reranker unavailable", day runs without notes (12-04: the stuck pod billed 0.81 USD all day) |
+
+Tests 2026-12-05 (nothing on a real GPU):
+- Live tool test: `web_search` (Google CSE, results), `literature_search` (OpenAlex), `write_note` all work. Past use: the
+  reviewer called `web_search` 5 times on 12-02..04, 4 with Google results, 1 query with quoted phrases returned nothing on
+  both backends. Before today the planner had no search tool and no role had `edit` (by design, §8).
+- `patch_gx.py` on a mock GX tree: exact edit applied to the copy only, stock unchanged, `../` refused, ambiguous old_text
+  refused, GX_PATH resolved to the copy. **Not yet run on a real Vast instance with the real GX Makefile**: the first plan with
+  a `code_change` is the real test (watch its `patched_cbc_check`).
+- Tools against FakeGX: patch refused without `code_change`, patched submit refused before a build, build queues the check
+  job, 95-min estimate refused, feedback limit 1 per run.
+- Day control flow with stub loops: cheap loops -> 4 BC + 4 NT; 0.8 USD loops -> BC stops on its share after 3, NT still
+  runs 3; budget exception inside a BC loop -> BC ends, NT runs 4.
+- One real-GLM loop per problem on the fake GPU (isolated state, 0.21 USD of LLM): BC planner planned a nonlinear pilot
+  (s/step, saturation, linked vs periodic at ŝ=0.08) citing F001; NT planner planned a linear delta x shat pre-scan with a
+  fixed delta rule; both used `literature_search` (not `web_search`); reviewers cited real NT/BC papers. Found: the NT plan
+  listed a 15-point scan as ONE run, so the simulator hit the GPU-minute cap after 3 of 17 jobs (PLAN_SPEC now says one entry
+  per GX job); three agents wrote feedback on the same issue (hence the user/Claude-first ordering and the 5-item agent cap).
+
+Caveat: with 120 GPU-min loops a full day can run well past noon JST (worst case ~16 h of jobs); the reranker pod bills
+(uncounted) for the whole day, ~0.15-0.3 USD/h.
+
 ## Sources
 - AI Scientist v2: https://arxiv.org/abs/2504.08066 ; https://github.com/sakanaai/ai-scientist-v2
 - DeepScientist: https://arxiv.org/abs/2509.26603
