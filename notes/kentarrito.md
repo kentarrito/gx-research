@@ -456,11 +456,18 @@ Regarding my instruction, if you have another suggestion, ask me before you modi
 '''
 
 - [x] Extra SSH key for logging in to the EC2 (no root needed)
-    * answered in chat: generate the key pair on your own PC or Android phone (Termux / Termius / ConnectBot), append the .pub line to ~/.ssh/authorized_keys of kentarrito-plasma; no files changed besides this log
+    * answered in chat: generate the key pair on your own PC or Android phone (Termux / Termius / ConnectBot)
+    * phone public key appended to ~/.ssh/authorized_keys (comment kentarrito-phone, SHA256:ti+h7jj4...); old key kept; backup ~/.ssh/authorized_keys.bak.20261204
 '''
 Is it possible for you to make different ssh key for logining in to this instance? If you need root, give me commands to run in root
 '''
 
 '''
 Is there any way to do it on my android phone?
+'''
+
+'''
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMmGG9fLL+qCcXo0FuUX3IQw6xo+DKcgI8cF5msPW8a3
+
+Heres the new public key
 '''
