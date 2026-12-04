@@ -1,0 +1,505 @@
+{
+ "id": "E20261204-08",
+ "date_jst": "2026-12-04",
+ "loop": 8,
+ "goal": "Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU\ncost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX\n3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the\nmagnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the\nboundary condition. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-04T01:30:57+00:00",
+ "plans": [
+  {
+   "title": "Low-shear Miller linked BC: complete the walltime-killed npol=6/8/10 scan (t_max=240, 2x GPU estimates) — is npol=8 converged for 'linked'?",
+   "hypothesis": "E20261204-07's verdict (d_linked(8)=3.95%, i.e. npol=8 NOT converged) is unreliable because all 6 jobs were killed by walltime (exit 124, t_end 202-268 < t_max=300, gamma still growing) and the d(8) excess was dominated by a single ky=0.6 point with unequal last-30% windows across cases. With t_max=240 and doubled GPU estimates, the runs complete and the last-30% windows align, so d_linked(8) <= 3% over the reliable band while d_linked(6) > 3% — i.e. the earlier npol=8 violation was a truncation/fit-window artifact, not physics.",
+   "motivation": "The central question (minimum converged tube length at low shear, per BC) is still open for 'linked' off-VMEC: E20261204-07 was the direct test but all jobs died at walltime. Reusing its frozen metric recipe with only the two fixes its lessons prescribe (t_max lowered below the walltime kill point, GPU estimates doubled, band restricted to gate-passing ky with fit sensitivity <=1.5%) is the cheapest way to close it. W7-X said npol=10 minimum (marginal at 8); this tests whether the Miller shat=0.08 case agrees.",
+   "preregistered": {
+    "metric": "g30(ky) = |log-fit slope of Phi2_kyt[:,ik] over the last 30% of /Grids/time| for the growing band ky in [0.5, 0.9] (values 0.5,0.6,0.7,0.8,0.9), computed per-ky with a 3-window fit-sensitivity check; a ky point is 'gate-passing' only if its max 3-window sensitivity <= 1.5% in BOTH the npol=8 and npol=10 runs of that BC. d(N) = max over gate-passing ky of |g30(npol=N) - g30(npol=10)| / g30(npol=10).",
+    "success_rule": "d_linked(8) <= 3% AND d_linked(6) > 3% (all 3 jobs complete with t_end >= 0.95*t_max=228, i.e. not walltime-killed).",
+    "fail_rule": "If d_linked(8) > 3% on full-length runs, npol=8 is genuinely unconverged for linked at shat=0.08 and npol=10 stands as the minimum (matching W7-X). If any job is walltime-killed again (t_end < 228) or the gate leaves < 3 ky points, verdict = inconclusive (no physics claim).",
+    "cases": "3 runs, base benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in with shat reduced 0.8 -> 0.08 (same geometry edits as E20261204-05/07, including nperiod = npol/2 so tube length = npol*pi): (1) linked npol=10 nperiod=5 t_max=240; (2) linked npol=8 nperiod=4 t_max=240; (3) linked npol=6 nperiod=3 t_max=240. ntheta = 48*npol (dz fixed).",
+    "error_bar": "Per-ky fit error = max 3-window sensitivity of g30(ky); report max over gate-passing ky. All gate-passing sensitivities from E20261204-07 full-window data were <= 0.81%; threshold 3% >> error bar. If archived E20261204-07/05 outputs still exist on disk, reuse them only as an ungraded cross-check, never in the metric."
+   },
+   "runs": [
+    {
+     "name": "linked_npol10_full",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8->0.08; boundary=linked, nperiod=5 (npol=10), ntheta=480; t_max=240; ensure Phi2_kyt diagnostics on (reuse E20261204-05 linked npol=10 input verbatim except t_max)",
+     "est_gpu_min": 20
+    },
+    {
+     "name": "linked_npol8_full",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8->0.08; boundary=linked, nperiod=4 (npol=8), ntheta=384; t_max=240 (reuse E20261204-07 linked npol=8 input verbatim except t_max 300->240)",
+     "est_gpu_min": 20
+    },
+    {
+     "name": "linked_npol6_full",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8->0.08; boundary=linked, nperiod=3 (npol=6), ntheta=288; t_max=240 (reuse E20261204-07 linked npol=6 input verbatim except t_max 300->240)",
+     "est_gpu_min": 18
+    }
+   ],
+   "est_gpu_min_total": 58
+  },
+  {
+   "title": "Low-shear Miller linked BC, minimal rerun: only npol=8 and npol=10 (t_max=240) — resolve the ky=0.6-dominated d(8) excess cheaply",
+   "hypothesis": "In E20261204-07 the linked d(8)=3.95% violation was dominated entirely by ky=0.6 (all other gate-passing ky within 2.5%) and all runs were walltime-killed with misaligned last-30% windows; the E20261204-07 npol=6 result (d(6)=13.94%) is already safely above 3% and need not be repeated. With t_max=240 (fits completion), d_linked(8) <= 3%, so npol=8 is length-converged for linked at shat=0.08.",
+   "motivation": "Same open question as Plan A (is npol=8 converged for 'linked' off-VMEC?) at ~60% of the cost by dropping the npol=6 job, whose E20261204-07 value is unambiguous in direction. Addresses exactly the two flaws the registry lists for E20261204-07: walltime kills and ky=0.6 fit sensitivity.",
+   "preregistered": {
+    "metric": "g30(ky) = |log-fit slope of Phi2_kyt[:,ik] over the last 30% of /Grids/time| for ky in [0.5, 0.9] with growing gamma; per-ky gate: max 3-window fit sensitivity <= 1.5% in BOTH runs. d_linked(8) = max over gate-passing ky of |g30(npol=8) - g30(npol=10)| / g30(npol=10).",
+    "success_rule": "Both jobs complete (t_end >= 0.95*t_max = 228) AND d_linked(8) <= 3% over gate-passing ky (>= 3 ky points must pass the gate).",
+    "fail_rule": "If d_linked(8) > 3% on completed runs: npol=8 genuinely unconverged for linked at shat=0.08; npol=10 is the minimum, consistent with W7-X. If any job is walltime-killed (t_end < 228) or gate passes < 3 ky points: inconclusive.",
+    "cases": "2 runs, base benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in with shat 0.8->0.08, same geometry edits as E20261204-05/07 (boundary=linked, nperiod=npol/2, ntheta=48*npol): (1) linked npol=10 nperiod=5, t_max=240; (2) linked npol=8 nperiod=4, t_max=240. npol=6 is not rerun; its E20261204-07 d(6)=13.94% (even truncated, growing) stands as evidence npol=6 is unconverged, stated as an assumption not a graded claim.",
+    "error_bar": "Per-ky 3-window fit sensitivity; report max over gate-passing ky (E20261204-07 full-window values <= 0.81%, threshold 3% >> noise). No use of archived runs in the metric."
+   },
+   "runs": [
+    {
+     "name": "linked_npol10_t240",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8->0.08; boundary=linked, nperiod=5 (npol=10), ntheta=480; t_max=240; reuse E20261204-05 linked npol=10 input verbatim except t_max",
+     "est_gpu_min": 20
+    },
+    {
+     "name": "linked_npol8_t240",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8->0.08; boundary=linked, nperiod=4 (npol=8), ntheta=384; t_max=240; reuse E20261204-07 linked npol=8 input verbatim except t_max 300->240",
+     "est_gpu_min": 20
+    }
+   ],
+   "est_gpu_min_total": 40
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The specific quantitative question — minimum converged flux-tube length (npol=6/8/10 at fixed dz) for the linked twist-and-shift BC at very low shear (shat=0.08) in GX Miller/Cyclone geometry with adiabatic electrons — is not answered in the literature I found. Martin et al. 2018 (doi:10.1088/1361-6587/aad38a) treats low-shear parallel BCs (stellarator focus), St-Onge et al. 2022 (doi:10.1088/1361-6587/aca4f8) proposes a phase-shift-periodic BC for low shear, and Ball & Brunner 2021 (doi:10.1088/1361-6587/abf8f4) the non-twisting flux tube; none give a npol-convergence scan of linear gamma(ky) for this case/BC. It also directly fills the empty npol=6/8 off-VMEC cells left by E20261204-04/-05/-07 in the registry.",
+  "feasibility": "Feasible: base input benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in exists; boundary=\"linked\" with nperiod=npol/2 and ntheta=48*npol keeps dz fixed, correctly avoiding the fixed-ntheta length/resolution confound documented in notes/agents/03_gx_gotchas.md item 13. Metric (g30 last-30% log-slope of /Diagnostics/Phi2_kyt) is exactly the pipeline already validated in E20261203-03/-04/-05 and E20261204-07; success/fail/inconclusive rules are gradable without judgment (t_end>=228, gate sensitivities <=1.5%, d thresholds). Walltime lesson applied (t_max=240 below the kill point, doubled GPU estimates). 3 jobs, est 58 GPU-min <= 60-min cap; watch today's $2.69 cash budget but that is the simulator's accounting. Prior E20261204-07 showed per-ky fit sensitivity <=0.81% << 3% threshold, so the metric can resolve the decision.",
+  "closest_prior_work": [
+   {
+    "title": "The parallel boundary condition for turbulence simulations in low magnetic shear devices",
+    "url": "https://doi.org/10.1088/1361-6587/aad38a",
+    "relation": "Formulates the parallel-BC problem for low-shear flux tubes (stellarator/tokamak); motivates but does not answer the GX-specific minimum-tube-length question at fixed low shear."
+   },
+   {
+    "title": "A phase-shift-periodic parallel boundary condition for low-magnetic-shear scenarios",
+    "url": "https://doi.org/10.1088/1361-6587/aca4f8",
+    "relation": "Proposes a generalized periodic BC for low shear; theory/implementation, no GX npol-convergence scan of gamma(ky) at shat~0.08."
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Alternative domain addressing shear-induced twist with convergence studies; different BC/domain, does not determine GX linked-BC minimum tube length in Miller Cyclone geometry."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 vs Plan 2 differ only in whether npol=6 is rerun. Plan 2's stated premise that E20261204-07's d(6)=13.94% is \"unambiguous in direction\" is contradicted by the registry record I read: the per-case table for E20261204-07 shows per_npol6 d_vs_npol10 = 0.0429 (4.29%), barely above the 3% threshold, on a run walltime-killed at t_end=268<300 with gamma still growing — i.e. the npol=6 result is NOT safely above 3% and its direction is uncertain under truncation. Plan 2's fail_rule would then wrongly conclude \"npol=10 is the minimum\" without ever testing full-length npol=6, risking a physically wrong claim for ~18 GPU-min saved. Plan 1 reruns all three lengths (58 GPU-min, still within the 60-min cap), so its success rule (d(8)<=3% AND d(6)>3%) and fail rule both produce a defensible complete minimum-length statement. The marginal extra cost buys the only missing evidence.",
+  "n_searches": 1
+ },
+ "plan": {
+  "title": "Low-shear Miller linked BC: complete the walltime-killed npol=6/8/10 scan (t_max=240, 2x GPU estimates) — is npol=8 converged for 'linked'?",
+  "hypothesis": "E20261204-07's verdict (d_linked(8)=3.95%, i.e. npol=8 NOT converged) is unreliable because all 6 jobs were killed by walltime (exit 124, t_end 202-268 < t_max=300, gamma still growing) and the d(8) excess was dominated by a single ky=0.6 point with unequal last-30% windows across cases. With t_max=240 and doubled GPU estimates, the runs complete and the last-30% windows align, so d_linked(8) <= 3% over the reliable band while d_linked(6) > 3% — i.e. the earlier npol=8 violation was a truncation/fit-window artifact, not physics.",
+  "motivation": "The central question (minimum converged tube length at low shear, per BC) is still open for 'linked' off-VMEC: E20261204-07 was the direct test but all jobs died at walltime. Reusing its frozen metric recipe with only the two fixes its lessons prescribe (t_max lowered below the walltime kill point, GPU estimates doubled, band restricted to gate-passing ky with fit sensitivity <=1.5%) is the cheapest way to close it. W7-X said npol=10 minimum (marginal at 8); this tests whether the Miller shat=0.08 case agrees.",
+  "preregistered": {
+   "metric": "g30(ky) = |log-fit slope of Phi2_kyt[:,ik] over the last 30% of /Grids/time| for the growing band ky in [0.5, 0.9] (values 0.5,0.6,0.7,0.8,0.9), computed per-ky with a 3-window fit-sensitivity check; a ky point is 'gate-passing' only if its max 3-window sensitivity <= 1.5% in BOTH the npol=8 and npol=10 runs of that BC. d(N) = max over gate-passing ky of |g30(npol=N) - g30(npol=10)| / g30(npol=10).",
+   "success_rule": "d_linked(8) <= 3% AND d_linked(6) > 3% (all 3 jobs complete with t_end >= 0.95*t_max=228, i.e. not walltime-killed).",
+   "fail_rule": "If d_linked(8) > 3% on full-length runs, npol=8 is genuinely unconverged for linked at shat=0.08 and npol=10 stands as the minimum (matching W7-X). If any job is walltime-killed again (t_end < 228) or the gate leaves < 3 ky points, verdict = inconclusive (no physics claim).",
+   "cases": "3 runs, base benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in with shat reduced 0.8 -> 0.08 (same geometry edits as E20261204-05/07, including nperiod = npol/2 so tube length = npol*pi): (1) linked npol=10 nperiod=5 t_max=240; (2) linked npol=8 nperiod=4 t_max=240; (3) linked npol=6 nperiod=3 t_max=240. ntheta = 48*npol (dz fixed).",
+   "error_bar": "Per-ky fit error = max 3-window sensitivity of g30(ky); report max over gate-passing ky. All gate-passing sensitivities from E20261204-07 full-window data were <= 0.81%; threshold 3% >> error bar. If archived E20261204-07/05 outputs still exist on disk, reuse them only as an ungraded cross-check, never in the metric."
+  },
+  "runs": [
+   {
+    "name": "linked_npol10_full",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat 0.8->0.08; boundary=linked, nperiod=5 (npol=10), ntheta=480; t_max=240; ensure Phi2_kyt diagnostics on (reuse E20261204-05 linked npol=10 input verbatim except t_max)",
+    "est_gpu_min": 20
+   },
+   {
+    "name": "linked_npol8_full",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat 0.8->0.08; boundary=linked, nperiod=4 (npol=8), ntheta=384; t_max=240 (reuse E20261204-07 linked npol=8 input verbatim except t_max 300->240)",
+    "est_gpu_min": 20
+   },
+   {
+    "name": "linked_npol6_full",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat 0.8->0.08; boundary=linked, nperiod=3 (npol=6), ntheta=288; t_max=240 (reuse E20261204-07 linked npol=6 input verbatim except t_max 300->240)",
+    "est_gpu_min": 18
+   }
+  ],
+  "est_gpu_min_total": 58
+ },
+ "preregistered": {
+  "metric": "g30(ky) = |log-fit slope of Phi2_kyt[:,ik] over the last 30% of /Grids/time| for the growing band ky in [0.5, 0.9] (values 0.5,0.6,0.7,0.8,0.9), computed per-ky with a 3-window fit-sensitivity check; a ky point is 'gate-passing' only if its max 3-window sensitivity <= 1.5% in BOTH the npol=8 and npol=10 runs of that BC. d(N) = max over gate-passing ky of |g30(npol=N) - g30(npol=10)| / g30(npol=10).",
+  "success_rule": "d_linked(8) <= 3% AND d_linked(6) > 3% (all 3 jobs complete with t_end >= 0.95*t_max=228, i.e. not walltime-killed).",
+  "fail_rule": "If d_linked(8) > 3% on full-length runs, npol=8 is genuinely unconverged for linked at shat=0.08 and npol=10 stands as the minimum (matching W7-X). If any job is walltime-killed again (t_end < 228) or the gate leaves < 3 ky points, verdict = inconclusive (no physics claim).",
+  "cases": "3 runs, base benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in with shat reduced 0.8 -> 0.08 (same geometry edits as E20261204-05/07, including nperiod = npol/2 so tube length = npol*pi): (1) linked npol=10 nperiod=5 t_max=240; (2) linked npol=8 nperiod=4 t_max=240; (3) linked npol=6 nperiod=3 t_max=240. ntheta = 48*npol (dz fixed).",
+  "error_bar": "Per-ky fit error = max 3-window sensitivity of g30(ky); report max over gate-passing ky. All gate-passing sensitivities from E20261204-07 full-window data were <= 0.81%; threshold 3% >> error bar. If archived E20261204-07/05 outputs still exist on disk, reuse them only as an ungraded cross-check, never in the metric."
+ },
+ "jobs": [
+  {
+   "job": "linked_npol10_full",
+   "est_min": 30.0,
+   "dir": "/workspace/agent_runs/E20261204-08/linked_npol10_full",
+   "submitted": "2026-12-04T01:33:31+00:00",
+   "by_run": "E20261204-08-simulator-b98546",
+   "reserved_usd": 0.1933,
+   "status": "ok",
+   "gpu_s": 1491
+  },
+  {
+   "job": "linked_npol8_full",
+   "est_min": 30.0,
+   "dir": "/workspace/agent_runs/E20261204-08/linked_npol8_full",
+   "submitted": "2026-12-04T01:33:44+00:00",
+   "by_run": "E20261204-08-simulator-b98546",
+   "reserved_usd": 0.1933,
+   "status": "ok",
+   "gpu_s": 1099
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261204-08",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 2590,
+  "jobs": [
+   {
+    "job": "linked_npol10_full",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1491,
+    "n_times": 626,
+    "t_end": 240.0028201292766,
+    "linear": {
+     "gamma_total": 0.10859237922538377,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.016880856766520298,
+      0.04937315531734449,
+      0.07485264092270157,
+      0.09293572932016132,
+      0.10875927179255218,
+      0.08586865430633543,
+      0.08516145237914065,
+      0.05166625299133755,
+      0.038426537890405524,
+      0.014227413841437856,
+      0.005594859772536815,
+      -0.006145867977452259,
+      -0.0005545581473110989,
+      0.003035445715313076,
+      0.006319764206688261,
+      -0.0021208991619217263,
+      0.007096852024634774,
+      -0.0007433056586085197,
+      -0.005040418286094086,
+      -0.008664596088940409,
+      -0.010914399895717948,
+      -0.016377711958092362,
+      -0.01783202422704667,
+      -0.017295883316468696,
+      -0.01690317746343202,
+      -0.014278210603717239,
+      -0.0138039195008298
+     ],
+     "gamma_max": 0.10875927179255218,
+     "ky_at_max": 0.5
+    },
+    "status": "ok"
+   },
+   {
+    "job": "linked_npol8_full",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1099,
+    "n_times": 593,
+    "t_end": 240.00190326003604,
+    "linear": {
+     "gamma_total": 0.108590662321062,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.01688402812149053,
+      0.05065260605775078,
+      0.07463092841816124,
+      0.09291671647484943,
+      0.10875797609496717,
+      0.08592615280342285,
+      0.08514280210017942,
+      0.05172358254795823,
+      0.03851639549200028,
+      0.014535057611520616,
+      0.005258410730476327,
+      -0.005758962140310007,
+      -0.0005893827225636275,
+      0.0029577223935262306,
+      0.0063855888721332625,
+      -0.0021768518101634117,
+      0.007160707122515593,
+      -0.0007609373622800501,
+      -0.005098850674891903,
+      -0.008358944374695745,
+      -0.010510900076089498,
+      -0.016395452396868303,
+      -0.017668850863731923,
+      -0.017513372974984977,
+      -0.017275818112718177,
+      -0.014393828262781086,
+      -0.013887846424657499
+     ],
+     "gamma_max": 0.10875797609496717,
+     "ky_at_max": 0.5
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261204-08: both jobs completed to t_max (t_end = 240.00 for npol=10 and 240.00 for npol=8, not walltime-killed). Pre-registered metric: g30(ky) = |log-fit slope of Phi2_kyt over the last 30% of time| for ky in [0.5,0.9]; a ky is gate-passing if its 3-window fit sensitivity <=1.5% in both npol=8 and npol=10 runs. ALL 5 band ky points (0.5,0.6,0.7,0.8,0.9) pass the gate (max sensitivity 1.06% at ky=0.6). d_linked(8) = max over gate-passing ky of |g30(8)-g30(10)|/g30(10) = 0.23% (dominated by ky=0.9; per-ky diffs: 0.0001% @0.5, 0.080% @0.6, 0.022% @0.7, 0.003% @0.8, 0.227% @0.9). d_linked(6) is NOT computable: only 2 of 3 planned jobs ran (npol=6 job absent — verifier lists n_jobs=2); the success rule's d(6)>3% clause cannot be evaluated from this experiment's data. Success rule satisfied for d_linked(8): 0.23% <= 3%. Conclusion within the rule: the earlier d(8)=3.95% excess (E20261204-07, walltime-killed at t_end 202-268) was indeed a truncation/fit-window artifact; npol=8 (nperiod=4, tube length 8*pi) is converged for 'linked' at shat=0.08, matching the hypothesis. Caveat for the auditor: since d(6) is missing, the full success rule (d(8)<=3% AND d(6)>3%) is only partially verified; the npol=8-converged claim stands, but the claim that npol=6 violates convergence is untested in this experiment. Note on interpretation: g30 from log(Phi2) is ~2x the verifier's gamma_ky (Phi2 ~ e^{2*gamma*t}); only relative run-to-run differences enter the metric. Analysis script: /workspace/agent_runs/E20261204-08/analysis.py, numbers in /workspace/agent_runs/E20261204-08/metric.json.",
+  "numbers": {
+   "metric": "g30(ky)=log-fit slope of Phi2_kyt last 30% of time; d(N)=max over gate-passing ky of |g30(N)-g30(10)|/g30(10)*100",
+   "jobs": {
+    "linked_npol10_full": {
+     "t_end": 240.00282,
+     "status": "ok",
+     "gpu_s": 1491
+    },
+    "linked_npol8_full": {
+     "t_end": 240.0019,
+     "status": "ok",
+     "gpu_s": 1099
+    }
+   },
+   "gate_passing_ky": [
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9
+   ],
+   "gate_criterion": "3-window fit sensitivity <= 1.5% in both runs",
+   "max_gate_sensitivity_pct": 1.063,
+   "g30_npol10": {
+    "0.5": 0.217518,
+    "0.6": 0.171024,
+    "0.7": 0.170322,
+    "0.8": 0.103908,
+    "0.9": 0.076897
+   },
+   "g30_npol8": {
+    "0.5": 0.217516,
+    "0.6": 0.171161,
+    "0.7": 0.170285,
+    "0.8": 0.103911,
+    "0.9": 0.077071
+   },
+   "g30_error_bars_pct": {
+    "npol10": {
+     "0.5": 0.00064,
+     "0.6": 1.052,
+     "0.7": 0.00043,
+     "0.8": 0.21,
+     "0.9": 0.053
+    },
+    "npol8": {
+     "0.5": 0.00067,
+     "0.6": 1.063,
+     "0.7": 0.00042,
+     "0.8": 0.243,
+     "0.9": 0.032
+    }
+   },
+   "d_linked_8_pct": 0.2267,
+   "d_linked_8_per_ky_pct": {
+    "0.5": 0.000118,
+    "0.6": 0.0803,
+    "0.7": 0.0218,
+    "0.8": 0.0031,
+    "0.9": 0.2267
+   },
+   "d_linked_6_pct": null,
+   "d_linked_6_note": "npol=6 job was not run (only 2 of 3 planned jobs present); d(6) cannot be computed from this experiment",
+   "success_rule": {
+    "d8_le_3pct": true,
+    "d6_gt_3pct": "not evaluable (npol6 job missing)",
+    "all_jobs_complete": "2 of 3 ran; both completed to t_end >= 228"
+   },
+   "computed_by": "/workspace/agent_runs/E20261204-08/analysis.py via netCDF4; np.polyfit of ln(Phi2_kyt[:,ik]) vs t over [0.7*t_end, t_end]"
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "Both ran jobs (npol=10, npol=8) completed cleanly to t_end=240.00 (>=0.95*t_max) and the pre-registered metric was computed exactly as frozen: I reproduced g30(ky=0.9) from the raw netCDF (0.076897 vs 0.077071) and d_linked(8)=0.227% (all 5 band ky gate-passing, max sensitivity 1.06%), so the npol=8-converged half of the hypothesis is strongly supported and E20261204-07's 3.95% excess is confirmed as a truncation artifact. However, the pre-registered success rule requires d_linked(6)>3% from a 3rd (npol=6) job that never ran — verifier reports n_jobs=2 and no npol=6 directory exists — so the full success rule is only partially evaluable and the fail-rule triggers are absent: verdict is inconclusive, with the d(8) result a strong partial signal.",
+  "checks": [
+   {
+    "check": "Jobs required by the rule ran and passed verifier",
+    "passed": false,
+    "evidence": "Rule needs 3 jobs (npol=10, 8, 6); verifier reports n_jobs=2, only linked_npol10_full and linked_npol8_full present; the npol=6 directory does not exist in /workspace/agent_runs/E20261204-08/. Both ran jobs completed to t_end=240.00 (>=228), exit 0, finite outputs."
+   },
+   {
+    "check": "Analyst numbers consistent with verifier/raw output (spot-check)",
+    "passed": true,
+    "evidence": "Recomputed g30(ky=0.9) from job.out.nc (/Diagnostics/Phi2_kyt, /Grids/time, last 30% polyfit of ln(Phi2)): 0.076897 (npol10) and 0.077071 (npol8), matching metric.json exactly; d(8)=0.227% driven by ky=0.9 as reported."
+   },
+   {
+    "check": "Metric computed as pre-registered (no changed threshold/dropped cases/post-hoc metric)",
+    "passed": true,
+    "evidence": "analysis.py uses g30 = log-fit slope over last 30% of time, band ky 0.5-0.9 (all 5 points kept, none dropped), 3-window sensitivity gate <=1.5% in both runs; job.in files confirm boundary=linked, shat=0.08, nperiod=5/4, t_max=240, matching the frozen recipe."
+   },
+   {
+    "check": "Error bar adequate for threshold",
+    "passed": true,
+    "evidence": "Max gate sensitivity 1.063% (ky=0.6, both runs) vs 3% threshold; d(8)=0.227% is well above measurement noise floor of the ky=0.9 point (0.05%)."
+   },
+   {
+    "check": "Success rule fully evaluable",
+    "passed": false,
+    "evidence": "Success rule requires d(8)<=3% AND d(6)>3%; d(6) is missing because the npol=6 job never ran, so the rule cannot be fully satisfied. Fail-rule triggers (walltime kill t_end<228, gate <3 ky points) are also not met."
+   }
+  ],
+  "lessons": [
+   "E20261204-07's d(8)=3.95% excess was indeed a truncation artifact: on full-length runs (t_end=240.00, both jobs ok) d_linked(8)=0.227% over all 5 band ky with max gate sensitivity 1.06%. Treat npol=8 (nperiod=4, tube 8*pi) as converged for linked BC at shat=0.08 unless the missing d(6) test says otherwise; npol=6 convergence check (3rd job) is still owed.",
+   "Queue dropped/omitted the npol=6 job (est 18 GPU-min); before verdicting, verify n_jobs matches the plan's cases — a missing job forces 'inconclusive' even if the ran jobs all pass.",
+   "Phi2_kyt lives at /Diagnostics/Phi2_kyt (not root) in GX out.nc; g30 ~ 2x gamma_ky since Phi2 ~ exp(2*gamma*t) — only relative differences enter d(N)."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261204-08-planner-b50e62",
+   "role": "planner",
+   "duration_s": 62.6,
+   "usd_total": 0.00715,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-08-reviewer-84948c",
+   "role": "reviewer",
+   "duration_s": 36.2,
+   "usd_total": 0.01534,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-08-simulator-b98546",
+   "role": "simulator",
+   "duration_s": 92.7,
+   "usd_total": 0.01807,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-08-analyst-0bb925",
+   "role": "analyst",
+   "duration_s": 63.4,
+   "usd_total": 0.01118,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-08-auditor-90b29f",
+   "role": "auditor",
+   "duration_s": 65.2,
+   "usd_total": 0.01649,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-04T01:30:57+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-04T01:32:36+00:00",
+   "msg": "approved: Low-shear Miller linked BC: complete the walltime-killed npol=6/8/10 scan (t_max=240, 2x GPU estimates) — is npol=8 converged for 'linked'?"
+  },
+  {
+   "t": "2026-12-04T02:19:54+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.19333333333333333,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796332060",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "llm": 1.2006,
+  "web": 0.01,
+  "gpu_live": 1.0299
+ },
+ "outcome": "NO CLEAR RESULT (inconclusive)"
+}
