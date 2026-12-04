@@ -1,0 +1,944 @@
+{
+ "id": "E20261204-07",
+ "date_jst": "2026-12-04",
+ "loop": 7,
+ "goal": "Question (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU\ncost? Today's scope: LINEAR runs with adiabatic electrons only, at most 60 GPU-minutes per experiment on one RTX\n3090-class GPU. Start from inputs shipped with GX (/workspace/gx/benchmarks, e.g. the Cyclone base case with the\nmagnetic shear reduced, or the W7-X VMEC case) and measure how gamma(ky) and its convergence in tube length depend on the\nboundary condition. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-03T23:40:41+00:00",
+ "plans": [
+  {
+   "title": "Low-shear Miller (shat=0.08): linked & periodic length scan npol=6,8,10 at t_max=300 — minimum converged tube length off-VMEC",
+   "hypothesis": "At shat=0.08 in the Miller/Cyclone geometry, both 'linked' and 'periodic' BCs are length-converged at npol=8 (d(8) <= 3% vs npol=10 at each BC), but npol=6 is not (d(6) > 3%), mirroring W7-X where npol=8 was marginal (periodic d(8)=3.15%) and fix-aspect converged at npol=8. If supported, npol=8 (ntheta=384, dz fixed) is the minimum accurate linear tube length at low shear off-VMEC; if d(8)>3% the minimum is npol=10.",
+   "motivation": "The W7-X BC/length matrix is complete (npol=10 reference for all BCs; exact-periodic biased at band edge; fix-aspect and cd candidates at npol=8). E20261204-04/-05 established off-VMEC only that npol=4 is unconverged (d 6.7-31%) and npol=10 is BC-independent (1e-4) at shat=0.08; the npol=6/8 cells are empty, so the minimum cheap length off-VMEC is unknown. This experiment fills them with a self-contained scan (no reliance on archived .out.nc, per E20261204-06 lesson), at t_max=300 so the last-30% fit resolves below 1.5% (E20261204-05 fix), and restricts to ky in [0.5,0.9] since ky>=1.0 is near-marginal at low shear.",
+   "preregistered": {
+    "metric": "g30(ky) = slope of polyfit of ln(Phi2_kyt[:,0,ik,0]) over the last 30% of /Grids/time, from job.out.nc; d(n) = max over gate-passing ky in [0.5,0.9] of |gamma_n(ky) - gamma_npol10(ky)| / gamma_npol10(ky), computed separately for linked and periodic. Gate: a ky point passes only if its 3-window fit sensitivity (max |g30 - g| over windows [last 20%, last 30%, last 40%]) <= 1.5%; if fewer than 3 ky points pass the gate, verdict is inconclusive.",
+    "success_rule": "Hypothesis supported iff d_linked(8) <= 3% AND d_periodic(8) <= 3% AND (d_linked(6) > 3% OR d_periodic(6) > 3%).",
+    "fail_rule": "If any d(8) > 3%, npol=8 is not converged off-VMEC; report the smallest converged npol found and treat npol=10 as minimum (matches W7-X). If d(6) <= 3% for both BCs, npol=6 suffices — even better for cost.",
+    "cases": "6 linear runs, all from benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in with shat 0.8 -> 0.08, t_max 150 -> 300, fields=false, moments=false (avoid .big.nc), ntheta = 48*npol (dz fixed), nperiod/npol set so tube length = npol/10 of reference: {linked, periodic} x npol in {6, 8, 10} (npol via nperiod scaling as in E20261204-04/-05).",
+    "error_bar": "Per-ky fit error from 3-window sensitivity; d is dominated by the max over gate-passing ky, all with sensitivity <= 1.5%, so the 3% threshold is resolvable."
+   },
+   "runs": [
+    {
+     "name": "miller_linked_npol6_t300",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08, t_max=300, fields=false, moments=false, boundary=linked, nperiod/npol for npol=6, ntheta=288",
+     "est_gpu_min": 6
+    },
+    {
+     "name": "miller_linked_npol8_t300",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08, t_max=300, fields=false, moments=false, boundary=linked, npol=8, ntheta=384",
+     "est_gpu_min": 8
+    },
+    {
+     "name": "miller_linked_npol10_t300",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08, t_max=300, fields=false, moments=false, boundary=linked, npol=10, ntheta=480",
+     "est_gpu_min": 10
+    },
+    {
+     "name": "miller_per_npol6_t300",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "same as miller_linked_npol6_t300 but boundary=periodic",
+     "est_gpu_min": 6
+    },
+    {
+     "name": "miller_per_npol8_t300",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "same as miller_linked_npol8_t300 but boundary=periodic",
+     "est_gpu_min": 8
+    },
+    {
+     "name": "miller_per_npol10_t300",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "same as miller_linked_npol10_t300 but boundary=periodic",
+     "est_gpu_min": 10
+    }
+   ],
+   "est_gpu_min_total": 48
+  },
+  {
+   "title": "Low-shear Miller (shat=0.08): does exact-periodic's W7-X band-edge bias reproduce off-VMEC? linked vs periodic npol=10 already shown equal — instead test cheaper dz via npol scan at fixed ntheta=480",
+   "hypothesis": "At shat=0.08 off-VMEC, holding ntheta=480 fixed while shortening the tube (npol=10 -> 6, so dz coarsens by the same factor) degrades gamma at ky in [0.5,0.9] by more than 3% for the linked BC, i.e. the low-shear band edge needs the full parallel resolution; equivalently, a tube with npol<10 at ntheta=480 is not an acceptable cost cut despite matching the W7-X finding that npol=10 (ntheta=480) is the reference.",
+   "motivation": "Alternative cost lever not yet tested off-VMEC: W7-X scans all held dz fixed (ntheta=48*npol). If instead dz is the binding constraint, a shorter tube at fixed resolution would be cheap and accurate; if it fails, the npol>=10 at dz-fixed conclusion is confirmed as a genuine length (not resolution) requirement. This reuses the E20261204-05 validated npol=10 t_max=300 runs as self-consistent references only if they still exist on disk (checked first per E20261204-06 lesson); otherwise this plan includes its own npol=10 reference.",
+   "preregistered": {
+    "metric": "g30(ky) = last-30% log-fit of Phi2_kyt[:,0,ik,0] from job.out.nc; d(n) = max over gate-passing ky in [0.5,0.9] of |gamma(ntheta=480, npol=n) - gamma(npol=10 reference)| / gamma_ref. Gate: 3-window sensitivity <= 1.5%; fewer than 3 passing ky points => inconclusive. Pre-check gate: reference .out.nc files must exist on disk before queuing new jobs; if absent, run the npol=10 linked reference as an extra job (listed).",
+    "success_rule": "Hypothesis supported iff d(6) > 3% (dz coarsening at short tube is the error source) AND the dz-check job (npol=6, ntheta=288, dz fixed) shows a systematically different residual pattern from the ntheta=480 npol=6 job (|d6_fixed_dz - d6_coarse_dz| > 1.5% at the worst ky), separating length from resolution.",
+    "fail_rule": "If d(6, ntheta=480) <= 3%, a cheaper short tube at full z-resolution is accurate off-VMEC — adopt it and check whether it also works on W7-X. If the dz-check and coarse-dz residuals are indistinguishable (<=1.5% difference), length and resolution cannot be separated with this design and the npol=8 dz-fixed scan (plan A) remains the cleaner path.",
+    "cases": "3-4 linear runs from benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in, shat=0.08, t_max=300, fields=false, moments=false, boundary=linked: (1) npol=6, ntheta=480 (coarse dz, short tube); (2) npol=6, ntheta=288 (dz fixed, from E20261204-05 archived npol=10 reference); (3, only if archived reference missing) npol=10, ntheta=480 reference.",
+    "error_bar": "Per-ky 3-window fit sensitivity, all gate-passing points <= 1.5%, so the 3% threshold is resolvable."
+   },
+   "runs": [
+    {
+     "name": "miller_linked_npol6_nth480_t300",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08, t_max=300, fields=false, moments=false, boundary=linked, npol=6, ntheta=480 (dz 1.67x coarser than reference)",
+     "est_gpu_min": 8
+    },
+    {
+     "name": "miller_linked_npol6_nth288_t300",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08, t_max=300, fields=false, moments=false, boundary=linked, npol=6, ntheta=288 (dz fixed)",
+     "est_gpu_min": 6
+    },
+    {
+     "name": "miller_linked_npol10_nth480_t300",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "ONLY if E20261204-05 npol=10 linked .out.nc is absent from disk: shat=0.08, t_max=300, fields=false, moments=false, boundary=linked, npol=10, ntheta=480 reference",
+     "est_gpu_min": 10
+    }
+   ],
+   "est_gpu_min_total": 24
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Novel within this study and not answered in the literature found: prior work on flux-tube domain/length convergence (Ball & Brunner non-twisting flux tube; Sánchez et al. domain comparison in stellarators) addresses different domain choices/codes and does not establish, for GX's linked vs periodic BC options at shat=0.08 Miller geometry, the minimum converged tube length. Registry shows npol=6/8 cells empty off-VMEC (only npol=4 unconverged at 7.5-88% and npol=10 BC-independent to 1e-4), and the W7-X result (npol=8 marginal at 3.15-4.46%) is geometry-specific, so the hypothesis is genuinely open and the pre-registered rule grades both outcomes cleanly.",
+  "feasibility": "Feasible. Base input benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in exists with all needed keys (shat, t_max, boundary=\"linked\", fields/moments). The exact recipe (shat 0.8->0.08, nperiod scaling for npol, ntheta=48*npol, t_max=300, last-30% Phi2_kyt fit, 3-window sensitivity gate) was already validated in E20261204-04/-05 with 4/4 and 2/2 verifier passes and a deterministic, re-runnable analysis pipeline (E20261203-03 lesson). ntheta=48*npol correctly holds dz fixed, avoiding the length/resolution confound of gotcha #13 (E20261202-04). Excluding ky>=1.0 avoids the marginal, fit-sensitive points that forced E20261204-04's inconclusive verdict. Cost 48 GPU-min is well within the 60 GPU-min cap and budget (3.27 USD left, ~19 GPU-min/day spent previously). Verdict is gradable without judgment: d(n) per BC vs npol=10, gate-passing ky only, pre-registered success and fail rules cover all outcomes including 'npol=6 suffices'.",
+  "closest_prior_work": [
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "studies how magnetic shear/twist affects flux-tube domain convergence in local gyrokinetics; does not scan GX boundary options or a shat=0.08 Miller tube-length minimum"
+   },
+   {
+    "title": "Gyrokinetic simulations in stellarators using different computational domains",
+    "url": "https://doi.org/10.1088/1741-4326/ac2a87",
+    "relation": "compares flux-tube vs full-flux-surface vs global domains for linear ITG (adiabatic electrons) in stellarators; different question (domain type, not parallel BC/length minimum in GX)"
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "the code used; documents BC options but does not establish a low-shear minimum converged tube length"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 directly fills the empty npol=6/8 convergence cells for both linked and periodic BCs with a self-contained, archive-independent scan — the central question of the research goal (minimum cheap accurate tube length off-VMEC), and it is a prerequisite: its npol=6 ntheta=288 run is exactly Plan 2's dz-fixed case, so Plan 1 makes Plan 2 partially redundant. Plan 2's title/confusion (mentions exact-periodic bias, which is a VMEC-only BC per the shipped W7-X input and E20261203-03) and its separation criterion (|d6_fixed_dz - d6_coarse_dz|>1.5% 'at the worst ky') are judgment-prone and weaker than Plan 1's clean max-over-gate-passing-ky metric; its fail_rule itself concedes the design may not separate length from resolution. Plan 1's confounder control (dz fixed via ntheta=48*npol) and ky band restriction are cleaner. Recommend Plan 2 be re-planned later building on Plan 1's results.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "Low-shear Miller (shat=0.08): linked & periodic length scan npol=6,8,10 at t_max=300 — minimum converged tube length off-VMEC",
+  "hypothesis": "At shat=0.08 in the Miller/Cyclone geometry, both 'linked' and 'periodic' BCs are length-converged at npol=8 (d(8) <= 3% vs npol=10 at each BC), but npol=6 is not (d(6) > 3%), mirroring W7-X where npol=8 was marginal (periodic d(8)=3.15%) and fix-aspect converged at npol=8. If supported, npol=8 (ntheta=384, dz fixed) is the minimum accurate linear tube length at low shear off-VMEC; if d(8)>3% the minimum is npol=10.",
+  "motivation": "The W7-X BC/length matrix is complete (npol=10 reference for all BCs; exact-periodic biased at band edge; fix-aspect and cd candidates at npol=8). E20261204-04/-05 established off-VMEC only that npol=4 is unconverged (d 6.7-31%) and npol=10 is BC-independent (1e-4) at shat=0.08; the npol=6/8 cells are empty, so the minimum cheap length off-VMEC is unknown. This experiment fills them with a self-contained scan (no reliance on archived .out.nc, per E20261204-06 lesson), at t_max=300 so the last-30% fit resolves below 1.5% (E20261204-05 fix), and restricts to ky in [0.5,0.9] since ky>=1.0 is near-marginal at low shear.",
+  "preregistered": {
+   "metric": "g30(ky) = slope of polyfit of ln(Phi2_kyt[:,0,ik,0]) over the last 30% of /Grids/time, from job.out.nc; d(n) = max over gate-passing ky in [0.5,0.9] of |gamma_n(ky) - gamma_npol10(ky)| / gamma_npol10(ky), computed separately for linked and periodic. Gate: a ky point passes only if its 3-window fit sensitivity (max |g30 - g| over windows [last 20%, last 30%, last 40%]) <= 1.5%; if fewer than 3 ky points pass the gate, verdict is inconclusive.",
+   "success_rule": "Hypothesis supported iff d_linked(8) <= 3% AND d_periodic(8) <= 3% AND (d_linked(6) > 3% OR d_periodic(6) > 3%).",
+   "fail_rule": "If any d(8) > 3%, npol=8 is not converged off-VMEC; report the smallest converged npol found and treat npol=10 as minimum (matches W7-X). If d(6) <= 3% for both BCs, npol=6 suffices — even better for cost.",
+   "cases": "6 linear runs, all from benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in with shat 0.8 -> 0.08, t_max 150 -> 300, fields=false, moments=false (avoid .big.nc), ntheta = 48*npol (dz fixed), nperiod/npol set so tube length = npol/10 of reference: {linked, periodic} x npol in {6, 8, 10} (npol via nperiod scaling as in E20261204-04/-05).",
+   "error_bar": "Per-ky fit error from 3-window sensitivity; d is dominated by the max over gate-passing ky, all with sensitivity <= 1.5%, so the 3% threshold is resolvable."
+  },
+  "runs": [
+   {
+    "name": "miller_linked_npol6_t300",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.08, t_max=300, fields=false, moments=false, boundary=linked, nperiod/npol for npol=6, ntheta=288",
+    "est_gpu_min": 6
+   },
+   {
+    "name": "miller_linked_npol8_t300",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.08, t_max=300, fields=false, moments=false, boundary=linked, npol=8, ntheta=384",
+    "est_gpu_min": 8
+   },
+   {
+    "name": "miller_linked_npol10_t300",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.08, t_max=300, fields=false, moments=false, boundary=linked, npol=10, ntheta=480",
+    "est_gpu_min": 10
+   },
+   {
+    "name": "miller_per_npol6_t300",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "same as miller_linked_npol6_t300 but boundary=periodic",
+    "est_gpu_min": 6
+   },
+   {
+    "name": "miller_per_npol8_t300",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "same as miller_linked_npol8_t300 but boundary=periodic",
+    "est_gpu_min": 8
+   },
+   {
+    "name": "miller_per_npol10_t300",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "same as miller_linked_npol10_t300 but boundary=periodic",
+    "est_gpu_min": 10
+   }
+  ],
+  "est_gpu_min_total": 48
+ },
+ "preregistered": {
+  "metric": "g30(ky) = slope of polyfit of ln(Phi2_kyt[:,0,ik,0]) over the last 30% of /Grids/time, from job.out.nc; d(n) = max over gate-passing ky in [0.5,0.9] of |gamma_n(ky) - gamma_npol10(ky)| / gamma_npol10(ky), computed separately for linked and periodic. Gate: a ky point passes only if its 3-window fit sensitivity (max |g30 - g| over windows [last 20%, last 30%, last 40%]) <= 1.5%; if fewer than 3 ky points pass the gate, verdict is inconclusive.",
+  "success_rule": "Hypothesis supported iff d_linked(8) <= 3% AND d_periodic(8) <= 3% AND (d_linked(6) > 3% OR d_periodic(6) > 3%).",
+  "fail_rule": "If any d(8) > 3%, npol=8 is not converged off-VMEC; report the smallest converged npol found and treat npol=10 as minimum (matches W7-X). If d(6) <= 3% for both BCs, npol=6 suffices — even better for cost.",
+  "cases": "6 linear runs, all from benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in with shat 0.8 -> 0.08, t_max 150 -> 300, fields=false, moments=false (avoid .big.nc), ntheta = 48*npol (dz fixed), nperiod/npol set so tube length = npol/10 of reference: {linked, periodic} x npol in {6, 8, 10} (npol via nperiod scaling as in E20261204-04/-05).",
+  "error_bar": "Per-ky fit error from 3-window sensitivity; d is dominated by the max over gate-passing ky, all with sensitivity <= 1.5%, so the 3% threshold is resolvable."
+ },
+ "jobs": [
+  {
+   "job": "miller_linked_npol6_t300",
+   "est_min": 6.0,
+   "dir": "/workspace/agent_runs/E20261204-07/miller_linked_npol6_t300",
+   "submitted": "2026-12-03T23:43:32+00:00",
+   "by_run": "E20261204-07-simulator-80069c",
+   "reserved_usd": 0.0387,
+   "status": "killed",
+   "gpu_s": 780
+  },
+  {
+   "job": "miller_linked_npol8_t300",
+   "est_min": 8.0,
+   "dir": "/workspace/agent_runs/E20261204-07/miller_linked_npol8_t300",
+   "submitted": "2026-12-03T23:43:46+00:00",
+   "by_run": "E20261204-07-simulator-80069c",
+   "reserved_usd": 0.0516,
+   "status": "killed",
+   "gpu_s": 1021
+  },
+  {
+   "job": "miller_linked_npol10_t300",
+   "est_min": 10.0,
+   "dir": "/workspace/agent_runs/E20261204-07/miller_linked_npol10_t300",
+   "submitted": "2026-12-03T23:44:00+00:00",
+   "by_run": "E20261204-07-simulator-80069c",
+   "reserved_usd": 0.0644,
+   "status": "killed",
+   "gpu_s": 1260
+  },
+  {
+   "job": "miller_per_npol6_t300",
+   "est_min": 6.0,
+   "dir": "/workspace/agent_runs/E20261204-07/miller_per_npol6_t300",
+   "submitted": "2026-12-03T23:44:13+00:00",
+   "by_run": "E20261204-07-simulator-80069c",
+   "reserved_usd": 0.0387,
+   "status": "killed",
+   "gpu_s": 780
+  },
+  {
+   "job": "miller_per_npol8_t300",
+   "est_min": 8.0,
+   "dir": "/workspace/agent_runs/E20261204-07/miller_per_npol8_t300",
+   "submitted": "2026-12-03T23:44:27+00:00",
+   "by_run": "E20261204-07-simulator-80069c",
+   "reserved_usd": 0.0516,
+   "status": "killed",
+   "gpu_s": 1021
+  },
+  {
+   "job": "miller_per_npol10_t300",
+   "est_min": 10.0,
+   "dir": "/workspace/agent_runs/E20261204-07/miller_per_npol10_t300",
+   "submitted": "2026-12-03T23:44:41+00:00",
+   "by_run": "E20261204-07-simulator-80069c",
+   "reserved_usd": 0.0644,
+   "status": "killed",
+   "gpu_s": 1260
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261204-07",
+  "n_jobs": 6,
+  "n_ok": 0,
+  "gpu_s_total": 6122,
+  "jobs": [
+   {
+    "job": "miller_linked_npol10_t300",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [
+     "killed by the time limit (2x the estimate)"
+    ],
+    "exit_code": 124,
+    "gpu_s": 1260,
+    "n_times": 528,
+    "t_end": 202.55246414658083,
+    "linear": {
+     "gamma_total": 0.10834989856487484,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.01708335161950076,
+      0.04954312799827376,
+      0.07520558908452,
+      0.09338779688114185,
+      0.10875680911281362,
+      0.09094555749087586,
+      0.08515949863192047,
+      0.05170384445867096,
+      0.03831219856083796,
+      0.013009698530872664,
+      0.004769022185045139,
+      -0.008032012516035995,
+      -0.003415092904262079,
+      0.003476754445017552,
+      0.004144235035099282,
+      0.004378024604798232,
+      0.0050520880827883965,
+      -0.0020702432827173958,
+      -0.011482153464431292,
+      -0.009055520428620758,
+      -0.010092998482272469,
+      -0.014791867650211019,
+      -0.019415200099521707,
+      -0.01985473982208131,
+      -0.019576734701921217,
+      -0.015160640898334804,
+      -0.013651739045511478
+     ],
+     "gamma_max": 0.10875680911281362,
+     "ky_at_max": 0.5
+    },
+    "status": "killed"
+   },
+   {
+    "job": "miller_linked_npol6_t300",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [
+     "killed by the time limit (2x the estimate)"
+    ],
+    "exit_code": 124,
+    "gpu_s": 780,
+    "n_times": 581,
+    "t_end": 247.7013062947969,
+    "linear": {
+     "gamma_total": 0.10829724618820818,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.014960750770936155,
+      0.050910721065844065,
+      0.07312166835019684,
+      0.09577955876408001,
+      0.10849366800303849,
+      0.0857877532048163,
+      0.08475069216443908,
+      0.04900695592729065,
+      0.03309373864547239,
+      0.0066418994095136085,
+      0.001151391673162953,
+      0.00018874205388222468,
+      0.0016276876943054136,
+      0.0031579235157387425,
+      0.005722332954755256,
+      0.0025892815012423377,
+      0.008307263970719687,
+      -0.0015226890980892995,
+      -0.00636354776136901,
+      -0.008264788635867189,
+      -0.01069180154815507,
+      -0.01573752144493925,
+      -0.016711704487448745,
+      -0.016222000469203884,
+      -0.017992033354708458,
+      -0.015836294204952407,
+      -0.014843708980696754
+     ],
+     "gamma_max": 0.10849366800303849,
+     "ky_at_max": 0.5
+    },
+    "status": "killed"
+   },
+   {
+    "job": "miller_linked_npol8_t300",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [
+     "killed by the time limit (2x the estimate)"
+    ],
+    "exit_code": 124,
+    "gpu_s": 1021,
+    "n_times": 550,
+    "t_end": 222.57714641935223,
+    "linear": {
+     "gamma_total": 0.10850454292548864,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.01697914525941411,
+      0.05069685898921786,
+      0.07476325516956234,
+      0.09310241411501792,
+      0.10875850895476802,
+      0.08818289309940126,
+      0.0851429620680181,
+      0.0516631285443599,
+      0.03848947849871071,
+      0.0145700236735078,
+      0.005624714193738166,
+      -0.008761174465365002,
+      0.0002536024755146394,
+      0.004154006139105375,
+      0.006058084556255037,
+      8.970778707302161e-05,
+      0.006079844581594101,
+      -0.003482132075299234,
+      -0.007176028381867513,
+      -0.007238885746704429,
+      -0.007740103676383839,
+      -0.01197671328497454,
+      -0.017333312016331388,
+      -0.018833865362588128,
+      -0.018311787912058307,
+      -0.013433418472397008,
+      -0.012853493581704081
+     ],
+     "gamma_max": 0.10875850895476802,
+     "ky_at_max": 0.5
+    },
+    "status": "killed"
+   },
+   {
+    "job": "miller_per_npol10_t300",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [
+     "killed by the time limit (2x the estimate)"
+    ],
+    "exit_code": 124,
+    "gpu_s": 1260,
+    "n_times": 566,
+    "t_end": 217.1574880314581,
+    "linear": {
+     "gamma_total": 0.108470439813325,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.01781179133661411,
+      0.049943404256384376,
+      0.07498858038814518,
+      0.09318947524787938,
+      0.1087594303716963,
+      0.08895069659108608,
+      0.08516060965614061,
+      0.051594291741673286,
+      0.03838890602030852,
+      0.014036418839986345,
+      0.0054658976596923935,
+      -0.008404858720082103,
+      -0.0020835663010784697,
+      0.004909687303057552,
+      0.006003316481068727,
+      0.0019703369317569425,
+      0.005265369734768202,
+      -0.001936767181850002,
+      -0.008871199509105757,
+      -0.00800890497669125,
+      -0.009031244146344045,
+      -0.014186337264138512,
+      -0.01727823947146296,
+      -0.018174294165131517,
+      -0.017590714127345187,
+      -0.014247629529717252,
+      -0.012756401270747175
+     ],
+     "gamma_max": 0.1087594303716963,
+     "ky_at_max": 0.5
+    },
+    "status": "killed"
+   },
+   {
+    "job": "miller_per_npol6_t300",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [
+     "killed by the time limit (2x the estimate)"
+    ],
+    "exit_code": 124,
+    "gpu_s": 780,
+    "n_times": 629,
+    "t_end": 268.2003713145911,
+    "linear": {
+     "gamma_total": 0.1090414459305109,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.02325466974065032,
+      0.0622263427924244,
+      0.07875296492642714,
+      0.08718123106618758,
+      0.10909288547715112,
+      0.08433136188174002,
+      0.08552063958249835,
+      0.052600715859355794,
+      0.03867834023633766,
+      0.012622338470581022,
+      0.005332867822413961,
+      -0.005154008612957092,
+      -0.0016607061822379958,
+      0.007609450646188279,
+      0.00710971834903923,
+      -0.00073223725207885,
+      0.006739190811935312,
+      -0.0004806034837981226,
+      -0.007327059107202945,
+      -0.0033981972893867484,
+      -0.006885098501745185,
+      -0.011927935639110468,
+      -0.013164692599973875,
+      -0.014932310821405387,
+      -0.01562725336708275,
+      -0.015948995788112166,
+      -0.0152214432200851
+     ],
+     "gamma_max": 0.10909288547715112,
+     "ky_at_max": 0.5
+    },
+    "status": "killed"
+   },
+   {
+    "job": "miller_per_npol8_t300",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [
+     "killed by the time limit (2x the estimate)"
+    ],
+    "exit_code": 124,
+    "gpu_s": 1021,
+    "n_times": 594,
+    "t_end": 240.41542703801412,
+    "linear": {
+     "gamma_total": 0.10858730691166302,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.10000000149011612,
+      0.20000000298023224,
+      0.30000001192092896,
+      0.4000000059604645,
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.9000000357627869,
+      1.0,
+      1.100000023841858,
+      1.2000000476837158,
+      1.3000000715255737,
+      1.399999976158142,
+      1.5,
+      1.600000023841858,
+      1.7000000476837158,
+      1.8000000715255737,
+      1.899999976158142,
+      2.0,
+      2.1000001430511475,
+      2.200000047683716,
+      2.299999952316284,
+      2.4000000953674316,
+      2.5,
+      2.6000001430511475,
+      2.700000047683716
+     ],
+     "gamma_ky": [
+      null,
+      0.023224164804190147,
+      0.05202300785223225,
+      0.07506221510526973,
+      0.09290418537764168,
+      0.10875373836250178,
+      0.08583947264855135,
+      0.08517065530696885,
+      0.05168400022799654,
+      0.038428967312673326,
+      0.014131133546492985,
+      0.005483316581158821,
+      -0.005333245577439769,
+      -0.00024596789176726895,
+      0.0031051375011392074,
+      0.006512552533087685,
+      -0.0020128693323600896,
+      0.007076956781867023,
+      -0.0008835640189794229,
+      -0.004942057424588657,
+      -0.008880005058034589,
+      -0.011194364779926547,
+      -0.016710840823092918,
+      -0.018355207860235798,
+      -0.01659331146220461,
+      -0.01606257175086948,
+      -0.01388273719895826,
+      -0.012797972270629546
+     ],
+     "gamma_max": 0.10875373836250178,
+     "ky_at_max": 0.5
+    },
+    "status": "killed"
+   }
+  ]
+ },
+ "results": {
+  "summary": "Pre-registered metric computed for E20261204-07 from the six .out.nc files (script /workspace/agent_runs/E20261204-07/analysis.py, values in g30.json). Metric: g30(ky) = polyfit slope of ln(Phi2_kyt[:,ik]) over the last 30% of /Grids/time (i.e. t >= 0.8*t_end), with a 3-window sensitivity gate (max |g30 - g| over windows last 20%/30%/40% <= 1.5%); ky restricted to [0.5,0.9] (5 points: 0.5,0.6,0.7,0.8,0.9). ALL 5 ky points passed the gate in all 6 runs (worst sensitivity 0.81%), so all d values are well-resolved; no gate failures.\n\nd(n) vs npol=10 reference, per BC (max over gate-passing ky of |rel diff|):\n- linked npol=6: 13.94% (at ky=0.9) -> unconverged\n- linked npol=8: 3.95% (at ky=0.6) -> NOT converged (>3%)\n- periodic npol=6: 4.29% (at ky=0.6) -> unconverged\n- periodic npol=8: 3.51% (at ky=0.6) -> NOT converged (>3%)\n\nVerdict per pre-registered success/fail rules: hypothesis NOT supported. Both d(8) exceed 3%, so by fail_rule npol=8 is not converged off-VMEC and the minimum accurate linear tube length at shat=0.08 is npol=10 (matching the W7-X finding). d(6) > 3% for both BCs, so the \"npol=6 suffices\" alternative is also rejected.\n\nCaveats (honest reporting): (1) all six jobs were killed by the walltime limit (exit 124) before t=300 — t_end ranges 202-268 — so the last-30% fit windows sit at different absolute times across cases; the ky=0.6 point that dominates all d values is the most window-sensitive ky (sens 0.4-0.8%) and part of the d(8) excess may reflect transient-window mismatch rather than tube length. A re-run with t_max reached (or ~2x walltime, since the jobs took about 2x the plan estimates: 13-21 GPU-min each) would firm this up. (2) gamma trends were still \"growing\" at kill time per the verifier. Total GPU use 6122 s (~102 min).",
+  "numbers": {
+   "metric": "g30(ky)=slope of polyfit ln(Phi2_kyt[:,ik]) over last 30% of Grids/time; gate: 3-window sensitivity (last 20/30/40%) <= 1.5%; d(n)=max over gate-passing ky in [0.5,0.9] of |g30_n - g30_npol10|/g30_npol10, per BC",
+   "script": "/workspace/agent_runs/E20261204-07/analysis.py; raw values in /workspace/agent_runs/E20261204-07/g30.json",
+   "gate": {
+    "ky_points": [
+     0.5,
+     0.6,
+     0.7,
+     0.8,
+     0.9
+    ],
+    "passed_all_runs": 5,
+    "worst_sensitivity": 0.0081,
+    "gate_failures": 0
+   },
+   "linked_npol6": {
+    "t_end": 247.7013,
+    "g30": {
+     "0.5": 0.216983,
+     "0.6": 0.168094,
+     "0.7": 0.1695,
+     "0.8": 0.103507,
+     "0.9": 0.066191
+    },
+    "d_vs_npol10": 0.1394,
+    "d_at_ky": 0.9
+   },
+   "linked_npol8": {
+    "t_end": 222.5771,
+    "g30": {
+     "0.5": 0.217516,
+     "0.6": 0.171679,
+     "0.7": 0.170284,
+     "0.8": 0.104442,
+     "0.9": 0.077119
+    },
+    "d_vs_npol10": 0.0395,
+    "d_at_ky": 0.6
+   },
+   "linked_npol10": {
+    "t_end": 202.5525,
+    "g30": {
+     "0.5": 0.217504,
+     "0.6": 0.165269,
+     "0.7": 0.170325,
+     "0.8": 0.102668,
+     "0.9": 0.076916
+    },
+    "d_vs_npol10": 0.0
+   },
+   "per_npol6": {
+    "t_end": 268.2004,
+    "g30": {
+     "0.5": 0.218185,
+     "0.6": 0.16595,
+     "0.7": 0.171042,
+     "0.8": 0.103452,
+     "0.9": 0.077365
+    },
+    "d_vs_npol10": 0.0429,
+    "d_at_ky": 0.6
+   },
+   "per_npol8": {
+    "t_end": 240.4154,
+    "g30": {
+     "0.5": 0.217504,
+     "0.6": 0.167307,
+     "0.7": 0.17034,
+     "0.8": 0.103818,
+     "0.9": 0.076816
+    },
+    "d_vs_npol10": 0.0351,
+    "d_at_ky": 0.6
+   },
+   "per_npol10": {
+    "t_end": 217.1575,
+    "g30": {
+     "0.5": 0.21752,
+     "0.6": 0.173387,
+     "0.7": 0.17032,
+     "0.8": 0.104382,
+     "0.9": 0.07699
+    },
+    "d_vs_npol10": 0.0
+   },
+   "d_definition_error_bar": "each d entry is the max over 5 ky points whose individual fit sensitivity <= 1.5%; worst per-ky sensitivity 0.81%, so the 3% threshold is resolvable",
+   "job_status": "all 6 jobs killed by walltime (exit 124) before t=300; t_end 202-268; total GPU 6122 s",
+   "verdict_hint": "success_rule fails: d_linked(8)=3.95%>3% and d_periodic(8)=3.51%>3%; fail_rule applies -> minimum converged npol off-VMEC is 10"
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "Metric reproduced exactly (d_linked(8)=3.95%, d_per(8)=3.51%, d_linked(6)=13.94%, d_per(6)=4.29% vs npol=10; worst window sensitivity 0.81%), and the pre-registered success rule formally fails while the fail_rule branch (npol=10 minimum) matches the analyst's read. BUT all 6 jobs were killed by the walltime limit (verifier n_ok=0, exit 124, t_end 202-268 < t_max=300, gamma still growing), so the last-30% fit windows sit at different absolute times across cases; the entire d(8)>3% excess comes from the single ky=0.6 point, which is also the most window-sensitive point. With no verifier-passed jobs, the verdict is inconclusive: the 'npol=10 is the minimum converged length off-VMEC' conclusion is plausible but not established; a re-run reaching t_max=300 (~2x walltime per job) is required.",
+  "checks": [
+   {
+    "check": "jobs needed by rule pass verifier",
+    "passed": false,
+    "evidence": "verifier: n_ok=0/6; all 6 jobs killed by walltime (exit 124), t_end 202-268 vs t_max=300, gamma trend still 'growing' at kill time — last-30% windows sit at different absolute times across cases"
+   },
+   {
+    "check": "metric computed as pre-registered",
+    "passed": true,
+    "evidence": "analysis.py implements g30 = polyfit slope of ln(Phi2_kyt) over last 30% of time, 3-window sensitivity gate <=1.5%, ky in [0.5,0.9]; no thresholds changed, no cases dropped"
+   },
+   {
+    "check": "analyst numbers reproduce from verifier output",
+    "passed": true,
+    "evidence": "recomputed d from g30.json and from raw .out.nc: linked6 13.94%, linked8 3.95% (ky=0.6), per6 4.29%, per8 3.51% — all match exactly; worst sensitivity 0.81% < 1.5% gate"
+   },
+   {
+    "check": "error bar adequate for 3% threshold",
+    "passed": true,
+    "evidence": "per-ky sensitivities 1e-6 to 0.81%, well under the 1.5% gate; d(8) values 3.51/3.95% exceed 3% by more than the fit error, BUT t_end mismatch across cases adds unquantified systematic error"
+   }
+  ],
+  "lessons": [
+   "All 6 E20261204-07 jobs hit the walltime (exit 124) at 13-21 GPU-min each (2x the plan estimates of 6-10); at shat=0.08 with npol 6-10, budget ~2x the estimated GPU-min per job or lower t_max, otherwise npol=8 convergence cannot be graded cleanly",
+   "In the killed runs, d(8) excess over 3% is dominated entirely by ky=0.6 (all other ky in [0.5,0.9] within 2.5% of npol=10 at both BCs); different t_end across cases (202-268) means the last-30% windows are at different absolute times, adding a systematic comparable to the ky=0.6 window sensitivity (0.4-0.8%) — rerun to t_max=300 before concluding npol=8 is unconverged",
+   "Phi2_kyt in these files has dims (time,ky) not (time,species,kx,ky) — spot-check scripts must not assume the 4D layout"
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261204-07-planner-2f38b8",
+   "role": "planner",
+   "duration_s": 58.5,
+   "usd_total": 0.02593,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-07-reviewer-7de570",
+   "role": "reviewer",
+   "duration_s": 49.4,
+   "usd_total": 0.03479,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-07-simulator-80069c",
+   "role": "simulator",
+   "duration_s": 138.4,
+   "usd_total": 0.06486,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-07-simulator_fix-b1df2d",
+   "role": "simulator",
+   "duration_s": 99.4,
+   "usd_total": 0.06122,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-07-analyst-3ea856",
+   "role": "analyst",
+   "duration_s": 81.6,
+   "usd_total": 0.02134,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261204-07-auditor-faae91",
+   "role": "auditor",
+   "duration_s": 94.2,
+   "usd_total": 0.03494,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-03T23:40:41+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-03T23:42:29+00:00",
+   "msg": "approved: Low-shear Miller (shat=0.08): linked & periodic length scan npol=6,8,10 at t_max=300 — minimum converged tube length off-VMEC"
+  },
+  {
+   "t": "2026-12-04T01:26:16+00:00",
+   "msg": "fix round for 6 failed jobs"
+  },
+  {
+   "t": "2026-12-04T01:30:55+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.19333333333333333,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796332060",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "llm": 1.1323,
+  "web": 0.01,
+  "gpu_live": 0.8721
+ },
+ "outcome": "FAILED (all 6 GX jobs failed)"
+}
