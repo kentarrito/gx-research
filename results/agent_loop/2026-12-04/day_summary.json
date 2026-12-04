@@ -1,0 +1,74 @@
+{
+ "date_jst": "2026-12-04",
+ "cap_usd": 5.0,
+ "spent_usd": 2.241,
+ "reserved_usd": 0,
+ "by_kind": {
+  "llm": 1.2006,
+  "web": 0.01,
+  "gpu": 1.0304,
+  "gpu_uncounted": 0.8138
+ },
+ "stop_reason": "8 loops finished",
+ "infra_errors": [],
+ "experiments": [
+  {
+   "id": "E20261204-01",
+   "status": "rejected",
+   "verdict": null,
+   "outcome": "NO RUN (reviewer rejected every plan)",
+   "title": null
+  },
+  {
+   "id": "E20261204-02",
+   "status": "done",
+   "verdict": "failed",
+   "outcome": "FAILED (auditor: experiment failed)",
+   "title": "W7-X linear ITG: self-contained continuous-drifts length scan (npol = 4, 8, 10, dz fixed) \u2014 completes the BC matrix and tests cd convergence rate"
+  },
+  {
+   "id": "E20261204-03",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X linear ITG: continuous-drifts length scan re-run with verified Phi2_kyt output (npol = 4, 8, 10, dz fixed)"
+  },
+  {
+   "id": "E20261204-04",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "Low-shear Cyclone (Miller) cross-check: linked vs periodic length scan at shat=0.08 \u2014 do the W7-X conclusions transfer off VMEC?"
+  },
+  {
+   "id": "E20261204-05",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "Low-shear Cyclone Miller: fix the E20261204-04 flaw \u2014 rerun npol=4 (linked & periodic) at t_max=300 so the length-convergence metric resolves below the 1.5% fit-sensitivity cap"
+  },
+  {
+   "id": "E20261204-06",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "Close the fix-aspect cell: self-consistent fa_npol10 reference run, then grade d_fa(4) and d_fa(8) with the gate-passing-ky metric"
+  },
+  {
+   "id": "E20261204-07",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "FAILED (all 6 GX jobs failed)",
+   "title": "Low-shear Miller (shat=0.08): linked & periodic length scan npol=6,8,10 at t_max=300 \u2014 minimum converged tube length off-VMEC"
+  },
+  {
+   "id": "E20261204-08",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "Low-shear Miller linked BC: complete the walltime-killed npol=6/8/10 scan (t_max=240, 2x GPU estimates) \u2014 is npol=8 converged for 'linked'?"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.8138,
+ "finished_at": "2026-12-04T02:20:03+00:00"
+}
