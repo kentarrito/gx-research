@@ -517,3 +517,10 @@ Please see SEIMEI_/notes and create the repo and push it
 '''
 I already created the repo
 '''
+
+- [x] Open-source CAM systems and whether they fit the web service (blueprint quote)
+    * answered in chat (web search): FreeCAD CAM (LGPL, headless Python) / ocp-freecad-cam, OpenCAMLib (LGPL), PyCAM/CAMotics (GPL), Kiri:Moto (MIT)
+    * no ~/web-service dir here; assumed seimei_deploy + SEIMEI_/seimei/blueprint (2D drawing -> rule-based minutes -> JPY). Not GX work; no code changed
+'''
+Is there opensource cam system? Do you think its integratable in the webservice? Search on the web
+'''
