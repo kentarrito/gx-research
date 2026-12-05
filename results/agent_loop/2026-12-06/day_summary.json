@@ -1,0 +1,19 @@
+{
+ "date_jst": "2026-12-06",
+ "cap_usd": 5.0,
+ "spent_usd": 0.1184,
+ "reserved_usd": 0,
+ "by_kind": {
+  "gpu": 0.1184,
+  "gpu_uncounted": 0.0651
+ },
+ "stop_reason": "GPU provisioning failed before any agent ran: GX smoke start failed on machine 84216 (RC=?): ",
+ "infra_errors": [
+  "GX provisioning attempt 1: instance 64295953 not ready after 1500s (machine 138174, status loading 'retries exceeded', ssh never tried; container log: (no logs: vastai logs 64295953 --tail: Traceback (most recent call last):\n  File \"/home/ke))",
+  "reranker attempt 1: instance 64295954 not ready after 1500s (machine 138174, status loading 'Error response from daemon: Get \"https://registry-1.docker.io/v2/\": dial tcp 34.204.29.131:443: connect: connection refused', ssh never tried; container log: (no logs: vastai logs 64295954 --tail: Traceback (most recent call last):\n  File \"/home/ke))"
+ ],
+ "problems": {},
+ "experiments": [],
+ "uncounted_reranker_gpu_usd": 0.0651,
+ "finished_at": "2026-12-05T21:45:14+00:00"
+}
