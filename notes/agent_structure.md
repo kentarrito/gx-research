@@ -227,6 +227,15 @@ time, 0.51 USD, is not counted by rule and bills while the pod is up). Details o
   reject success rules that cannot fail.
 - **Infrastructure lessons**: provisioning must be tested before agents spend tokens (now: GX is built at day start with a 40 s smoke start, bad hosts are blacklisted,
   failure stops the day); a Vast host can stay "not ready" for 15 min (one retry fixed it); the reranker pod takes 10-33 min to boot.
+  **2026-12-05 (JST) day: 0 experiments.** Both GX instances (64137289, 64139038, RTX 3090, cheapest offers) and the 2nd reranker pod hit
+  "not ready after 900s"; the 1st reranker pod booted but its smoke curl got an empty body (`JSONDecodeError`) because
+  `vast_remote.sh` falls through its vLLM/rmsearch wait loops silently. Cost 0.21 USD of GPU. The code logged no reason for "not ready",
+  so the cause is unproven; fixes (2026-12-05): ssh/scp no longer pin host keys in `~/.ssh/known_hosts` (Vast reuses IP:port pairs;
+  with `accept-new` a reused pair with a new key fails every ssh = indistinguishable from "not ready"), ready timeout 900 -> 1500 s,
+  a not-ready machine is blacklisted so the retry rents a different one (before, the retry could land on the same machine), the timeout
+  error now carries Vast status/status_msg, last ssh stderr and the container log tail; the reranker gets 10 more min of smoke retries
+  from the EC2 side and its error carries the vLLM/rmsearch log tails. Probe: `scripts/probe_gx_provision.py` (provision + build +
+  smoke + destroy, no agents).
 - **Cost per agent role** (both days, `python -m agentloop.report`): LLM 0.46 USD for 11 agent runs (~0.04 USD each); simulator and analyst dominate (300-750k input tokens per run).
 
 ### 8.2 Daily schedule and phone pushes (2026-12-03)

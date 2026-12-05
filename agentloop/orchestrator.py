@@ -235,7 +235,7 @@ class Day:
                 return
             except Exception as e:
                 log.error("reranker attempt %d failed: %s", attempt, e)
-                self.infra_errors.append(f"reranker attempt {attempt}: {str(e)[:300]}")
+                self.infra_errors.append(f"reranker attempt {attempt}: {str(e)[:1200]}")
                 info = V.load_hosts().get("reranker")
                 if info:     # book what the failed pod billed (uncounted by rule), blacklist its machine, destroy it
                     self.ledger.gpu_start(C.RERANKER_LABEL, float(info.get("dph") or 0), start_epoch=info.get("created"),
@@ -432,7 +432,7 @@ class Day:
                 except asyncio.TimeoutError:
                     log.error("reranker not ready after 45 min; first agents run without notes")
             if self.gx_future.done() and self.gx_future.exception():
-                self.stop_reason = f"GPU provisioning failed before any agent ran: {str(self.gx_future.exception())[:200]}"
+                self.stop_reason = f"GPU provisioning failed before any agent ran: {str(self.gx_future.exception())[:600]}"
                 notify("gx-agent: GPU provisioning failed", self.stop_reason[:180])
             k = 0
             for prob in self.problems:

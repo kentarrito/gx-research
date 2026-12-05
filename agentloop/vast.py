@@ -24,7 +24,11 @@ class VastError(RuntimeError):
     pass
 
 
-BAD_MACHINES: set = set()      # machine_ids where the GX smoke start failed; skipped by create()
+BAD_MACHINES: set = set()      # machine_ids that never became ready or where the GX smoke start failed; skipped by create()
+# Rented hosts are throw-away and Vast reuses public IP:port pairs across machines: never pin their host keys in
+# ~/.ssh/known_hosts (with accept-new a reused pair with a new key fails every ssh = "not ready", suspected 2026-12-05).
+HOSTKEY_OPTS = ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
+READY_TIMEOUT_S = 1500         # 900 s was too short on 2026-12-02 (1 of 2) and 2026-12-05 (2 of 2 GX, 1 reranker)
 
 
 def _cli(*args: str, timeout: int = 120) -> str:
@@ -67,7 +71,7 @@ class Host:
     label: str
 
     def ssh_cmd(self) -> List[str]:
-        return ["ssh", "-i", str(C.SSH_KEY), "-p", str(self.port), "-o", "StrictHostKeyChecking=accept-new",
+        return ["ssh", "-i", str(C.SSH_KEY), "-p", str(self.port), *HOSTKEY_OPTS,
                 "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=15", "-o", "LogLevel=ERROR", f"root@{self.ip}"]
 
     def run(self, cmd: str, timeout: int = 120, check: bool = False) -> subprocess.CompletedProcess:
@@ -77,14 +81,14 @@ class Host:
         return p
 
     def put(self, local: Path, remote: str, timeout: int = 300) -> None:
-        p = subprocess.run(["scp", "-i", str(C.SSH_KEY), "-P", str(self.port), "-o", "StrictHostKeyChecking=accept-new",
+        p = subprocess.run(["scp", "-i", str(C.SSH_KEY), "-P", str(self.port), *HOSTKEY_OPTS,
                             "-o", "LogLevel=ERROR", "-r", str(local), f"root@{self.ip}:{remote}"],
                            capture_output=True, text=True, timeout=timeout)
         if p.returncode != 0:
             raise VastError(f"scp {local}: {p.stderr.strip()[-300:]}")
 
     def get(self, remote: str, local: Path, timeout: int = 300) -> None:
-        p = subprocess.run(["scp", "-i", str(C.SSH_KEY), "-P", str(self.port), "-o", "StrictHostKeyChecking=accept-new",
+        p = subprocess.run(["scp", "-i", str(C.SSH_KEY), "-P", str(self.port), *HOSTKEY_OPTS,
                             "-o", "LogLevel=ERROR", f"root@{self.ip}:{remote}", str(local)],
                            capture_output=True, text=True, timeout=timeout)
         if p.returncode != 0:
@@ -141,25 +145,46 @@ def create(role: str, label: str, image: str, disk: int, max_dph: float, env: st
     raise VastError(f"could not rent any offer for {role}: {last}")
 
 
-def wait_ready(iid: int, label: str, timeout_s: int = 900, http_port: Optional[int] = None) -> Host:
+def wait_ready(iid: int, label: str, timeout_s: int = READY_TIMEOUT_S, http_port: Optional[int] = None) -> Host:
+    """Poll until the instance runs and answers ssh. On timeout the error says what was seen last (Vast status +
+    status_msg, last ssh stderr, container log tail) and the machine is blacklisted so a retry rents another one."""
     t0 = time.time()
+    last: Dict[str, Any] = {"status": "not listed", "msg": "", "ssh": "never tried", "machine": None}
+    prev = None
     while time.time() - t0 < timeout_s:
         try:
             d = next((x for x in list_instances() if int(x["id"]) == iid), None)
         except Exception as e:  # transient API error
             log.warning("list_instances: %s", e)
             d = None
+        if d:
+            last.update(status=d.get("actual_status"), msg=str(d.get("status_msg") or "")[:200], machine=d.get("machine_id"))
+            if (last["status"], last["msg"]) != prev:
+                prev = (last["status"], last["msg"])
+                log.info("%s %s: %s %s (%.0f s)", label, iid, last["status"], last["msg"][:120], time.time() - t0)
         if d and d.get("actual_status") == "running" and d.get("public_ipaddr"):
             port = ssh_port(d)
             if port:
                 h = Host(iid, d["public_ipaddr"].strip(), port, d.get("gpu_name", ""), float(d.get("dph_total") or 0), label)
                 try:
-                    if h.run("true", timeout=30).returncode == 0:
+                    r = h.run("true", timeout=30)
+                    if r.returncode == 0:
+                        log.info("%s %s ready after %.0f s", label, iid, time.time() - t0)
                         return h
+                    last["ssh"] = f"rc={r.returncode} {r.stderr.strip()[-200:]}"
                 except subprocess.TimeoutExpired:
-                    pass
+                    last["ssh"] = "timeout"
+            else:
+                last["ssh"] = "no 22/tcp port mapped"
         time.sleep(15)
-    raise VastError(f"instance {iid} not ready after {timeout_s}s")
+    if last["machine"] is not None:
+        BAD_MACHINES.add(last["machine"])
+    try:
+        tail = _cli("logs", str(iid), "--tail", "8", timeout=60).strip().replace("\n", " | ")[-400:]
+    except Exception as e:
+        tail = f"(no logs: {str(e)[:80]})"
+    raise VastError(f"instance {iid} not ready after {timeout_s}s (machine {last['machine']}, status {last['status']} "
+                    f"'{last['msg']}', ssh {last['ssh']}; container log: {tail})")
 
 
 # ------------------------------------------------------------------------------------------------ GX instance
@@ -250,8 +275,22 @@ def provision_reranker() -> str:
                 break
             time.sleep(30)
         if rc != "0":
-            tail = h.run("tail -15 /workspace/boot.log", timeout=30).stdout
-            raise VastError(f"reranker boot failed (rc={rc}): {tail[-800:]}")
+            # vast_remote.sh's wait loops (vLLM 10 min, rmsearch 60 s) fall through silently, so a slow host fails at the
+            # final smoke curl with an empty body (2026-12-05: JSONDecodeError). Give the servers up to 10 more min.
+            smoke = ("curl -sf -m 60 localhost:8000/rmsearch -H 'Content-Type: application/json' -d '{\"queries\":[\"q\"],"
+                     "\"keys\":[\"a\",\"b\"],\"k\":2}' | python3 -c 'import json,sys; json.load(sys.stdin)[\"output\"]; print(\"SMOKE_OK\")'")
+            t1 = time.time()
+            while time.time() - t1 < 600:
+                if "SMOKE_OK" in h.run(smoke, timeout=90).stdout:
+                    log.info("reranker answered %.0f s after its boot script gave up (rc=%s)", time.time() - t1, rc)
+                    rc = "0"
+                    break
+                time.sleep(30)
+        if rc != "0":
+            tail = h.run("tail -6 /workspace/boot.log; echo '--- vllm'; tail -8 /workspace/server-vllm-reranker.log; "
+                         "echo '--- rmsearch'; tail -8 /workspace/server-rmsearch.log; nvidia-smi --query-gpu=memory.used,memory.total "
+                         "--format=csv,noheader", timeout=30).stdout
+            raise VastError(f"reranker boot failed (rc={rc}): {tail[-1500:]}")
         h.run("echo REMOTE_OK > /workspace/boot.ok", timeout=30)
     d = next(x for x in list_instances() if int(x["id"]) == info["iid"])
     hp = host_port(d, 8000)
