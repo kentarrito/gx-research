@@ -477,3 +477,39 @@ Heres the new public key
 '''
 can you refer to artifact?
 '''
+
+- [ ] Create kyotoai/notes repo (shared notes, agent templates, per-collaborator folders)
+    * built at ~/notes (local main, 1 commit, remote https://github.com/kyotoai/notes.git); details in ~/notes/kentarrito/chats/20261205-000.md
+    * blocked: repo does not exist on GitHub and kentarrito's token cannot create kyotoai org repos -> org owner must create it (empty, private) + grant write; then push
+'''
+please create git clone kyotoai/notes repo in here and create the code inside like
+
+notes/
+  shared/
+    1_how_to_setup_aws.md  # something human will read. should be plain and simple to read using plain english
+    ...
+    README.md
+  agent_templates/
+    AGENTS.md
+    CLAUDE.md
+  kentarrito/  # collaborator name
+    agents/
+      1_***.md # detailed info like ones in ai_notes
+      ...
+      README.md
+    chats/ # where prompt and summary of output are here. one md corresponds to one chat
+      20261205-000.md  # create md instead of directly putting into
+      ...
+    kentarrito.md  # history of modification (the prompt currently here
+    ...   # free space. each collaborator can use this freely
+  README.md    # Basic info about how to start working and how this repo works.
+
+About this notes:
+
+* Each collaborator should update this every time they make new modification on their branch
+* Only use main. Just merge local main directly to origin/main
+* Be careful when modifying shared, agent_templates and README.md in root.
+
+
+Please see SEIMEI_/notes and create the repo and push it
+'''
