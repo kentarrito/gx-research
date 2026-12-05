@@ -529,7 +529,8 @@ Is there opensource cam system? Do you think its integratable in the webservice?
     * 12-05 day ran 0 experiments: both GX instances + 2nd reranker 'not ready after 900s', 1st reranker smoke curl empty (JSONDecodeError); 0.21 USD GPU
     * fixed in agentloop/vast.py: no host-key pinning for Vast hosts (suspected cause), timeout 1500 s, not-ready machine blacklisted, error says why; reranker smoke retried 10 min + log tails
     * probe scripts/probe_gx_provision.py launched (detached, push on finish); details notes/agent_structure.md 8.1, gotcha 15
-    * daily Claude review: concerns + design asked in chat before building (not scheduled yet)
+    * probe OK: ready 71 s, built + smoke 11.4 min, destroyed (one host; cause of 12-05 still unproven)
+    * daily Claude review (user chose: EC2 cron + claude -p, feedback + notes only, 13:00 JST): scripts/claude_daily_review.sh (+ _prompt.md), cron installed; validation run on 2026-12-04 launched
 '''
 check today's gx run. I think it didn't go well. please debug it. Also, I wanna scedule claude code run to investigate the gx system and experimental result everyday and try giving the feedback through feedback md file. 
 

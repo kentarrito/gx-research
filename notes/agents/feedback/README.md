@@ -25,6 +25,8 @@ How agents see it (code: `agentloop/notes.py` `feedback_digest`, `agentloop/orch
 
 - `open`: act on it; `standing`: a permanent instruction (stays injected); `addressed (...)`: done, no longer injected.
 - Only humans or Claude change `status` (edit the line). Agents add new items; they do not edit existing ones.
+- Daily Claude review (`scripts/claude_daily_review.sh`, 13:00 JST): adds at most 3 items/day (`from: claude (daily review <date>)`),
+  closes addressed ones, keeps user+Claude open/standing items at 8 or fewer, never changes user items.
 - To give feedback by hand: copy the format above into the next number, commit and push (`AGENTS.md` git rules). It takes
   effect at the next agent run (no restart needed).
 
