@@ -471,3 +471,9 @@ ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMmGG9fLL+qCcXo0FuUX3IQw6xo+DKcgI8cF5msPW8a3
 
 Heres the new public key
 '''
+
+- [x] Can Claude refer to artifacts?
+    * answered in chat: yes, via the Artifact tool (list / read by claude.ai/artifact URL); listed the 4 visible artifacts
+'''
+can you refer to artifact?
+'''
