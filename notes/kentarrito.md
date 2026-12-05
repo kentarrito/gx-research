@@ -525,14 +525,21 @@ I already created the repo
 Is there opensource cam system? Do you think its integratable in the webservice? Search on the web
 '''
 
-- [ ] Debug today's agentloop run + daily Claude review that writes feedback md
+- [x] Debug 12-05 provisioning failure; daily Claude review as a scheduled session on the EC2 (phone-visible), feedback via md
     * 12-05 day ran 0 experiments: both GX instances + 2nd reranker 'not ready after 900s', 1st reranker smoke curl empty (JSONDecodeError); 0.21 USD GPU
     * fixed in agentloop/vast.py: no host-key pinning for Vast hosts (suspected cause), timeout 1500 s, not-ready machine blacklisted, error says why; reranker smoke retried 10 min + log tails
     * probe scripts/probe_gx_provision.py launched (detached, push on finish); details notes/agent_structure.md 8.1, gotcha 15
     * probe OK: ready 71 s, built + smoke 11.4 min, destroyed (one host; cause of 12-05 still unproven)
     * daily Claude review (user chose: EC2 cron + claude -p, feedback + notes only, 13:00 JST): scripts/claude_daily_review.sh (+ _prompt.md), cron installed; validation run on 2026-12-04 launched
+    * validation review of 12-04 (3 min): 4 verdicts disputed, F002-F004 written, committed; its git push was refused by the headless allowlist
+    * follow-up: moved to cloud scheduled task 'GX daily review' (trig_01BsFbWaVZ5pefDUC5E55fB4), 12:46 JST daily, Opus, fresh session in the
+      kentarrito-plasma bridge env (EC2, phone-visible); claude -p cron removed, script kept as headless fallback (wrapper now commits)
 '''
 check today's gx run. I think it didn't go well. please debug it. Also, I wanna scedule claude code run to investigate the gx system and experimental result everyday and try giving the feedback through feedback md file. 
 
 If you think this system (claude and human gives feedback to the seimei system) doesn't work, tell me before)
+'''
+
+'''
+Hmmm, I wanna run claude code from remote like here. This way, I can check everyday with my phone. Is it possible?
 '''

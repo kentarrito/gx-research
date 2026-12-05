@@ -8,8 +8,8 @@ multi-agent structure for autonomous GX research: planner/reviewer/simulator/ver
 `scripts/cron_agent_day.sh`, up to 8 loops: 4 on the low-shear BC problem (nonlinear), then 4 on negative triangularity
 (idea 01), each with half the cap, see `agentloop/problems.py`; a phone push at start and after every loop; manual run `bash scripts/run_agent_day.sh 2`),
 `notes/agents/feedback/` (feedback on runs/outcomes from the user, Claude or agents; injected into every loop agent's context),
-`results/agent_loop/` (experiment registry + per-agent-run tracking). A **daily Claude Code review** (EC2 cron 13:00 JST, `scripts/claude_daily_review.sh`, headless `claude -p`, may edit only `notes/agents/**`)
-reviews each agent day, writes `notes/agents/claude_review/<date>.md` and steers the next day through feedback items. Large raw output (`*.nc`) is not kept here.
+`results/agent_loop/` (experiment registry + per-agent-run tracking). A **daily Claude Code review** (cloud scheduled task "GX daily review", 12:46 JST, fresh session on this EC2 via the bridge, visible in the
+Claude app; prompt `scripts/claude_daily_review_prompt.md`, may edit only `notes/agents/**`; headless fallback `scripts/claude_daily_review.sh`) reviews each agent day, writes `notes/agents/claude_review/<date>.md` and steers the next day through feedback items. Large raw output (`*.nc`) is not kept here.
 
 GX (https://gx.readthedocs.io, repo `https://bitbucket.org/gyrokinetics/gx`) is a GPU-native gyrokinetic code
 (Hermite-Laguerre velocity space, pseudo-spectral in x/y). This experiment sets it up on one rented Vast.ai GPU and runs

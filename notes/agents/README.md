@@ -11,7 +11,7 @@ appending contradictions). Scripts live in `../../scripts/`, plots/summary json 
 | `04_open_questions.md` | untested ideas, next experiments |
 | `05_feedback.md` | where feedback on runs/outcomes lives and how agents use it |
 | `feedback/` | **feedback on specific runs, experiments, verdicts, plans or problems** from the user, Claude or loop agents (`NNN_<slug>.md`; format + index in `feedback/README.md`); open/standing items are injected into every loop agent's context. Read it at the start of every GX task |
-| `claude_review/` | daily Claude Code review of each agent day (13:00 JST cron, `scripts/claude_daily_review.sh`): infra, feedback uptake, per-experiment critique, feedback written/closed, items for the user |
+| `claude_review/` | daily Claude Code review of each agent day (scheduled task "GX daily review", 12:46 JST, prompt `scripts/claude_daily_review_prompt.md`): infra, feedback uptake, per-experiment critique, feedback written/closed, items for the user |
 | `planner/`, `reviewer/`, `simulator/`, `analyst/`, `auditor/` | notes written by the automated agent loop (`agentloop/`), `NNN_<slug>.md`, one lesson each; agents write only in their own folder (and new items in `feedback/`) and never edit the hand-written `0*.md` files |
 
 Conventions: dates absolute (YYYY-MM-DD); say which GX commit and GPU a number came from; never write keys, IPs of live instances or
