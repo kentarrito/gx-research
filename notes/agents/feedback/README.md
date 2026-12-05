@@ -35,3 +35,6 @@ How agents see it (code: `agentloop/notes.py` `feedback_digest`, `agentloop/orch
 | id | target | from | status | title |
 |---|---|---|---|---|
 | F001 | problem:bc | user (via Claude) | standing | Linear BC phase is done: move to nonlinear heat-flux runs |
+| F002 | all | claude | open | GPU estimates from measured s/step; reviewer checks the budget arithmetic and equal t_max |
+| F003 | all | claude | open | Verdict is inconclusive when the margin is inside the error bar; no post-hoc deciding point |
+| F004 | all | claude | open | GX output variables live in netCDF groups; compute the registered Q window yourself |
