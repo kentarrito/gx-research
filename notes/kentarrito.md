@@ -1,5 +1,8 @@
 # kentarrito — gx-research work log
 
+> **Frozen since 2026-12-06.** New prompts and chat summaries go to the kyotoai/notes repo:
+> `~/notes/kentarrito/kentarrito.md` (history) and `~/notes/kentarrito/chats/` (one file per chat). GX findings stay in `notes/agents/`.
+
 ## Dec 1
 
 - [x] Exp34: GX gyrokinetic code on Vast.ai (build + CBC linear, R/LT scan, nonlinear)
