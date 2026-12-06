@@ -1,0 +1,241 @@
+{
+ "id": "E20261207-02",
+ "date_jst": "2026-12-07",
+ "loop": 2,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-06T22:32:19+00:00",
+ "plans": [
+  {
+   "title": "Does the linked-vs-periodic BC gap in Q_i close with tube length? nperiod=6 at matched x0=56.1/jtwist=1, reduced resolution (both runs identical)",
+   "hypothesis": "E20261207-01 showed periodic vs linked Q_i differ by +7.9% at nperiod=4 (matched x0=56.1, jtwist=1). The BC effect shrank from +24/-30% (np1/np2) to 7.9% (np4), so the difference should keep shrinking: at nperiod=6, |Q_per_np6 - Q_link_np6| / Q_link_np6 <= max(2*sigma_pooled, 5%).",
+   "motivation": "This is the direct next step named in the E20261207-01 lesson (test np6 / next affordable length). np6 at full resolution (ny=64/nx=192/ntheta=24) would cost ~3947s*1.5 = 5900s*1.3 = 128 min/job > 90-min cap, so both compared runs use the SAME reduced resolution ny=48/nx=96 (ntheta=24, nh=8, nl=4 unchanged), which the new scope explicitly permits for a BC comparison. Relative cost estimate from measured s/step: linked np4 full-res = 3947 s GPU for t=600 (E20261207-01); scaling by length 1.5 and resolution (48*96)/(64*192)=0.375 gives 2218 s = 37 min/job; x1.3 safety = 48 min/job, 2 jobs = 96 min <= 120-min experiment cap.",
+   "preregistered": {
+    "metric": "Time-averaged ion heat flux Q = mean of /Diagnostics/HeatFlux_st (ion channel) over the pre-registered window t=[360,600] of the t_max=600 run; error = SEM of 6 consecutive 40-t block means (same estimator as E20261206-03/04 and E20261207-01, so the np4 references are reusable for context but NOT for grading).",
+    "success_rule": "SUPPORTED (BC gap closed at np6) if dQ = |Q_per_np6 - Q_link_np6| / Q_link_np6 <= max(2*sigma_pooled, 5%), with 2*sigma_pooled = 2*sqrt(SEM_per^2+SEM_link^2)/Q_link (both as a FRACTION of Q_link per the E20261206-04 units lesson). REFUTED if dQ > max(2*sigma_pooled, 5%).",
+    "fail_rule": "Either job incomplete (t_end < 570), non-finite HeatFlux_st, or saturation test failed (fitted drift of the 120-t moving average of Q over t=[360,600] > 5%/100 t, same rule as E20261206-04/07-01) => verdict INCONCLUSIVE, no grading of dQ.",
+    "cases": "2 GX jobs from benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in, both with: shat=0.08, t_max=600, nperiod=6, jtwist=1, x0=56.1 (explicit in both), ny=48, nx=96, ntheta=24, nhermite=8, nlaguerre=4, fields=false/moments=false, fluxes=true; job 1 boundary=\"linked\", job 2 boundary=\"periodic\". Identical resolution and t_max in both (F002).",
+    "error_bar": "SEM of 6x40-t block means over t=[360,600] (~5-10% honest uncertainty for a single nonlinear run; threshold floor 5% is above 2x the expected ~1-2% pooled SEM, so the rule is error-bar-dominated, as pre-registered)."
+   },
+   "runs": [
+    {
+     "name": "link_np6_lowres",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08; nperiod=6; jtwist=1; x0=56.1; boundary=\"linked\"; ny=48; nx=96; t_max=600; fields/moments off, fluxes on (all other keys unchanged)",
+     "est_gpu_min": 48
+    },
+    {
+     "name": "per_np6_lowres",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "identical to link_np6_lowres except boundary=\"periodic\"",
+     "est_gpu_min": 44
+    }
+   ],
+   "est_gpu_min_total": 92,
+   "addresses_feedback": [
+    "F002",
+    "F001"
+   ]
+  },
+  {
+   "title": "W7-X VMEC nonlinear baseline + timing probe: does linked Q_i saturate and what does a low-shear VMEC nonlinear run cost (prerequisite for exact-periodic Q question)?",
+   "hypothesis": "A W7-X VMEC nonlinear run with adiabatic electrons at the shipped benchmark resolution (ny=64/nx=192/ntheta=24, nperiod=1, linked BC) saturates by t=400: the drift of the 120-t moving average of Q_i over the window t=[280,400] is <= 5%/100 t, and Q_i is finite and positive after t=50.",
+   "motivation": "Registry question 4 (does 'exact periodic' VMEC differ in Q the way it differed in linear gamma, up to 37%?) has not been touched in the nonlinear phase; every nonlinear experiment so far is Miller. This experiment measures the W7-X nonlinear cost (s/step from a real run, per F002) and saturation behavior, which any later linked-vs-exact-periodic W7-X comparison needs as its reference and its timing anchor. GX paper: ~28 min on one A100 for the shipped W7-X nonlinear case, ~1 h expected on a 3090. This is a small, single-job prerequisite step, exactly as the loop requires (measure s/step with a short/medium run before a long one).",
+   "preregistered": {
+    "metric": "Q = mean of /Diagnostics/HeatFlux_st (ion channel) over t=[280,400] for the t_max=400 run; error = SEM of 3 consecutive 40-t block means. Secondary outputs: s/step from the GX log (total steps vs GPU time) and t_end.",
+    "success_rule": "SUPPORTED if t_end >= 380 (>=95% of t_max), HeatFlux_st finite and positive after t=50, AND the fitted drift of the 120-t moving average of Q over t=[280,400] is <= 5%/100 t. Then the W7-X nonlinear cost and saturation window are established and the next experiment (linked vs exact periodic at this length) can be planned with measured s/step.",
+    "fail_rule": "If the drift > 5%/100 t (not saturated at t=400) the experiment still returns the measured s/step and the verdict is INCONCLUSIVE on saturation with the explicit lesson 'extend t_max before any BC comparison'; if the job is walltime-killed (t_end < 380) the experiment failed the F002 estimate rule.",
+    "cases": "1 GX job from benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with t_max=400, boundary=\"linked\" (shipped default settings otherwise: nperiod=1, ny=64/nx=192/ntheta=24, fluxes on, fields/moments off). No BC comparison yet - this is the timing + saturation + reference-Q run.",
+    "error_bar": "SEM of 3x40-t block means over t=[280,400] (small-sample, so quoted as ~sqrt(3)x larger than the 6-block SEM used later); the saturation threshold 5%/100 t is the same rule already used in E20261206-04 and E20261207-01, comfortably above the block-noise level seen there (<=0.5%/100 t)."
+   },
+   "runs": [
+    {
+     "name": "w7x_link_np1_base",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "t_max=400 (or shipped t_max if it is already >=400); verify fields/moments off and fluxes on; all physics keys unchanged",
+     "est_gpu_min": 75
+    }
+   ],
+   "est_gpu_min_total": 75,
+   "addresses_feedback": [
+    "F002",
+    "F001"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The closest prior work (Ball et al. 2020, J. Plasma Phys., doi:10.1017/s0022377820000197 on turbulent self-interaction through the parallel BC; St-Onge et al. 2022, PPCF, doi:10.1088/1361-6587/aca4f8 on phase-shift-periodic BCs for low shear; Ball & Brunner 2021 non-twisting flux tube, doi:10.1088/1361-6587/abf8f4) establishes qualitatively that BC choice and tube length affect nonlinear fluxes, but none quantifies the linked-vs-periodic Q_i gap vs tube length for GX at low shear (shat=0.08, Miller geometry). Plan 1 extends the measured E20261207-01 np4 result (+7.9%) to np6 with an identical-resolution pair — a concrete, unanswered convergence step.",
+  "feasibility": "",
+  "closest_prior_work": [
+   {
+    "title": "Eliminating turbulent self-interaction through the parallel boundary condition in local gyrokinetic simulations",
+    "url": "https://doi.org/10.1017/s0022377820000197",
+    "relation": "Prior work shows turbulent self-interaction through the parallel BC biases nonlinear fluxes when the tube is too short; Plan 1's question (does the linked-vs-periodic Q gap close with tube length) is the GX-specific, low-shear quantitative version, not answered there for Miller shat=0.08 or for GX's BC options."
+   },
+   {
+    "title": "A phase-shift-periodic parallel boundary condition for low-magnetic-shear scenarios",
+    "url": "https://doi.org/10.1088/1361-6587/aca4f8",
+    "relation": "Formulates generalized/phase-shift periodic BCs for low magnetic shear; does not measure the convergence of Q_i with tube length for GX's linked vs periodic BC, so Plan 1 is not already answered."
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Alternative domain/BC for long or low-shear tubes with nonlinear convergence tests, but no direct answer to the linked-vs-periodic Q_i gap vs tube length in GX."
+   }
+  ],
+  "requested_changes": "For Plan 2 (rejected as proposed): (1) Fix the input description — the shipped W7-X benchmark is ny=96/nx=96/ntheta=48/nperiod=1/npol=1/boundary=\"fix aspect\"/t_max=200, not ny=64/nx=192/ntheta=24. (2) Do not set t_max=400 before measuring s/step: the ~1 h (3090) cost at t_max=200 doubles to ~2 h > 90-min cap. Add a short timing job (t_max=60-100) and derive the estimate as measured s/step x steps x 1.3 per F002; alternatively keep t_max=200 and pre-register the saturation window on t=[160,200] if the drift rule is met there. (3) State boundary=\"fix aspect\" explicitly as the shipped default and confirm \"linked\" is valid/well-defined for VMEC geometry before planning the linked-vs-exact-periodic comparison.",
+  "pairwise_reason": "Plan 1 is budget-feasible with measured s/step scaling (2 jobs x ~48 min <= 120-min cap, each <= 90 min), uses identical resolution/t_max in both runs per F002, has a fully gradable pre-registered rule (same estimator as the already-verified E20261207-01), and directly extends the loop's nonlinear BC-convergence question. Plan 2 has merit as a prerequisite for question 4 (exact periodic, VMEC) but misquotes the W7-X input (actual: ny=96/nx=96/ntheta=48, boundary=\"fix aspect\", t_max=200) and its t_max=400 run at shipped resolution likely costs ~2 h on a 3090, exceeding the 90-min job cap and F002's no-guessing rule; it must be re-scoped with a short timing probe first. Plan 1 should run this loop; Plan 2 is rejected pending a re-plan.",
+  "n_searches": 1
+ },
+ "plan": {
+  "title": "Does the linked-vs-periodic BC gap in Q_i close with tube length? nperiod=6 at matched x0=56.1/jtwist=1, reduced resolution (both runs identical)",
+  "hypothesis": "E20261207-01 showed periodic vs linked Q_i differ by +7.9% at nperiod=4 (matched x0=56.1, jtwist=1). The BC effect shrank from +24/-30% (np1/np2) to 7.9% (np4), so the difference should keep shrinking: at nperiod=6, |Q_per_np6 - Q_link_np6| / Q_link_np6 <= max(2*sigma_pooled, 5%).",
+  "motivation": "This is the direct next step named in the E20261207-01 lesson (test np6 / next affordable length). np6 at full resolution (ny=64/nx=192/ntheta=24) would cost ~3947s*1.5 = 5900s*1.3 = 128 min/job > 90-min cap, so both compared runs use the SAME reduced resolution ny=48/nx=96 (ntheta=24, nh=8, nl=4 unchanged), which the new scope explicitly permits for a BC comparison. Relative cost estimate from measured s/step: linked np4 full-res = 3947 s GPU for t=600 (E20261207-01); scaling by length 1.5 and resolution (48*96)/(64*192)=0.375 gives 2218 s = 37 min/job; x1.3 safety = 48 min/job, 2 jobs = 96 min <= 120-min experiment cap.",
+  "preregistered": {
+   "metric": "Time-averaged ion heat flux Q = mean of /Diagnostics/HeatFlux_st (ion channel) over the pre-registered window t=[360,600] of the t_max=600 run; error = SEM of 6 consecutive 40-t block means (same estimator as E20261206-03/04 and E20261207-01, so the np4 references are reusable for context but NOT for grading).",
+   "success_rule": "SUPPORTED (BC gap closed at np6) if dQ = |Q_per_np6 - Q_link_np6| / Q_link_np6 <= max(2*sigma_pooled, 5%), with 2*sigma_pooled = 2*sqrt(SEM_per^2+SEM_link^2)/Q_link (both as a FRACTION of Q_link per the E20261206-04 units lesson). REFUTED if dQ > max(2*sigma_pooled, 5%).",
+   "fail_rule": "Either job incomplete (t_end < 570), non-finite HeatFlux_st, or saturation test failed (fitted drift of the 120-t moving average of Q over t=[360,600] > 5%/100 t, same rule as E20261206-04/07-01) => verdict INCONCLUSIVE, no grading of dQ.",
+   "cases": "2 GX jobs from benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in, both with: shat=0.08, t_max=600, nperiod=6, jtwist=1, x0=56.1 (explicit in both), ny=48, nx=96, ntheta=24, nhermite=8, nlaguerre=4, fields=false/moments=false, fluxes=true; job 1 boundary=\"linked\", job 2 boundary=\"periodic\". Identical resolution and t_max in both (F002).",
+   "error_bar": "SEM of 6x40-t block means over t=[360,600] (~5-10% honest uncertainty for a single nonlinear run; threshold floor 5% is above 2x the expected ~1-2% pooled SEM, so the rule is error-bar-dominated, as pre-registered)."
+  },
+  "runs": [
+   {
+    "name": "link_np6_lowres",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=0.08; nperiod=6; jtwist=1; x0=56.1; boundary=\"linked\"; ny=48; nx=96; t_max=600; fields/moments off, fluxes on (all other keys unchanged)",
+    "est_gpu_min": 48
+   },
+   {
+    "name": "per_np6_lowres",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "identical to link_np6_lowres except boundary=\"periodic\"",
+    "est_gpu_min": 44
+   }
+  ],
+  "est_gpu_min_total": 92,
+  "addresses_feedback": [
+   "F002",
+   "F001"
+  ]
+ },
+ "preregistered": {
+  "metric": "Time-averaged ion heat flux Q = mean of /Diagnostics/HeatFlux_st (ion channel) over the pre-registered window t=[360,600] of the t_max=600 run; error = SEM of 6 consecutive 40-t block means (same estimator as E20261206-03/04 and E20261207-01, so the np4 references are reusable for context but NOT for grading).",
+  "success_rule": "SUPPORTED (BC gap closed at np6) if dQ = |Q_per_np6 - Q_link_np6| / Q_link_np6 <= max(2*sigma_pooled, 5%), with 2*sigma_pooled = 2*sqrt(SEM_per^2+SEM_link^2)/Q_link (both as a FRACTION of Q_link per the E20261206-04 units lesson). REFUTED if dQ > max(2*sigma_pooled, 5%).",
+  "fail_rule": "Either job incomplete (t_end < 570), non-finite HeatFlux_st, or saturation test failed (fitted drift of the 120-t moving average of Q over t=[360,600] > 5%/100 t, same rule as E20261206-04/07-01) => verdict INCONCLUSIVE, no grading of dQ.",
+  "cases": "2 GX jobs from benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in, both with: shat=0.08, t_max=600, nperiod=6, jtwist=1, x0=56.1 (explicit in both), ny=48, nx=96, ntheta=24, nhermite=8, nlaguerre=4, fields=false/moments=false, fluxes=true; job 1 boundary=\"linked\", job 2 boundary=\"periodic\". Identical resolution and t_max in both (F002).",
+  "error_bar": "SEM of 6x40-t block means over t=[360,600] (~5-10% honest uncertainty for a single nonlinear run; threshold floor 5% is above 2x the expected ~1-2% pooled SEM, so the rule is error-bar-dominated, as pre-registered)."
+ },
+ "jobs": [],
+ "verifier": null,
+ "results": {
+  "summary": "Experiment E20261207-02 (nperiod=6 linked vs periodic, reduced resolution ny=48/nx=96, matched x0=56.1/jtwist=1, shat=0.08) produced NO jobs and NO data. gx_jobs for this experiment reports {\"jobs\": []}, and the verifier output is {\"jobs\": []}. The job directory /workspace/agent_runs/E20261207-02/ does not exist on the GPU instance (only E20261207-01 with the np4 reference run is present); no .out.nc file for E20261207-02 exists anywhere on the instance. The simulator's run record states it queued no job. Therefore the pre-registered metric (mean HeatFlux_st over t=[360,600], SEM of 6x40-t block means) cannot be computed for either case, and the success rule (dQ <= max(2*sigma_pooled, 5%)) cannot be graded. Per the plan's fail rule, the outcome is INCONCLUSIVE: no data at all. I left feedback for the planner/simulator to re-queue the experiment unchanged and to verify job submission before handoff; the pre-registered rule should stay frozen and be reused when the jobs actually run.",
+  "numbers": {
+   "E20261207-02": {
+    "status": "NO_DATA",
+    "jobs": [],
+    "Q_link_np6": null,
+    "Q_per_np6": null,
+    "dQ": null,
+    "verdict_input": "metric not computable; per fail_rule the verdict is INCONCLUSIVE (no data at all)",
+    "note": "No /Diagnostics/HeatFlux_st files exist for this experiment. Only the np4 reference run E20261207-01/periodic_np4_x0_56 (t_end=600.03, 0.1707 s/step, 58.05 min GPU) was found on the instance."
+   }
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "No jobs were queued and no data exist for E20261207-02: the simulator's record and verifier output both show {\"jobs\": []}, and /workspace/agent_runs/E20261207-02/ does not exist on the GPU instance (confirmed by my own ls; only E20261207-01 is present). The pre-registered metric (mean HeatFlux_st over t=[360,600], SEM of 6x40-t blocks) is not computable for either the linked or the periodic np6 case, so the success rule dQ <= max(2*sigma_pooled, 5%) cannot be graded. Per the plan's own fail rule this is INCONCLUSIVE. The frozen rule should be reused unchanged once the jobs are actually queued and run.",
+  "checks": [
+   {
+    "check": "jobs required by the rule exist and passed the verifier",
+    "passed": false,
+    "evidence": "verifier output {\"jobs\": []}; gx_jobs empty; /workspace/agent_runs/E20261207-02/ absent (spot-checked via ls on the instance); only E20261207-01 exists"
+   },
+   {
+    "check": "analyst numbers consistent with verifier output",
+    "passed": true,
+    "evidence": "analyst reports NO_DATA with jobs=[] — consistent with the verifier and the missing job directory; no numbers were fabricated"
+   },
+   {
+    "check": "metric computed as pre-registered",
+    "passed": true,
+    "evidence": "metric could not be computed; analyst correctly applied the fail_rule (either job incomplete / no data => INCONCLUSIVE) instead of grading dQ"
+   },
+   {
+    "check": "error bar adequate for threshold",
+    "passed": true,
+    "evidence": "n/a — no data; rule reused unchanged next time"
+   }
+  ],
+  "lessons": [
+   "Simulator handoff must be checked before the analyst step: verify gx_jobs shows the queued jobs and /workspace/agent_runs/<exp_id>/ exists; an empty job list means the whole experiment's GPU budget is wasted.",
+   "Re-queue E20261207-02 unchanged: the pre-registered rule (np6, ny=48/nx=96, x0=56.1, jtwist=1, shat=0.08, t=[360,600] window, 6x40-t blocks) is still valid and frozen; do not re-plan.",
+   "E20261207-01's np4 reference run (t_end=600.03, 0.1707 s/step, 58.05 min GPU at full res) is a good s/step datapoint for future cost estimates; reduced-res np6 estimates of ~48 min/job look plausible but should still be measured with a short run first."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261207-02-planner-4a89a4",
+   "role": "planner",
+   "duration_s": 44.3,
+   "usd_total": 0.0298,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261207-02-reviewer-3d79a8",
+   "role": "reviewer",
+   "duration_s": 38.4,
+   "usd_total": 0.03096,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261207-02-simulator-bc265b",
+   "role": "simulator",
+   "duration_s": 14.3,
+   "usd_total": 0.00887,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261207-02-analyst-ad4a6f",
+   "role": "analyst",
+   "duration_s": 48.9,
+   "usd_total": 0.01543,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261207-02-auditor-031c93",
+   "role": "auditor",
+   "duration_s": 9.6,
+   "usd_total": 0.00426,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-06T22:32:19+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-06T22:33:42+00:00",
+   "msg": "approved: Does the linked-vs-periodic BC gap in Q_i close with tube length? nperiod=6 at matched x0=56.1/jtwist=1, reduced resolution (both runs identical)"
+  },
+  {
+   "t": "2026-12-06T22:33:56+00:00",
+   "msg": "simulator queued no job"
+  },
+  {
+   "t": "2026-12-06T22:34:55+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "cost_usd_day_so_far": {
+  "gpu": 0.0169,
+  "gpu_uncounted": 0.0849,
+  "llm": 0.2056,
+  "gpu_live": 0.3029
+ },
+ "outcome": "NO RUN (simulator queued no GX job)"
+}
