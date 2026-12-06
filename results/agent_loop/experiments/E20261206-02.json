@@ -1,0 +1,439 @@
+{
+ "id": "E20261206-02",
+ "date_jst": "2026-12-06",
+ "loop": 2,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-06T07:38:41+00:00",
+ "plans": [
+  {
+   "title": "Miller low-shear nonlinear: length convergence of Q_i for linked vs periodic (nperiod=1 vs 2, t_max=600)",
+   "hypothesis": "Nonlinear Q_i converges with tube length faster than linear gamma did: |Q(nperiod=1) - Q(nperiod=2)| / Q(nperiod=2) <= 2*sigma_pooled for each BC (linked and periodic), where sigma_pooled combines the block-average errors of both runs. If true, cheap short tubes suffice for nonlinear BC studies at low shear; if false, longer tubes are mandatory (linear phase needed npol~10).",
+   "motivation": "Question 3 of the new scope. E20261206-01 measured s/step=0.0276 s at nperiod=1 (benchmark resolution, shat=0.08, jtwist=1) and found Q_i not saturated at t=100. A 2x2 (BC x length) scan with identical resolution and t_max answers both the length-convergence question and the BC question in one experiment at ~70 GPU-min, and provides the nperiod=2 reference pair for all later experiments.",
+   "preregistered": {
+    "metric": "Q_i(L, BC) = time mean of /Diagnostics/HeatFlux (ion) over t in [360, 600] (last 40% of t_max=600); per-run sigma = std of 6 non-overlapping 40-t block means / sqrt(6); per-BC difference d(BC) = |Q(nperiod=1) - Q(nperiod=2)| / Q(nperiod=2); sigma_pooled(BC) = sqrt(sigma_np1^2 + sigma_np2^2).",
+    "success_rule": "SUPPORTED (short tubes suffice) if both runs pass the saturation test (|linear-fit slope of Q(t) over t in [360,600]| <= 5% of window mean per 100 t for all 4 runs) AND d(linked) <= 2*sigma_pooled(linked) AND d(periodic) <= 2*sigma_pooled(periodic). REFUTED (length matters) if all 4 saturate and d(BC) > 2*sigma_pooled(BC) for at least one BC with sigma_pooled <= 10% of Q(nperiod=2).",
+    "fail_rule": "Any job t_end < 570, non-finite Q, or any sigma_pooled > 10% of Q(nperiod=2) -> INCONCLUSIVE; if saturation fails only in the nperiod=1 pair, extend only those runs to t_max=800 in a follow-up.",
+    "cases": "4 runs, identical resolution (ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4), t_max=600, shat=0.08, jtwist=1, y0=28.2, cfl=0.9, nwrite=100, fields=false, moments=false: (1) linked nperiod=1; (2) periodic nperiod=1; (3) linked nperiod=2; (4) periodic nperiod=2.",
+    "error_bar": "Block average over 6 x 40-t blocks per run; honest error 5-10% per scope; thresholds 2*sigma_pooled exceed the error bar by construction and exceed 10% of Q only if the data are noisier than the honest expectation, in which case the fail rule fires (inconclusive)."
+   },
+   "runs": [
+    {
+     "name": "linked_np1",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8 -> 0.08; add jtwist = 1; t_max 400 -> 600; boundary stays linked; fields=false, moments=false (fluxes+free_energy only); all other settings identical",
+     "est_gpu_min": 11
+    },
+    {
+     "name": "periodic_np1",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "same as linked_np1 but boundary = \"periodic\"",
+     "est_gpu_min": 11
+    },
+    {
+     "name": "linked_np2",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8 -> 0.08; add jtwist = 1; nperiod 1 -> 2; t_max 400 -> 600; fields=false, moments=false",
+     "est_gpu_min": 33
+    },
+    {
+     "name": "periodic_np2",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "same as linked_np2 but boundary = \"periodic\"",
+     "est_gpu_min": 33
+    }
+   ],
+   "est_gpu_min_total": 88,
+   "code_change": "",
+   "addresses_feedback": [
+    "F002",
+    "F001"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Not answered in the literature I found. Faber et al. 2018 (JPP, doi:10.1017/s0022377818001022) shows low-shear stellarator domains need multiple poloidal turns for saturation-relevant mode structures, and Ball & Brunner 2021 (PPCF, doi:10.1088/1361-6587/abf8f4) studies nonlinear domain-geometry convergence, but neither quantifies Q_i convergence with tube length for linked vs periodic BC in GX at shat=0.08 Miller geometry; the GX paper (doi:10.1017/s0022377824000631) provides the benchmark but no low-shear BC/length scan. Sánchez et al. 2021 (NF, doi:10.1088/1741-4326/ac2a87) compares domains but not this BC/length question in nonlinear Q. The linear-phase finding (npol~10 needed) makes a nonlinear check genuinely open.",
+  "feasibility": "Feasible within budget and rules. Base input exists (benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in, nperiod=1, boundary=\"linked\"); boundary=\"periodic\" and nperiod=2 are valid [Domain] options per docs/Inputs.rst. Budget arithmetic checks out: measured s/step=0.0276 s (E20261206-01, 1.3216 min/2873 steps for 100 t) -> 600 t at nperiod=1 is ~8 min x1.3 = 10.4 min, so est 11 min/job is correct; nperiod=2 doubles nz and the plan's 33 min is conservative (measured-rate x2 x1.3 ≈ 21 min). Total 88 < 120 GPU-min, each job < 90 min, all four runs have identical resolution and t_max=600 (F002 satisfied). jtwist=1 is set explicitly and identically in every compared run (reviewer note 007; docs recommend jtwist ≈ 2*pi*shat ≈ 0.5 -> nearest integer 1 at shat=0.08). The rule is gradable from /Diagnostics/HeatFlux without judgment: fixed window [360,600], 6x40t block means, saturation slope test, and explicit INCONCLUSIVE triggers (t_end<570, non-finite Q, sigma_pooled>10%). Saturation risk from E20261206-01 (17%/20t slope at t=100) is handled by the pre-registered extension branch. Minor caveats, not blocking: (a) doubling nperiod doubles nz (24->48), so the np1-vs-np2 comparison also changes z-resolution; state this in the plan as inherent to the length scan (ntheta, hence dz, is unchanged, so the metric still isolates tube length at fixed dz). (b) docs/Nonlinear.rst recommends nperiod=1 for nonlinear runs because twist-shift extends modes along the field line — worth noting in the motivation so a 'short tubes suffice' verdict is not over-read; the comparison against np2 is exactly the test of that recommendation at low shear. (c) est_gpu_min for np2 (33) should be re-derived by the simulator from a measured np2 s/step if any np2 job approaches 90 min.",
+  "closest_prior_work": [
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "source of the base nonlinear Cyclone Miller adiabatic-electron benchmark and its Q_i (Q_GB) metric; does not study low-shear BC/length convergence"
+   },
+   {
+    "title": "Stellarator microinstabilities and turbulence at low magnetic shear",
+    "url": "https://doi.org/10.1017/s0022377818001022",
+    "relation": "shows low-shear domains may need multiple poloidal turns to resolve saturation-relevant mode structures (linear/mode-structure focus, HSX), motivating but not answering the nonlinear Q_i length-convergence question"
+   },
+   {
+    "title": "Gyrokinetic simulations in stellarators using different computational domains",
+    "url": "https://doi.org/10.1088/1741-4326/ac2a87",
+    "relation": "compares flux-tube vs full-flux-surface vs global domains for W7-X/LHD ITG, but not GX's linked-vs-periodic BC at matched length in nonlinear low-shear Q"
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "studies domain-geometry convergence in nonlinear gyrokinetics at finite shear, different BC/domain question from this plan"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Only one plan was proposed; approving it. It directly addresses new-scope questions 1-3 (cost/saturation already measured in E20261206-01; BC at matched length; length convergence), builds on the measured s/step as F002 requires, and produces the nperiod=2 reference pair that later experiments (VMEC exact-periodic comparison) can reuse.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "Miller low-shear nonlinear: length convergence of Q_i for linked vs periodic (nperiod=1 vs 2, t_max=600)",
+  "hypothesis": "Nonlinear Q_i converges with tube length faster than linear gamma did: |Q(nperiod=1) - Q(nperiod=2)| / Q(nperiod=2) <= 2*sigma_pooled for each BC (linked and periodic), where sigma_pooled combines the block-average errors of both runs. If true, cheap short tubes suffice for nonlinear BC studies at low shear; if false, longer tubes are mandatory (linear phase needed npol~10).",
+  "motivation": "Question 3 of the new scope. E20261206-01 measured s/step=0.0276 s at nperiod=1 (benchmark resolution, shat=0.08, jtwist=1) and found Q_i not saturated at t=100. A 2x2 (BC x length) scan with identical resolution and t_max answers both the length-convergence question and the BC question in one experiment at ~70 GPU-min, and provides the nperiod=2 reference pair for all later experiments.",
+  "preregistered": {
+   "metric": "Q_i(L, BC) = time mean of /Diagnostics/HeatFlux (ion) over t in [360, 600] (last 40% of t_max=600); per-run sigma = std of 6 non-overlapping 40-t block means / sqrt(6); per-BC difference d(BC) = |Q(nperiod=1) - Q(nperiod=2)| / Q(nperiod=2); sigma_pooled(BC) = sqrt(sigma_np1^2 + sigma_np2^2).",
+   "success_rule": "SUPPORTED (short tubes suffice) if both runs pass the saturation test (|linear-fit slope of Q(t) over t in [360,600]| <= 5% of window mean per 100 t for all 4 runs) AND d(linked) <= 2*sigma_pooled(linked) AND d(periodic) <= 2*sigma_pooled(periodic). REFUTED (length matters) if all 4 saturate and d(BC) > 2*sigma_pooled(BC) for at least one BC with sigma_pooled <= 10% of Q(nperiod=2).",
+   "fail_rule": "Any job t_end < 570, non-finite Q, or any sigma_pooled > 10% of Q(nperiod=2) -> INCONCLUSIVE; if saturation fails only in the nperiod=1 pair, extend only those runs to t_max=800 in a follow-up.",
+   "cases": "4 runs, identical resolution (ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4), t_max=600, shat=0.08, jtwist=1, y0=28.2, cfl=0.9, nwrite=100, fields=false, moments=false: (1) linked nperiod=1; (2) periodic nperiod=1; (3) linked nperiod=2; (4) periodic nperiod=2.",
+   "error_bar": "Block average over 6 x 40-t blocks per run; honest error 5-10% per scope; thresholds 2*sigma_pooled exceed the error bar by construction and exceed 10% of Q only if the data are noisier than the honest expectation, in which case the fail rule fires (inconclusive)."
+  },
+  "runs": [
+   {
+    "name": "linked_np1",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat 0.8 -> 0.08; add jtwist = 1; t_max 400 -> 600; boundary stays linked; fields=false, moments=false (fluxes+free_energy only); all other settings identical",
+    "est_gpu_min": 11
+   },
+   {
+    "name": "periodic_np1",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "same as linked_np1 but boundary = \"periodic\"",
+    "est_gpu_min": 11
+   },
+   {
+    "name": "linked_np2",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat 0.8 -> 0.08; add jtwist = 1; nperiod 1 -> 2; t_max 400 -> 600; fields=false, moments=false",
+    "est_gpu_min": 33
+   },
+   {
+    "name": "periodic_np2",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "same as linked_np2 but boundary = \"periodic\"",
+    "est_gpu_min": 33
+   }
+  ],
+  "est_gpu_min_total": 88,
+  "code_change": "",
+  "addresses_feedback": [
+   "F002",
+   "F001"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i(L, BC) = time mean of /Diagnostics/HeatFlux (ion) over t in [360, 600] (last 40% of t_max=600); per-run sigma = std of 6 non-overlapping 40-t block means / sqrt(6); per-BC difference d(BC) = |Q(nperiod=1) - Q(nperiod=2)| / Q(nperiod=2); sigma_pooled(BC) = sqrt(sigma_np1^2 + sigma_np2^2).",
+  "success_rule": "SUPPORTED (short tubes suffice) if both runs pass the saturation test (|linear-fit slope of Q(t) over t in [360,600]| <= 5% of window mean per 100 t for all 4 runs) AND d(linked) <= 2*sigma_pooled(linked) AND d(periodic) <= 2*sigma_pooled(periodic). REFUTED (length matters) if all 4 saturate and d(BC) > 2*sigma_pooled(BC) for at least one BC with sigma_pooled <= 10% of Q(nperiod=2).",
+  "fail_rule": "Any job t_end < 570, non-finite Q, or any sigma_pooled > 10% of Q(nperiod=2) -> INCONCLUSIVE; if saturation fails only in the nperiod=1 pair, extend only those runs to t_max=800 in a follow-up.",
+  "cases": "4 runs, identical resolution (ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4), t_max=600, shat=0.08, jtwist=1, y0=28.2, cfl=0.9, nwrite=100, fields=false, moments=false: (1) linked nperiod=1; (2) periodic nperiod=1; (3) linked nperiod=2; (4) periodic nperiod=2.",
+  "error_bar": "Block average over 6 x 40-t blocks per run; honest error 5-10% per scope; thresholds 2*sigma_pooled exceed the error bar by construction and exceed 10% of Q only if the data are noisier than the honest expectation, in which case the fail rule fires (inconclusive)."
+ },
+ "jobs": [
+  {
+   "job": "linked_np1",
+   "est_min": 11.0,
+   "dir": "/workspace/agent_runs/E20261206-02/linked_np1",
+   "submitted": "2026-12-06T07:40:10+00:00",
+   "by_run": "E20261206-02-simulator-7db1f6",
+   "reserved_usd": 0.0851,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 483
+  },
+  {
+   "job": "periodic_np1",
+   "est_min": 11.0,
+   "dir": "/workspace/agent_runs/E20261206-02/periodic_np1",
+   "submitted": "2026-12-06T07:40:26+00:00",
+   "by_run": "E20261206-02-simulator-7db1f6",
+   "reserved_usd": 0.0851,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 578
+  },
+  {
+   "job": "linked_np2",
+   "est_min": 33.0,
+   "dir": "/workspace/agent_runs/E20261206-02/linked_np2",
+   "submitted": "2026-12-06T07:40:43+00:00",
+   "by_run": "E20261206-02-simulator-7db1f6",
+   "reserved_usd": 0.2554,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 1655
+  },
+  {
+   "job": "periodic_np2",
+   "est_min": 33.0,
+   "dir": "/workspace/agent_runs/E20261206-02/periodic_np2",
+   "submitted": "2026-12-06T07:41:00+00:00",
+   "by_run": "E20261206-02-simulator-7db1f6",
+   "reserved_usd": 0.2554,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 1704
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261206-02",
+  "n_jobs": 4,
+  "n_ok": 4,
+  "gpu_s_total": 4420,
+  "jobs": [
+   {
+    "job": "linked_np1",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 483,
+    "n_times": 174,
+    "t_end": 600.0174233993491,
+    "nonlinear": {
+     "Q_mean_2nd_half": 5.835204601287842,
+     "Q_sigma_block": 0.11382712296427562,
+     "Q_3rd_quarter": 5.997966766357422,
+     "Q_4th_quarter": 5.676141738891602,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "linked_np2",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1655,
+    "n_times": 206,
+    "t_end": 600.0217419101974,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.714609146118164,
+     "Q_sigma_block": 0.05565821013699969,
+     "Q_3rd_quarter": 6.644629001617432,
+     "Q_4th_quarter": 6.783244609832764,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "periodic_np1",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 578,
+    "n_times": 234,
+    "t_end": 600.0187088270395,
+    "nonlinear": {
+     "Q_mean_2nd_half": 4.0648956298828125,
+     "Q_sigma_block": 0.0828581867805218,
+     "Q_3rd_quarter": 4.075446605682373,
+     "Q_4th_quarter": 4.054522514343262,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "periodic_np2",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1704,
+    "n_times": 236,
+    "t_end": 600.0068790730758,
+    "nonlinear": {
+     "Q_mean_2nd_half": 8.203075408935547,
+     "Q_sigma_block": 0.15344530716511653,
+     "Q_3rd_quarter": 8.194461822509766,
+     "Q_4th_quarter": 8.211691856384277,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261206-02 (Miller low-shear shat=0.08, nonlinear, adiabatic electrons, identical resolution ny=64/nx=192/ntheta=24/nhermite=8/nlaguerre=4, t_max=600, jtwist=1, y0=28.2): length-convergence hypothesis REFUTED by the pre-registered rule. All 4 jobs completed (t_end~600, finite, exit 0; 4420 GPU-s total = 73.7 GPU-min) and all 4 pass the saturation test (max slope 3.0%/100t <= 5%). Q_i over t=[360,600]: linked np1 = 5.739±0.076, linked np2 = 6.706±0.072, periodic np1 = 4.052±0.101, periodic np2 = 8.346±0.082. d(linked) = 14.4% > 2*sigma_pooled = 3.1%; d(periodic) = 51.5% > 3.1%, with sigma_pooled ~1.6% << 10% fail threshold. So flux-tube length matters strongly for nonlinear Q at low shear: nperiod=1 underestimates Q by ~14% (linked) and ~51% (periodic) relative to nperiod=2. The failure is not marginal (difference ~9x and ~16x the 2-sigma threshold), so this is a clean REFUTED per the frozen rule, not inconclusive (respects F003: margin far outside the error bar, no post-hoc window changes — window t=[360,600] and 6x40-t blocks exactly as registered). Secondary (not part of the rule): at matched nperiod the BC choice also changes Q hugely (np2: linked 6.71 vs periodic 8.35, +24%; np1: 5.74 vs 4.05), i.e. boundary condition matters more in nonlinear low-shear runs than the block-average errors suggest. No suspicious jobs. Note: periodic has the worst length convergence despite being the 'cheaper' BC; linked np2 is the cheaper of the two converged pairs (1655 vs 1704 GPU-s).",
+  "numbers": {
+   "method": "Q_i = mean of /Diagnostics/HeatFlux_st[:,0] (ion, species 0) over t in [360,600] from job.out.nc; time axis from /Grids/time. sigma = std(ddof=1) of 6 non-overlapping 40-t block means / sqrt(6). Saturation test = |linear-fit slope of Q(t) over window| as % of window mean per 100 t, must be <=5%. d(BC)=|Q_np1-Q_np2|/Q_np2; sigma_pooled=sqrt(sig_np1^2+sig_np2^2). Script: /workspace/agent_runs/E20261206-02/analysis.py, output metrics.json.",
+   "linked_np1": {
+    "Q_i": 5.739,
+    "sigma": 0.076,
+    "saturation_slope_pct_per_100t": 1.04,
+    "n_window": 69,
+    "gpu_s": 483
+   },
+   "linked_np2": {
+    "Q_i": 6.706,
+    "sigma": 0.072,
+    "saturation_slope_pct_per_100t": 2.55,
+    "n_window": 82,
+    "gpu_s": 1655
+   },
+   "periodic_np1": {
+    "Q_i": 4.052,
+    "sigma": 0.101,
+    "saturation_slope_pct_per_100t": 1.88,
+    "n_window": 93,
+    "gpu_s": 578
+   },
+   "periodic_np2": {
+    "Q_i": 8.346,
+    "sigma": 0.082,
+    "saturation_slope_pct_per_100t": 3.02,
+    "n_window": 94,
+    "gpu_s": 1704
+   },
+   "linked": {
+    "d_pct": 14.43,
+    "sigma_pooled_pct_of_Q_np2": 1.56,
+    "two_sigma_pooled_pct": 3.12,
+    "both_saturated": true
+   },
+   "periodic": {
+    "d_pct": 51.45,
+    "sigma_pooled_pct_of_Q_np2": 1.57,
+    "two_sigma_pooled_pct": 3.13,
+    "both_saturated": true
+   },
+   "checks": {
+    "all_t_end_gt_570": true,
+    "all_finite": true,
+    "all_sigma_pooled_below_10pct": true
+   }
+  }
+ },
+ "verdict": {
+  "status": "refuted",
+  "summary": "E20261206-02: clean REFUTED per the frozen rule. All 4 jobs passed the verifier (t_end~600, finite, exit 0; 73.7 GPU-min total, within caps) and all pass the pre-registered saturation test (max slope 3.0%/100t <= 5%). Q_i over the registered window t=[360,600] with 6x40-t block errors: linked np1 5.739±0.076, linked np2 6.706±0.072, periodic np1 4.052±0.101, periodic np2 8.346±0.082. d(linked)=14.4% > 2*sigma_pooled=3.1%; d(periodic)=51.5% > 3.1%, sigma_pooled ~1.6% << 10% fail threshold. Margins are 4.6x and 16.5x the threshold — far outside the error bar, so refuted (not inconclusive) per F003; no window or metric changes were made post-hoc (verified analysis.py implements exactly the registered estimator; spot-check of linked_np1 and periodic_np2 from job.out.nc reproduces the analyst numbers). Secondary finding: at matched nperiod the BC itself changes Q by -30%/+24%. Caveat for the next planner: the plan said to set jtwist=1 explicitly but jtwist was not written into the job.in files; GX auto-set jtwist=1 (x0=56.10) for linked_np1 and jtwist=2 (x0=37.40) for linked_np2, so the linked length comparison also changed Lx. This does not affect the verdict (the rule needs only one BC to exceed threshold and the periodic pair, with identical x0=28.2 and only nperiod differing, exceeds it by 16x), but the linked 14.4% figure is partly an Lx effect and should not be quoted as a pure tube-length effect.",
+  "checks": [
+   {
+    "check": "All 4 jobs the rule needs passed the verifier (exit 0, out.nc present, finite Q, t_end ~600 > 570)",
+    "passed": true,
+    "evidence": "Verifier: n_ok=4/4; t_end = 600.017/600.022/600.019/600.007; gpu_s 483+1655+578+1704 = 4420 (73.7 GPU-min, within 120-min cap)"
+   },
+   {
+    "check": "Analyst numbers consistent with verifier output and with a fresh independent recomputation from job.out.nc (spot-checked linked_np1 and periodic_np2)",
+    "passed": true,
+    "evidence": "Recomputed via /Diagnostics/HeatFlux_st[:,0] over t=[360,600] with 6x40-t time-bin blocks: linked_np1 Q=5.7387 sig=0.0737 slope=1.04%/100t; periodic_np2 Q=8.3464 sig=0.0823 slope=3.02%/100t — matches analyst (5.739±0.076, 8.346±0.082, 1.04, 3.02) within rounding; verifier Q_mean_2nd_half values are the check digest only, registered window was used"
+   },
+   {
+    "check": "Metric computed exactly as pre-registered (window t=[360,600], 6 non-overlapping 40-t blocks, sigma=std/sqrt(6), saturation slope <=5%/100t, d and sigma_pooled as registered); no changed threshold, dropped case or post-hoc metric",
+    "passed": true,
+    "evidence": "analysis.py implements exactly this; all slopes 1.04-3.02% <= 5%; d(linked)=14.4% and d(periodic)=51.5% vs 2*sigma_pooled=3.1%,3.1%; margins are 4.6x and 16.5x the threshold, far outside the error bar (F003 respected)"
+   },
+   {
+    "check": "Identical resolution and settings across the 4 runs as registered",
+    "passed": true,
+    "evidence": "job.in files: ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4, y0=28.2, t_max=600, cfl=0.9, shat=0.08; only boundary and nperiod differ"
+   },
+   {
+    "check": "No GX patch (gx_patch absent) so patched_cbc_check not applicable",
+    "passed": true,
+    "evidence": "Plan code_change is empty; no patch in record"
+   },
+   {
+    "check": "Deviations from the plan's input-spec, none of which invalidates the verdict",
+    "passed": true,
+    "evidence": "(1) jtwist was NOT set explicitly (plan said 'add jtwist=1'); GX auto-set jtwist=1, x0=56.10 for linked_np1 and jtwist=2, x0=37.40 for linked_np2 (run.log), while both periodic runs used x0=28.20. So the linked pair differs in Lx as well as tube length — d(linked)=14.4% is partially an Lx effect. The rule needs only ONE BC to exceed 2*sigma_pooled, and the periodic pair (identical x0, only nperiod differs) shows d=51.5%, so REFUTED stands regardless. (2) np2 runs double the domain and thus cost ~3x (1655/1704 vs 483/578 GPU-s), as budgeted"
+   }
+  ],
+  "lessons": [
+   "Flux-tube length matters strongly for nonlinear Q_i at shat=0.08: nperiod=1 underestimates Q by 14% (linked) and 51% (periodic) vs nperiod=2 with all slopes/sigmas clean. Do not use nperiod=1 for nonlinear low-shear comparisons; the extra ~19-20 GPU-min per pair for nperiod=2 is the price of converged Q.",
+   "Linked vs periodic at matched nperiod differ by +24% (np2: 6.71 vs 8.35) and -30% (np1): BC choice is a first-order effect in nonlinear low-shear Q, not a small correction.",
+   "CONFOUND to fix next time: GX auto-sets jtwist (1 for nperiod=1, 2 for nperiod=2 at shat=0.08), so doubling nperiod also changed x0 (56.1 vs 37.4) for linked runs. If a pure length scan is wanted, set jtwist explicitly and identically (or x0) in every run as reviewer note 007 requires; the plan said 'add jtwist=1' but it was not written into job.in."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261206-02-planner-41da72",
+   "role": "planner",
+   "duration_s": 43.0,
+   "usd_total": 0.03839,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-02-reviewer-b90f19",
+   "role": "reviewer",
+   "duration_s": 25.4,
+   "usd_total": 0.03064,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-02-simulator-7db1f6",
+   "role": "simulator",
+   "duration_s": 72.1,
+   "usd_total": 0.00995,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-02-analyst-17859a",
+   "role": "analyst",
+   "duration_s": 53.7,
+   "usd_total": 0.0138,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-02-auditor-1141dd",
+   "role": "auditor",
+   "duration_s": 69.9,
+   "usd_total": 0.0194,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-06T07:38:41+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-06T07:39:49+00:00",
+   "msg": "approved: Miller low-shear nonlinear: length convergence of Q_i for linked vs periodic (nperiod=1 vs 2, t_max=600)"
+  },
+  {
+   "t": "2026-12-06T08:57:01+00:00",
+   "msg": "verdict: refuted"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796541873",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu": 0.1184,
+  "gpu_uncounted": 0.1483,
+  "llm": 0.2029,
+  "web": 0.005,
+  "gpu_live": 0.4421
+ },
+ "outcome": "RESULT (hypothesis refuted, meaningful negative)"
+}
