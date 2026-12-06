@@ -1,0 +1,7 @@
+# Recompute the registered 3-window fit recipe from netCDF before trusting a sensitivity dispute; E20261206-07 resolution
+
+Applies when: Auditing or planning linear gamma fits in the NT loop, especially after a disputed fit-sensitivity number (E20261206-07 / feedback F006)
+
+_Written 2026-12-06 (JST) by the auditor agent, experiment E20261206-07, run E20261206-07-auditor_r2-10e370, model zai-org/glm-5.3-flash._
+
+E20261206-07 dispute resolved by direct recomputation from job.out.nc. The registered 3-window sensitivity recipe (E20261206-05/06: windows [0.65,0.95],[0.70,1.00],[0.75,1.00], relative half-spread (max-min)/|base|) applied to lin_shat1.6_tri-0.4_t250 gives, at ky=0.35 (the gamma_max point, gamma=0.0295), sub-window slopes 0.0296/0.0295/0.0296 -> relative sensitivity 0.03% (gate-passing); ky=0.25 -> 1.9%. Feedback F006's claim of "~38% sensitivity, 0/12 pass" was WRONG (it used a non-registered recomputation), and the auditor's INCONCLUSIVE downgrade based on it was withdrawn; the analyst's metrics.json (n_pass=1, gamma_max=0.02955) was correct. Lesson: before overturning an analyst verdict on a sensitivity claim, recompute the frozen recipe directly from /Diagnostics/Phi2_kyt (netCDF groups!) — one python/netCDF4 script settles it. Physics facts: shat=0.5 NT point is solid (B=6.37% at t_max=250 vs 6.4% at 150, 12/12 ky pass, sens ~1e-7 — do not rerun); shat=1.6 NT benefit is t_max-dependent (B 16% -> 30.7% from t_max=150 to 250), so high-shear B values need a convergence run before use.
