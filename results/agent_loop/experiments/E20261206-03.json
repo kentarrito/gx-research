@@ -1,0 +1,360 @@
+{
+ "id": "E20261206-03",
+ "date_jst": "2026-12-06",
+ "loop": 3,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-06T08:57:04+00:00",
+ "plans": [
+  {
+   "title": "Nonlinear low-shear Miller (linked BC): Q_i at nperiod=3 vs nperiod=2 at matched x0=56.1/jtwist=1 — is nperiod=2 long enough for converged nonlinear Q?",
+   "hypothesis": "E20261206-02 showed nperiod=1 badly underestimates Q_i, and linear runs at shat=0.08 needed long tubes (npol=8-10). Nonlinear saturation involves longer correlation lengths than linear growth, so Q_i is not yet length-converged at nperiod=2: |Q(nperiod=3) - Q(nperiod=2)| / Q(nperiod=2) > max(2*sigma_pooled, 5%) (the E20261206-02 np1->np2 linked change was 14%). Fail rule: dQ <= max(2*sigma_pooled, 5%), i.e. nperiod=2 suffices for nonlinear low-shear Q and cheap short tubes are validated for BC studies. Both runs use linked BC with jtwist=1 set explicitly, so x0 = y0*jtwist/(2*pi*shat) = 56.1 is IDENTICAL in both runs (fixes the E20261206-02 linked-pair confound where auto-jtwist changed x0 with nperiod); only the tube length differs.",
+   "motivation": "This is new-scope question 3 (length convergence of nonlinear Q) for the default linked BC, and it re-does the E20261206-02 linked length comparison without its Lx confound (registry lesson: 'If a pure length scan is wanted, set x0 explicitly'). It complements the alternative BC plan: whichever the reviewer picks, the loop gets either a clean BC answer or a clean length-convergence answer, both with a reusable reference run at explicit x0.",
+   "preregistered": {
+    "metric": "Q_i = time average of /Diagnostics/HeatFlux_st[:,0] over t=[360,600] (identical window in both runs; t_max=600 both); per-run sigma = standard error of the mean of 6 consecutive 40-t blocks; sigma_pooled = sqrt(sig_np2^2 + sig_np3^2); dQ = |Q_np3 - Q_np2| / Q_np2.",
+    "success_rule": "Both jobs complete to t_end >= 570 with finite positive Q_i, AND saturation test passes for both (linear-fit slope of HeatFlux_st over t=[360,600] <= 5% of window mean per 100 t-units), AND dQ > max(2*sigma_pooled, 5%) -> hypothesis supported: nperiod=2 is NOT converged; next length step (nperiod=4) needed.",
+    "fail_rule": "If either job is walltime-killed (t_end < 570) or fails the saturation test -> inconclusive. If dQ <= max(2*sigma_pooled, 5%) -> refuted: nperiod=2 is length-converged for nonlinear Q_i at shat=0.08 (linked), and nperiod=2 runs become the affordable standard for the remaining BC comparisons.",
+    "cases": "2 jobs, Miller shat=0.08, benchmark resolution (ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4), t_max=600, fields=false, moments=false, fluxes=true, free_energy=true; identical inputs except nperiod (2 vs 3), both with jtwist=1 and x0=56.1 explicit, y0=28.2.",
+    "error_bar": "6x40-t block-mean standard error (E20261206-02 measured 1-2%); threshold max(2*sigma_pooled, 5%) is >= 2.5x the statistical error."
+   },
+   "runs": [
+    {
+     "name": "linked_np2_x0_56",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08, boundary=linked, nperiod=2, jtwist=1 (explicit), x0=56.1 (explicit), y0=28.2, t_max=600, fields=false, moments=false, fluxes=true, free_energy=true, nwrite=50",
+     "est_gpu_min": 37
+    },
+    {
+     "name": "linked_np3_x0_56",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "identical to linked_np2_x0_56 except nperiod=3 (tube 5/3 longer, ntheta_total scales accordingly); same resolution and t_max=600",
+     "est_gpu_min": 62
+    }
+   ],
+   "est_gpu_min_total": 99,
+   "code_change": "",
+   "addresses_feedback": [
+    "F002",
+    "F001"
+   ],
+   "estimate_basis": "Measured: E20261206-02 nperiod=2 t_max=600 run = 1655-1704 s = 28.4 GPU-min at this resolution (s/step 0.0276, E20261206-01). np2 estimate = 28.4 x 1.3 = 37 min. np3 has 5/3 the parallel points of np2 (nperiod 3 vs 2), measured cost scales with tube length -> 28.4 x 5/3 = 47.3 min x 1.3 = 62 min. Total 99 <= 120, one job 62 <= 90 (F002 arithmetic)."
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The specific question — nonlinear Q_i convergence with nperiod (2 vs 3) in GX at low shear shat=0.08 with matched x0=56.1/jtwist=1 — is not answered in the literature found. Closest prior: Ball & Brunner 2020 (turbulent self-interaction through the parallel BC, J. Plasma Phys.) shows domain length/self-interaction biases fluxes and that accuracy requires a domain long enough for eddies not to 'bite their tails', and Ball & Brunner 2021 (non-twisting flux tube, PPCF) does length-convergence studies for a different BC — neither addresses this GX low-shear linked-BC nperiod=2-vs-3 case, and the loop's own E20261206-02 left the linked length comparison confounded by auto-jtwist/Lx, which this plan cleans up. Note GX docs recommend nperiod=1 for nonlinear, but our measured E20261206-02 np1 result (Q underestimated) motivates testing longer tubes at low shear, so the question is genuinely open.",
+  "feasibility": "Feasible: both runs derive from benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in; all input keys (boundary=linked, nperiod, jtwist, x0, y0, t_max, fluxes, fields=false, moments=false) exist in docs/Inputs.rst. x0 arithmetic verified: 28.2*1/(2*pi*0.08)=56.1. Budget arithmetic per F002 checks out: measured 28.4 GPU-min (E20261206-02 np2 t_max=600, s/step 0.0276 from E20261206-01) x1.3=37; np3 28.4*(5/3)*1.3=62 (nz scales as 2*nperiod-1 per docs/Linear.rst); total 99<=120, max job 62<=90. Equal t_max=600 and identical resolution in both runs. Metric gradable from /Diagnostics/HeatFlux_st[:,0] without judgment; averaging window [360,600] justified by E20261206-02 (slope ~1%/100t there); threshold max(2*sigma_pooled,5%) is >=2.5x the measured 1-2% block error and above the 2x-error-bar requirement.",
+  "closest_prior_work": [
+   {
+    "title": "Eliminating turbulent self-interaction through the parallel boundary condition in local gyrokinetic simulations",
+    "url": "https://doi.org/10.1017/s0022377820000197",
+    "relation": "Establishes that eddies longer than the tube (self-interaction) bias fluxes — the physics behind the nperiod convergence question, but for standard-shear tokamak cases, not GX low-shear shat=0.08 with matched x0; does not answer whether nperiod=2 suffices."
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Alternative domain/BC with convergence studies vs tube length; different BC and code, does not cover GX linked-BC nperiod convergence at fixed x0/jtwist at low shear."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Only one plan was submitted; it is approved on its own merits. It cleanly removes the E20261206-02 linked-pair confound (x0 held explicit and identical, only nperiod varies) and directly serves new-scope question 3 (length convergence) before BC comparisons, providing the reference run later BC comparisons need.",
+  "n_searches": 3
+ },
+ "plan": {
+  "title": "Nonlinear low-shear Miller (linked BC): Q_i at nperiod=3 vs nperiod=2 at matched x0=56.1/jtwist=1 — is nperiod=2 long enough for converged nonlinear Q?",
+  "hypothesis": "E20261206-02 showed nperiod=1 badly underestimates Q_i, and linear runs at shat=0.08 needed long tubes (npol=8-10). Nonlinear saturation involves longer correlation lengths than linear growth, so Q_i is not yet length-converged at nperiod=2: |Q(nperiod=3) - Q(nperiod=2)| / Q(nperiod=2) > max(2*sigma_pooled, 5%) (the E20261206-02 np1->np2 linked change was 14%). Fail rule: dQ <= max(2*sigma_pooled, 5%), i.e. nperiod=2 suffices for nonlinear low-shear Q and cheap short tubes are validated for BC studies. Both runs use linked BC with jtwist=1 set explicitly, so x0 = y0*jtwist/(2*pi*shat) = 56.1 is IDENTICAL in both runs (fixes the E20261206-02 linked-pair confound where auto-jtwist changed x0 with nperiod); only the tube length differs.",
+  "motivation": "This is new-scope question 3 (length convergence of nonlinear Q) for the default linked BC, and it re-does the E20261206-02 linked length comparison without its Lx confound (registry lesson: 'If a pure length scan is wanted, set x0 explicitly'). It complements the alternative BC plan: whichever the reviewer picks, the loop gets either a clean BC answer or a clean length-convergence answer, both with a reusable reference run at explicit x0.",
+  "preregistered": {
+   "metric": "Q_i = time average of /Diagnostics/HeatFlux_st[:,0] over t=[360,600] (identical window in both runs; t_max=600 both); per-run sigma = standard error of the mean of 6 consecutive 40-t blocks; sigma_pooled = sqrt(sig_np2^2 + sig_np3^2); dQ = |Q_np3 - Q_np2| / Q_np2.",
+   "success_rule": "Both jobs complete to t_end >= 570 with finite positive Q_i, AND saturation test passes for both (linear-fit slope of HeatFlux_st over t=[360,600] <= 5% of window mean per 100 t-units), AND dQ > max(2*sigma_pooled, 5%) -> hypothesis supported: nperiod=2 is NOT converged; next length step (nperiod=4) needed.",
+   "fail_rule": "If either job is walltime-killed (t_end < 570) or fails the saturation test -> inconclusive. If dQ <= max(2*sigma_pooled, 5%) -> refuted: nperiod=2 is length-converged for nonlinear Q_i at shat=0.08 (linked), and nperiod=2 runs become the affordable standard for the remaining BC comparisons.",
+   "cases": "2 jobs, Miller shat=0.08, benchmark resolution (ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4), t_max=600, fields=false, moments=false, fluxes=true, free_energy=true; identical inputs except nperiod (2 vs 3), both with jtwist=1 and x0=56.1 explicit, y0=28.2.",
+   "error_bar": "6x40-t block-mean standard error (E20261206-02 measured 1-2%); threshold max(2*sigma_pooled, 5%) is >= 2.5x the statistical error."
+  },
+  "runs": [
+   {
+    "name": "linked_np2_x0_56",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=0.08, boundary=linked, nperiod=2, jtwist=1 (explicit), x0=56.1 (explicit), y0=28.2, t_max=600, fields=false, moments=false, fluxes=true, free_energy=true, nwrite=50",
+    "est_gpu_min": 37
+   },
+   {
+    "name": "linked_np3_x0_56",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "identical to linked_np2_x0_56 except nperiod=3 (tube 5/3 longer, ntheta_total scales accordingly); same resolution and t_max=600",
+    "est_gpu_min": 62
+   }
+  ],
+  "est_gpu_min_total": 99,
+  "code_change": "",
+  "addresses_feedback": [
+   "F002",
+   "F001"
+  ],
+  "estimate_basis": "Measured: E20261206-02 nperiod=2 t_max=600 run = 1655-1704 s = 28.4 GPU-min at this resolution (s/step 0.0276, E20261206-01). np2 estimate = 28.4 x 1.3 = 37 min. np3 has 5/3 the parallel points of np2 (nperiod 3 vs 2), measured cost scales with tube length -> 28.4 x 5/3 = 47.3 min x 1.3 = 62 min. Total 99 <= 120, one job 62 <= 90 (F002 arithmetic)."
+ },
+ "preregistered": {
+  "metric": "Q_i = time average of /Diagnostics/HeatFlux_st[:,0] over t=[360,600] (identical window in both runs; t_max=600 both); per-run sigma = standard error of the mean of 6 consecutive 40-t blocks; sigma_pooled = sqrt(sig_np2^2 + sig_np3^2); dQ = |Q_np3 - Q_np2| / Q_np2.",
+  "success_rule": "Both jobs complete to t_end >= 570 with finite positive Q_i, AND saturation test passes for both (linear-fit slope of HeatFlux_st over t=[360,600] <= 5% of window mean per 100 t-units), AND dQ > max(2*sigma_pooled, 5%) -> hypothesis supported: nperiod=2 is NOT converged; next length step (nperiod=4) needed.",
+  "fail_rule": "If either job is walltime-killed (t_end < 570) or fails the saturation test -> inconclusive. If dQ <= max(2*sigma_pooled, 5%) -> refuted: nperiod=2 is length-converged for nonlinear Q_i at shat=0.08 (linked), and nperiod=2 runs become the affordable standard for the remaining BC comparisons.",
+  "cases": "2 jobs, Miller shat=0.08, benchmark resolution (ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4), t_max=600, fields=false, moments=false, fluxes=true, free_energy=true; identical inputs except nperiod (2 vs 3), both with jtwist=1 and x0=56.1 explicit, y0=28.2.",
+  "error_bar": "6x40-t block-mean standard error (E20261206-02 measured 1-2%); threshold max(2*sigma_pooled, 5%) is >= 2.5x the statistical error."
+ },
+ "jobs": [
+  {
+   "job": "linked_np2_x0_56",
+   "est_min": 37.0,
+   "dir": "/workspace/agent_runs/E20261206-03/linked_np2_x0_56",
+   "submitted": "2026-12-06T09:00:07+00:00",
+   "by_run": "E20261206-03-simulator-dbfa16",
+   "reserved_usd": 0.2864,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 1413
+  },
+  {
+   "job": "linked_np3_x0_56",
+   "est_min": 62.0,
+   "dir": "/workspace/agent_runs/E20261206-03/linked_np3_x0_56",
+   "submitted": "2026-12-06T09:00:24+00:00",
+   "by_run": "E20261206-03-simulator-dbfa16",
+   "reserved_usd": 0.4799,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 2543
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261206-03",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 3956,
+  "jobs": [
+   {
+    "job": "linked_np2_x0_56",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1413,
+    "n_times": 351,
+    "t_end": 600.0015268030214,
+    "nonlinear": {
+     "Q_mean_2nd_half": 7.3545145988464355,
+     "Q_sigma_block": 0.07619987596349768,
+     "Q_3rd_quarter": 7.406385898590088,
+     "Q_4th_quarter": 7.302643299102783,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "linked_np3_x0_56",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 2543,
+    "n_times": 376,
+    "t_end": 600.0057643257693,
+    "nonlinear": {
+     "Q_mean_2nd_half": 8.725022315979004,
+     "Q_sigma_block": 0.12533692044205302,
+     "Q_3rd_quarter": 8.867887496948242,
+     "Q_4th_quarter": 8.582155227661133,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261206-03 (nonlinear low-shear Miller, shat=0.08, linked BC, jtwist=1/x0=56.1 explicit in both runs, identical window t=[360,600] in both): VERDICT INPUT — hypothesis SUPPORTED per frozen rule. Q_i(nperiod=3)=8.769 +/- 0.118 (1.35% block SEM) vs Q_i(nperiod=2)=7.310 +/- 0.067 (0.92%). dQ=19.95% >> max(2*sigma_pooled=3.71%, 5%): nperiod=2 is NOT converged for nonlinear Q_i at shat=0.08 (linked); np3 is 19.9% +/- 1.9% higher. Saturation test passes for both (linear-fit slope over t=[360,600]: +0.15%/100t for np2, -3.96%/100t for np3, both <= 5%). Both jobs completed to t_end=599.1/598.9 with finite positive Q. 6x40-t block means are non-monotonic and the np3 window mean (8.769) sits below the early-window blocks (9.22, 9.03, 8.67) — consistent with slow downward drift flagged by the -3.96% slope; if the auditor applies F003 strictly, the margin (19.95% vs threshold 5%) is far outside the error bar, so no inconclusiveness arises. Costs: np2 = 1413 GPU-s = 23.6 min, np3 = 2543 GPU-s = 42.4 min, total 65.9 GPU-min (under 99-min estimate). Files: /workspace/agent_runs/E20261206-03/analysis.py; numbers below computed from /Diagnostics/HeatFlux_st[:,0] (ion species) with 6 consecutive 40-t block means, exactly as pre-registered.",
+  "numbers": {
+   "linked_np2_x0_56": {
+    "Q_i_mean_t360_600": 7.3103,
+    "sigma_block_sem_6x40t": 0.0671,
+    "sigma_pct": 0.92,
+    "block_means": [
+     7.462,
+     7.297,
+     6.995,
+     7.362,
+     7.403,
+     7.343
+    ],
+    "t_end": 599.11,
+    "saturation_slope_pct_per_100t": 0.15,
+    "gpu_min": 23.6,
+    "computed_from": "HeatFlux_st[:,0], blocks [360,400),[400,460),...[560,600), mean of 6 block means, SEM = std(ddof=1)/sqrt(6)"
+   },
+   "linked_np3_x0_56": {
+    "Q_i_mean_t360_600": 8.7687,
+    "sigma_block_sem_6x40t": 0.118,
+    "sigma_pct": 1.35,
+    "block_means": [
+     9.222,
+     9.028,
+     8.672,
+     8.547,
+     8.641,
+     8.503
+    ],
+    "t_end": 598.92,
+    "saturation_slope_pct_per_100t": -3.96,
+    "gpu_min": 42.4,
+    "computed_from": "same estimator and window as np2"
+   },
+   "dQ_pct": 19.95,
+   "sigma_pooled": 0.1357,
+   "sigma_pooled_pct_of_Qnp2": 1.86,
+   "threshold_max_2sigP_5pct_pct": 5.0,
+   "verdict_input": "dQ (19.95%) > threshold (5%) -> hypothesis supported: nperiod=2 not converged for nonlinear low-shear Q_i (linked, shat=0.08)",
+   "jobs_failed_or_suspicious": "none; note np3 slope -3.96%/100t is within the 5% pre-registered saturation cut but indicates a slow downward drift; block means listed for transparency"
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261206-03: nperiod=2 is NOT length-converged for nonlinear low-shear Q_i (Miller shat=0.08, linked BC). Independently recomputed from job.out.nc: Q(np3)=8.769±0.118 vs Q(np2)=7.312±0.067 (6x40-t block SEM over t=[360,600]); dQ=19.92% >> max(2*sigma_pooled=3.71%, 5%). Both jobs completed to t_end=600, saturation test passes (slopes +0.15% and -3.96%/100t, both <=5%). job.in diff confirms runs are identical except nperiod, with x0=56.1/jtwist=1 explicit in both (fixes the E20261206-02 confound). Margin is far outside the error bar, so F003 does not force inconclusive. Hypothesis supported per frozen rule.",
+  "checks": [
+   {
+    "check": "verifier: both jobs ok, t_end=600, finite Q, exit 0",
+    "passed": true,
+    "evidence": "verifier jobs[].status=ok, t_end 600.002/600.006, finite=true"
+   },
+   {
+    "check": "metric computed as pre-registered (HeatFlux_st[:,0], t=[360,600], 6x40-t block SEM, same window both runs)",
+    "passed": true,
+    "evidence": "recomputed independently with gx_exec: np2 Q=7.3121 sem=0.0671, np3 Q=8.7687 sem=0.1180 — match analyst's 7.3103/0.0671 and 8.7687/0.1180 (tiny np2 mean diff from time-grid binning)"
+   },
+   {
+    "check": "saturation test per rule (slope <= 5%/100t)",
+    "passed": true,
+    "evidence": "recomputed: np2 +0.153%/100t, np3 -3.959%/100t, both <= 5%; np3 drift noted, within frozen cut"
+   },
+   {
+    "check": "inputs identical except nperiod; x0=56.1, jtwist=1, shat=0.08 explicit in both (E20261206-02 confound fixed)",
+    "passed": true,
+    "evidence": "diff of greps on job.in shows only nperiod=2 vs 3 differ; both have boundary=linked, x0=56.1, jtwist=1, y0=28.2, t_max=600"
+   },
+   {
+    "check": "dQ vs threshold, F003 margin check",
+    "passed": true,
+    "evidence": "dQ=19.92% > max(2*sigma_pooled=3.71%, 5%)=5%; margin (14.9%) is far outside the error bar, so no F003 inconclusive trigger"
+   },
+   {
+    "check": "no GX patch",
+    "passed": true,
+    "evidence": "no code_change in plan; no gx_patch in record"
+   },
+   {
+    "check": "cost within limits",
+    "passed": true,
+    "evidence": "1413+2543 GPU-s = 66 min total <= 120; max job 42.4 min <= 90"
+   }
+  ],
+  "lessons": [
+   "Nonlinear Q_i at shat=0.08 (linked) is not length-converged at nperiod=2: np3 is ~20% higher; do not standardize on np2 for BC comparisons — go to nperiod=4 next and check whether the np3->np4 step closes (np3 slope -3.96%/100t hints residual downward drift, so np4 may still move).",
+   "Explicit x0/jtwist worked: inputs differ only by nperiod, so the length comparison is clean; keep this recipe for all future length/BC scans.",
+   "Costs measured: np2 = 23.6 GPU-min, np3 = 42.4 GPU-min for t=600 at benchmark resolution; scaling ~ tube length; use these for the np4 estimate (~60 min, fits 90-min job cap)."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261206-03-planner-c378e2",
+   "role": "planner",
+   "duration_s": 35.5,
+   "usd_total": 0.03637,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-03-reviewer-1a46ff",
+   "role": "reviewer",
+   "duration_s": 26.3,
+   "usd_total": 0.04121,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-03-planner_r2-f1f765",
+   "role": "planner",
+   "duration_s": 48.4,
+   "usd_total": 0.05189,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-03-reviewer_r2-b1a9ea",
+   "role": "reviewer",
+   "duration_s": 17.2,
+   "usd_total": 0.02963,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-03-simulator-dbfa16",
+   "role": "simulator",
+   "duration_s": 76.6,
+   "usd_total": 0.03316,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-03-analyst-bd78f8",
+   "role": "analyst",
+   "duration_s": 24.8,
+   "usd_total": 0.00703,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-03-auditor-ce5d4a",
+   "role": "auditor",
+   "duration_s": 22.3,
+   "usd_total": 0.00839,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-06T08:57:04+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-06T08:58:05+00:00",
+   "msg": "plans rejected"
+  },
+  {
+   "t": "2026-12-06T08:59:11+00:00",
+   "msg": "approved: Nonlinear low-shear Miller (linked BC): Q_i at nperiod=3 vs nperiod=2 at matched x0=56.1/jtwist=1 — is nperiod=2 long enough for converged nonlinear Q?"
+  },
+  {
+   "t": "2026-12-06T10:07:50+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796541873",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu": 0.1184,
+  "gpu_uncounted": 0.1483,
+  "llm": 0.4106,
+  "web": 0.005,
+  "gpu_live": 0.7162
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
