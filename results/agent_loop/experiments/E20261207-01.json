@@ -1,0 +1,323 @@
+{
+ "id": "E20261207-01",
+ "date_jst": "2026-12-07",
+ "loop": 1,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-06T21:31:09+00:00",
+ "plans": [
+  {
+   "title": "BC question at matched length: periodic vs linked Q_i at nperiod=4 (jtwist=1, x0=56.1, t_max=600)",
+   "hypothesis": "At a matched, near-converged tube length (nperiod=4, jtwist=1, x0=56.1 so the radial box is identical), the BC choice changes the saturated ion heat flux beyond statistics: |Q_periodic_np4 - Q_linked_np4| / Q_linked_np4 > max(2*sigma_pooled, 5%). Linked np4 already exists (E20261206-04: Q=9.442±0.053, t=[360,600], saturation slope 0.46%/100t, x0=56.1/jtwist=1); E20261206-02 saw +24% (np2) and -30% (np1, confounded by x0) linked-vs-periodic differences, so a large BC effect at np4 is expected.",
+   "motivation": "Question 2 of the nonlinear scope (does BC change Q at matched length?) is still only answered at unconverged short tubes (E20261206-02, with an x0 confound on the linked pair). The linked length ladder (E20261206-03/04) shows np3->np4 changed Q by 7.65% > 5%, so np4 is the longest affordable near-reference length; a single matched periodic np4 run answers the BC question at that length for ~1 job. Ball et al. 2020 (JPP, doi:10.1017/S0022377820000197) predicts self-interaction/twist BC effects on Q of order tens of percent for short tubes; Landreman 2025 found only 3-5% systematic periodic-vs-twist-and-shift differences in stellarator scans, so either outcome is informative.",
+   "preregistered": {
+    "metric": "Q_i = time mean of /Diagnostics/HeatFlux_st[:,0] over t=[360,600] (6 blocks of 40 t-units, block-mean averaged; SEM = std(block means, ddof=1)/sqrt(6)). Compared value from E20261206-04: Q_linked_np4 = 9.442, SEM_link = 0.053.",
+    "success_rule": "BC effect significant: dQ = |Q_per_np4 - 9.442| / 9.442 > max(2*sigma_pooled, 0.05), sigma_pooled = sqrt(SEM_per^2 + 0.053^2). Additionally the periodic run must pass saturation: slope of a 120-t-unit moving average over t=[300,600] <= 5%/100t, and t_end >= 570.",
+    "fail_rule": "If dQ <= max(2*sigma_pooled, 5%) AND the saturation test passes: BCs agree at nperiod=4 (linked suffices). If the run fails saturation or t_end < 570 (walltime kill): verdict inconclusive, no substitution of windows. If Phi2/HeatFlux_st absent from job.out.nc: inconclusive (E20261204-02 lesson).",
+    "cases": "1 GX job: periodic_np4 (boundary='periodic', nperiod=4, jtwist=1, x0=56.1, shat=0.08, t_max=600, resolution identical to the linked np4 reference: ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4, fluxes=true, fields/moments=false).",
+    "error_bar": "Block-average SEM over 6x40-t blocks for the new run; archived SEM 0.053 for the reference; threshold floor 5% is ~3x the ~1.5% pooled SEM, satisfying 'threshold above 2x the error bar'."
+   },
+   "runs": [
+    {
+     "name": "periodic_np4_x0_56",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat: 0.8 -> 0.08; boundary: 'linked' -> 'periodic'; nperiod: 1 -> 4; jtwist=1 and x0=56.1 set explicitly (identical to E20261206-04 linked np4); t_max: 400 -> 600; keep ny=64/nx=192/ntheta=24/nhermite=8/nlaguerre=4, fluxes=true, fields=false, moments=false",
+     "est_gpu_min": 85
+    }
+   ],
+   "est_gpu_min_total": 85,
+   "addresses_feedback": [
+    "F002",
+    "F001"
+   ],
+   "gpu_estimate_basis": "F002 recipe: measured E20261206-04 np4 linked run = 3947 GPU-s for t=600 at this exact resolution and tube length (0.023 s/step); same grid/length for periodic, so estimate = 3947 s x 1.3 = 85 GPU-min (<= 90/job cap; total 85 <= 120 cap)."
+  },
+  {
+   "title": "Resolution economy + BC at matched length: reduced-resolution np4 linked vs periodic (t_max=600)",
+   "hypothesis": "At tube length nperiod=4 (jtwist=1, x0=56.1) and reduced resolution (ny=48, nx=128, nhermite=6), (a) Q_i changes by no more than 10% vs the benchmark-resolution linked np4 reference (E20261206-04: Q=9.442±0.053 over t=[360,600]), and (b) the BC effect remains larger than 10%: |Q_per_coarse - Q_link_coarse|/Q_link_coarse > max(2*sigma_pooled, 0.10). If both hold, cheap reduced-resolution runs are a validated recipe for BC comparisons at long tube length.",
+   "motivation": "E20261206-04 warns an np5 benchmark-resolution run would exceed the 90-min/job cap and suggests modest resolution reduction as the path to longer tubes within budget (2.50 USD left today). No reduced-resolution nonlinear run has been validated. This one experiment answers scope question 2 (BC effect at matched length AND matched x0, free of the E20261206-02 confound) and establishes a cost-reduced recipe for question 3. Ball et al. 2020 (JPP) predicts BC/self-interaction effects of order tens of percent at short tubes; Landreman 2025 found only 3-5% in stellarator scans, so the 10% BC threshold discriminates between published expectations.",
+   "preregistered": {
+    "metric": "Q_i = time mean of /Diagnostics/HeatFlux_st[:,0] over t=[360,600] for both coarse runs (6 blocks of 40 t-units; SEM = std of block means, ddof=1, /sqrt(6)). Resolution-sensitivity comparison uses the archived E20261206-04 linked np4 value Q_ref = 9.442, SEM_ref = 0.053 (identical geometry: shat=0.08, jtwist=1, x0=56.1, nperiod=4, benchmark resolution).",
+    "success_rule": "Verdict 'supported' iff BOTH: (a) |Q_link_coarse - Q_ref|/Q_ref <= 0.10; (b) |Q_per_coarse - Q_link_coarse|/Q_link_coarse > max(2*sigma_pooled, 0.10), sigma_pooled = sqrt(SEM_link^2 + SEM_per^2). Both coarse runs must pass the saturation test (slope of a 120-t moving average over t=[300,600] <= 5%/100t) and t_end >= 570.",
+    "fail_rule": "(a) fails -> reduced resolution NOT usable; report Q_coarse/Q_ref as the measured sensitivity; (b) becomes ungradable (different-resolution comparison is confounded) -> verdict 'resolution-sensitivity measured, BC comparison inconclusive'. (a) holds but (b) fails -> BCs agree within 10% at np4 coarse resolution; linked at reduced resolution is the cheap default. Any job with t_end < 570, missing HeatFlux_st, or failing saturation -> inconclusive, no window substitutions (E20261204-02/07 lessons).",
+    "cases": "2 GX jobs, both shat=0.08, jtwist=1, x0=56.1, nperiod=4, ntheta=24, nlaguerre=4, t_max=600, ny=48/nx=128/nhermite=6, fluxes=true, fields=false, moments=false; identical except boundary: 'linked' (link_coarse_np4) vs 'periodic' (per_coarse_np4).",
+    "error_bar": "Per-run block SEM (6x40-t blocks); the 10% thresholds are ~3x the observed ~1.5-2% pooled SEM of np4 runs and above 2x the honest 5% single-run error."
+   },
+   "runs": [
+    {
+     "name": "link_coarse_np4",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8->0.08; nperiod 1->4; jtwist=1; x0=56.1; t_max 400->600; ny 64->48; nx 192->128; nhermite 8->6; boundary stays 'linked'",
+     "est_gpu_min": 41
+    },
+    {
+     "name": "per_coarse_np4",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "identical to link_coarse_np4 except boundary 'linked'->'periodic'",
+     "est_gpu_min": 41
+    }
+   ],
+   "est_gpu_min_total": 82,
+   "addresses_feedback": [
+    "F002",
+    "F001"
+   ],
+   "gpu_estimate_basis": "F002 recipe, measured s/step: E20261206-04 linked np4 t_max=600 at benchmark resolution = 3947 GPU-s (0.023 s/step, ~7660 steps). Coarse cost scales ~ (48*128)/(64*192) x (6/8) ~ 0.375 -> 3947 x 0.375 x 1.3 = 41 GPU-min per t=600 job. Two jobs = 82 GPU-min total, each <= 90 cap, total <= 120 cap."
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Not answered in the literature found. Ball et al. 2020 (JPP, doi:10.1017/s0022377820000197) establishes that turbulent self-interaction through the parallel BC alters nonlinear statistics at short tube length, and Ball & Brunner 2021 (PPCF, doi:10.1088/1361-6587/abf8f4) studies BC/domain alternatives — both at conventional/moderate shear and not a matched-x0 linked-vs-periodic Q_i comparison at shat=0.08 in GX. The prior internal attempt (E20261206-02) was confounded by differing x0, so this specific measurement is open.",
+  "feasibility": "Feasible. The base input exists (benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in); boundary=\"periodic\" is a valid nonlinear [Domain] option (docs/Inputs.rst:145); jtwist=1 and x0=56.1 are set explicitly and identically to the archived linked np4 reference, per reviewer note 007 (jtwist default invalid at shat=0.08). Budget arithmetic verified (F002): measured 3947 GPU-s for the identical-resolution, identical-length E20261206-04 linked np4 run x 1.3 = 5131 s = 85.5 GPU-min <= 90/job cap, total 85 <= 120 cap. Metric HeatFlux_st[:,0] exists because fluxes=true (gotcha 8). Pre-registered rule is gradable without judgment: block SEM over 6x40-t blocks, threshold max(2*sigma_pooled, 5%), plus a numeric saturation test and t_end>=570 walltime check with a clean inconclusive branch (no window substitution). One caveat for the simulator: Plan 2's cost scaling for the coarse grid (0.375x) is a guess, not a measured s/step — if Plan 2 is ever run later, take a short timing run first.",
+  "closest_prior_work": [
+   {
+    "title": "Eliminating turbulent self-interaction through the parallel boundary condition in local gyrokinetic simulations",
+    "url": "https://doi.org/10.1017/s0022377820000197",
+    "relation": "Ball et al. 2020 JPP: predicts tens-of-percent BC/self-interaction effects at short tubes — the physical motivation and the hypothesis the plan tests in nonlinear Q_i; the plan does not duplicate this work (it measures it at low shear with GX and a matched x0, which that paper did not)."
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Ball & Brunner 2021 PPCF: alternative parallel domain/BC choice and its convergence cost; related question of which domain/BC is cheapest-accurate, but for the non-twisting tube in high shear, not periodic-vs-linked at low shear."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 answers scope question 2 with a single variable change (BC) against a verified benchmark-resolution reference (Q=9.442±0.053, recomputed by the auditor) at ~85 GPU-min, with a tight 5% threshold floor against a 0.56% pooled SEM — highly discriminating. Plan 2 conflates two questions (resolution economy and BC); its hypothesis (a) and (b) can interact confusingly (a resolution shift near +10% with a genuinely ~5% BC effect still yields 'inconclusive' on both), its coarse-vs-reference comparison changes nx (kx grid) as a confounder of the 10% resolution-sensitivity test, and its cost scaling is unmeasured. Plan 1's result would also inform whether a coarse-resolution recipe is needed at all. If Plan 1 shows a large BC effect, Plan 2's 10% BC threshold at coarse resolution remains worth testing later — but Plan 1 comes first.",
+  "n_searches": 1
+ },
+ "plan": {
+  "title": "BC question at matched length: periodic vs linked Q_i at nperiod=4 (jtwist=1, x0=56.1, t_max=600)",
+  "hypothesis": "At a matched, near-converged tube length (nperiod=4, jtwist=1, x0=56.1 so the radial box is identical), the BC choice changes the saturated ion heat flux beyond statistics: |Q_periodic_np4 - Q_linked_np4| / Q_linked_np4 > max(2*sigma_pooled, 5%). Linked np4 already exists (E20261206-04: Q=9.442±0.053, t=[360,600], saturation slope 0.46%/100t, x0=56.1/jtwist=1); E20261206-02 saw +24% (np2) and -30% (np1, confounded by x0) linked-vs-periodic differences, so a large BC effect at np4 is expected.",
+  "motivation": "Question 2 of the nonlinear scope (does BC change Q at matched length?) is still only answered at unconverged short tubes (E20261206-02, with an x0 confound on the linked pair). The linked length ladder (E20261206-03/04) shows np3->np4 changed Q by 7.65% > 5%, so np4 is the longest affordable near-reference length; a single matched periodic np4 run answers the BC question at that length for ~1 job. Ball et al. 2020 (JPP, doi:10.1017/S0022377820000197) predicts self-interaction/twist BC effects on Q of order tens of percent for short tubes; Landreman 2025 found only 3-5% systematic periodic-vs-twist-and-shift differences in stellarator scans, so either outcome is informative.",
+  "preregistered": {
+   "metric": "Q_i = time mean of /Diagnostics/HeatFlux_st[:,0] over t=[360,600] (6 blocks of 40 t-units, block-mean averaged; SEM = std(block means, ddof=1)/sqrt(6)). Compared value from E20261206-04: Q_linked_np4 = 9.442, SEM_link = 0.053.",
+   "success_rule": "BC effect significant: dQ = |Q_per_np4 - 9.442| / 9.442 > max(2*sigma_pooled, 0.05), sigma_pooled = sqrt(SEM_per^2 + 0.053^2). Additionally the periodic run must pass saturation: slope of a 120-t-unit moving average over t=[300,600] <= 5%/100t, and t_end >= 570.",
+   "fail_rule": "If dQ <= max(2*sigma_pooled, 5%) AND the saturation test passes: BCs agree at nperiod=4 (linked suffices). If the run fails saturation or t_end < 570 (walltime kill): verdict inconclusive, no substitution of windows. If Phi2/HeatFlux_st absent from job.out.nc: inconclusive (E20261204-02 lesson).",
+   "cases": "1 GX job: periodic_np4 (boundary='periodic', nperiod=4, jtwist=1, x0=56.1, shat=0.08, t_max=600, resolution identical to the linked np4 reference: ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4, fluxes=true, fields/moments=false).",
+   "error_bar": "Block-average SEM over 6x40-t blocks for the new run; archived SEM 0.053 for the reference; threshold floor 5% is ~3x the ~1.5% pooled SEM, satisfying 'threshold above 2x the error bar'."
+  },
+  "runs": [
+   {
+    "name": "periodic_np4_x0_56",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat: 0.8 -> 0.08; boundary: 'linked' -> 'periodic'; nperiod: 1 -> 4; jtwist=1 and x0=56.1 set explicitly (identical to E20261206-04 linked np4); t_max: 400 -> 600; keep ny=64/nx=192/ntheta=24/nhermite=8/nlaguerre=4, fluxes=true, fields=false, moments=false",
+    "est_gpu_min": 85
+   }
+  ],
+  "est_gpu_min_total": 85,
+  "addresses_feedback": [
+   "F002",
+   "F001"
+  ],
+  "gpu_estimate_basis": "F002 recipe: measured E20261206-04 np4 linked run = 3947 GPU-s for t=600 at this exact resolution and tube length (0.023 s/step); same grid/length for periodic, so estimate = 3947 s x 1.3 = 85 GPU-min (<= 90/job cap; total 85 <= 120 cap)."
+ },
+ "preregistered": {
+  "metric": "Q_i = time mean of /Diagnostics/HeatFlux_st[:,0] over t=[360,600] (6 blocks of 40 t-units, block-mean averaged; SEM = std(block means, ddof=1)/sqrt(6)). Compared value from E20261206-04: Q_linked_np4 = 9.442, SEM_link = 0.053.",
+  "success_rule": "BC effect significant: dQ = |Q_per_np4 - 9.442| / 9.442 > max(2*sigma_pooled, 0.05), sigma_pooled = sqrt(SEM_per^2 + 0.053^2). Additionally the periodic run must pass saturation: slope of a 120-t-unit moving average over t=[300,600] <= 5%/100t, and t_end >= 570.",
+  "fail_rule": "If dQ <= max(2*sigma_pooled, 5%) AND the saturation test passes: BCs agree at nperiod=4 (linked suffices). If the run fails saturation or t_end < 570 (walltime kill): verdict inconclusive, no substitution of windows. If Phi2/HeatFlux_st absent from job.out.nc: inconclusive (E20261204-02 lesson).",
+  "cases": "1 GX job: periodic_np4 (boundary='periodic', nperiod=4, jtwist=1, x0=56.1, shat=0.08, t_max=600, resolution identical to the linked np4 reference: ny=64, nx=192, ntheta=24, nhermite=8, nlaguerre=4, fluxes=true, fields/moments=false).",
+  "error_bar": "Block-average SEM over 6x40-t blocks for the new run; archived SEM 0.053 for the reference; threshold floor 5% is ~3x the ~1.5% pooled SEM, satisfying 'threshold above 2x the error bar'."
+ },
+ "jobs": [
+  {
+   "job": "periodic_np4_x0_56",
+   "est_min": 85.0,
+   "dir": "/workspace/agent_runs/E20261207-01/periodic_np4_x0_56",
+   "submitted": "2026-12-06T21:33:03+00:00",
+   "by_run": "E20261207-01-simulator-254eb1",
+   "reserved_usd": 0.5824,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 3490
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261207-01",
+  "n_jobs": 1,
+  "n_ok": 1,
+  "gpu_s_total": 3490,
+  "jobs": [
+   {
+    "job": "periodic_np4_x0_56",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 3490,
+    "n_times": 206,
+    "t_end": 600.0267396983486,
+    "nonlinear": {
+     "Q_mean_2nd_half": 8.631105422973633,
+     "Q_sigma_block": 0.061993310199102626,
+     "Q_3rd_quarter": 8.604117393493652,
+     "Q_4th_quarter": 8.657576560974121,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261207-01 (periodic_np4_x0_56, 1 job, 3490 GPU-s, status ok, t_end=600.03): pre-registered metric Q_i = time mean of /Diagnostics/HeatFlux_st[:,0] over t=[360,600] = 8.692, block-averaged SEM = 0.031 (6 blocks of 40 t-units: means 8.777, 8.737, 8.595, 8.758, 8.680, 8.613). Saturation test (frozen rule): slope of the 120-t-unit moving average over t=[300,600] = +0.0001 per 100 t = 0.002%/100t (<=5%), and t_end=600.03 >= 570 -> passes. BC comparison vs archived linked reference E20261206-04 (Q=9.442, SEM=0.053): dQ = |8.692-9.442|/9.442 = 7.94% (units: both sides in percent of Q_linked, per the F005 lesson). sigma_pooled = sqrt(0.031^2+0.053^2)=0.0615 in absolute Q units = 0.65% of Q_linked, so 2*sigma_pooled = 1.31%; frozen threshold = max(1.31%, 5%) = 5%. dQ = 7.94% > 5% (margin ~1.6x the threshold, ~12x the pooled SEM) AND the periodic run passes saturation -> the pre-registered success rule is met: the BC choice changes the saturated Q_i beyond statistics even at the matched, near-converged length (nperiod=4, jtwist=1, x0=56.1): periodic is 7.9% LOWER than linked here, much smaller than the +24%/-30% (x0-confounded) differences at np1/np2 in E20261206-02, consistent with BC effects shrinking as the tube lengthens. No failed or suspicious jobs; HeatFlux_st was present (F004 honored), verifier's independent digest (Q_mean_2nd_half=8.631, saturated=true) is consistent with the registered window.",
+  "numbers": {
+   "cases": {
+    "periodic_np4_x0_56": {
+     "Q_mean_360_600": 8.692025,
+     "SEM_block": 0.03135123759872946,
+     "n_blocks": 6,
+     "block_length_t": 40,
+     "block_means": [
+      8.777272,
+      8.736504,
+      8.59456,
+      8.75831,
+      8.680257,
+      8.613156
+     ],
+     "saturation_slope_pct_per_100t": 0.002,
+     "t_end": 600.0267396983486,
+     "gpu_s": 3490,
+     "status": "ok",
+     "how": "python3 /workspace/agent_runs/E20261207-01/analysis.py on job.out.nc: mean of Diagnostics/HeatFlux_st[:,0] for t in [360,600]; SEM = std(6 block means of 40 t-units, ddof=1)/sqrt(6); saturation slope from linear fit of 120-t moving average over t=[300,600], expressed as % of its mean"
+    }
+   },
+   "comparison": {
+    "Q_linked_np4_ref_E20261206-04": 9.442,
+    "SEM_link": 0.053,
+    "dQ_pct": 7.943,
+    "sigma_pooled_abs": 0.0615,
+    "sigma_pooled_pct": 0.651,
+    "threshold_pct": 5.0,
+    "rule": "dQ > max(2*sigma_pooled_pct, 5%) with both sides in percent of Q_linked (F005 units lesson)",
+    "verdict_input": "success rule met: dQ=7.94% > 5%, saturation passed (0.002%/100t <= 5%, t_end>=570)"
+   }
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261207-01 SUPPORTED against the frozen rule: periodic BC at matched np4 (jtwist=1, x0=56.1) changes Q_i beyond statistics. Spot-check reproduced every analyst number from job.out.nc: Q_mean[360,600]=8.692025, 6 block means identical (8.777272, 8.736504, 8.594560, 8.758310, 8.680257, 8.613156), SEM=0.03135. Saturation: my independent 120-t moving-average fit gives -0.0005%/100t (analyst +0.002%/100t; both far <=5%), t_end=600.03>=570. job.in matches the pre-registered case exactly (shat=0.08, boundary=periodic, nperiod=4, jtwist=1, x0=56.1, t_max=600, ny=64/nx=192/ntheta=24/nh=8/nl=4, fluxes on, fields/moments off). dQ=|8.692-9.442|/9.442=7.94% vs threshold max(2*sigma_pooled,5%) with both sides as percent of Q_linked (F005 units lesson): 2*sigma_pooled = 2*sqrt(0.031^2+0.053^2)/9.442 = 1.31%, threshold = 5%; dQ=7.94% > 5%, margin ~1.6x threshold, ~12x pooled SEM — outside the error bar, so no F003 inconclusive. Verifier digest (Q_mean_2nd_half=8.631, saturated=true, 3490 GPU-s, status ok) is consistent with the registered window. No GX patch involved. Metric computed exactly as pre-registered (window [360,600], 6x40 blocks, no post-hoc changes).",
+  "checks": [
+   {
+    "check": "jobs needed by the rule passed the verifier",
+    "passed": true,
+    "evidence": "1 job periodic_np4_x0_56, status ok, exit 0, out_nc true, finite, 3490 GPU-s, no problems"
+   },
+   {
+    "check": "analyst numbers consistent with verifier output / spot-check",
+    "passed": true,
+    "evidence": "Recomputed from job.out.nc: Q=8.692025, SEM=0.03135, block means match to all digits; t_end=600.0267 matches; verifier Q_mean_2nd_half=8.631 consistent"
+   },
+   {
+    "check": "input matches pre-registered case",
+    "passed": true,
+    "evidence": "job.in: shat=0.08, boundary=periodic, nperiod=4, jtwist=1, x0=56.1, t_max=600, ny=64/nx=192/ntheta=24/nhermite=8/nlaguerre=4, fluxes=true, fields=false, moments=false"
+   },
+   {
+    "check": "metric computed as pre-registered (no changed threshold, dropped cases, post-hoc metric)",
+    "passed": true,
+    "evidence": "Registered window [360,600], 6x40-t blocks, SEM=std/sqrt(6); threshold = max(2*sigma_pooled_pct, 5%) = max(1.31%,5%) = 5%, units consistent per F005"
+   },
+   {
+    "check": "saturation test passed",
+    "passed": true,
+    "evidence": "120-t moving-average slope over [300,600]: my fit -0.0005%/100t (analyst 0.002%/100t) <= 5%; t_end=600.03 >= 570"
+   },
+   {
+    "check": "error bar adequate for threshold",
+    "passed": true,
+    "evidence": "pooled SEM = 0.65% of Q_linked; threshold floor 5% is ~7.7x the pooled SEM, well above 2x"
+   },
+   {
+    "check": "success rule met",
+    "passed": true,
+    "evidence": "dQ = 7.94% > 5% threshold with saturation passed; periodic is 7.9% LOWER than linked at matched np4"
+   },
+   {
+    "check": "GX patch (if any)",
+    "passed": true,
+    "evidence": "No gx_patch in record; no code change was requested by the plan"
+   }
+  ],
+  "lessons": [
+   "BC effect on Q_i shrinks with tube length: +24%/-30% at np1/np2 (E20261206-02, x0-confounded) vs +7.9% at matched np4; next planner should test np6 (or the next affordable length) to see whether the linked-vs-periodic gap converges toward the few-percent Landreman-type level",
+   "Periodic np4 costs 3490 GPU-s for t=600 at ny=64/nx=192/ntheta=24 — cheaper than the 3947-s linked np4 reference; the 1.3x safety factor on linked-measured s/step is adequate for periodic runs of the same grid",
+   "Reference Q values for a comparison must be re-used only with their archived SEM and same window/block rule; E20261206-04 (Q=9.442±0.053, [360,600], 6x40) and this run are estimator-compatible"
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261207-01-planner-5ca082",
+   "role": "planner",
+   "duration_s": 38.7,
+   "usd_total": 0.04846,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261207-01-reviewer-e2c996",
+   "role": "reviewer",
+   "duration_s": 20.1,
+   "usd_total": 0.02891,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261207-01-simulator-254eb1",
+   "role": "simulator",
+   "duration_s": 57.4,
+   "usd_total": 0.02603,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261207-01-analyst-0fb58d",
+   "role": "analyst",
+   "duration_s": 17.1,
+   "usd_total": 0.00462,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261207-01-auditor-8f52a1",
+   "role": "auditor",
+   "duration_s": 21.8,
+   "usd_total": 0.00821,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-06T21:31:09+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-06T21:32:08+00:00",
+   "msg": "approved: BC question at matched length: periodic vs linked Q_i at nperiod=4 (jtwist=1, x0=56.1, t_max=600)"
+  },
+  {
+   "t": "2026-12-06T22:32:17+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.20555555555555555,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796591775",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu": 0.0169,
+  "gpu_uncounted": 0.0849,
+  "llm": 0.1162,
+  "gpu_live": 0.2939
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
