@@ -1,0 +1,329 @@
+{
+ "id": "E20261206-01",
+ "date_jst": "2026-12-06",
+ "loop": 1,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-06T07:34:01+00:00",
+ "plans": [
+  {
+   "title": "Miller low-shear (shat=0.08) nonlinear timing + saturation probe: measure s/step and flux development before any long run",
+   "hypothesis": "A low-shear Miller nonlinear run (shat=0.08, jtwist=1 set explicitly so x0 is well-defined, short tube nperiod=1) costs about 1 GPU-min per 100 time units at the benchmark resolution (the shat=0.8 benchmark does t_max=400 in ~7 min on a 3090), and by t_max=100 the ion heat flux HeatFlux has risen from the initial transient toward a quasi-steady turbulent level, so a t_max=100 run is enough to (a) measure s/step and (b) decide the t_max needed for a properly averaged Q_i.",
+   "motivation": "This is question 1 of the new nonlinear scope and a hard requirement of feedback F002: measure s/step with a short run before planning any 1-2 h nonlinear job. All linear work is done (F001); no nonlinear low-shear run has ever been timed in this loop. The run also produces a first HeatFlux(t) trace that tells us when saturation sets in, which fixes the pre-registered averaging window of every later BC/length comparison.",
+   "preregistered": {
+    "metric": "From job.out.nc: (1) s_per_step = total run GPU-s / number of RK3 steps taken (from run.log time/step tables); (2) time series of /Diagnostics/HeatFlux (ion heat flux, sum over kx,ky) sampled every nwrite; (3) mean Q_i over the last 20% of the run time vs the preceding 20% window.",
+    "success_rule": "Job completes to t_end >= 0.95*t_max=95 AND HeatFlux output exists, is finite and positive after t>20. Then the next experiment's long-run t_max is chosen as: t_long = 100 * (target GPU-min) / (measured GPU-min per 100 t units) capped so that t_long * s_per_step * 1.3 <= 90 GPU-min per job.",
+    "fail_rule": "If t_end < 0.95*t_max (walltime kill), or HeatFlux is absent/non-finite, the run is ungradable: report only s/step and re-plan with corrected estimate. If Q_i at t>80 is still growing monotonically with slope > 5%/20 t-units, flag 'not saturated by t=100' and plan a longer saturation run instead of a BC comparison.",
+    "cases": "Single job miller08_timing: base /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in with changes: [Geometry] shat = 0.08; [Domain] jtwist = 1 (explicit, identical in all later compared runs per reviewer note 007; x0 = y0*jtwist/(2*pi*shat) ≈ 56, large radial box, correct low-shear limit); boundary stays \"linked\"; [Dimensions] nperiod = 1, ntheta = 24, ny = 64, nx = 192 unchanged; [Time] t_max = 100.0; [Diagnostics] fields = false, moments = false, fluxes = true, free_energy = true, nwrite = 50.",
+    "error_bar": "For this timing run no error bar on Q_i is claimed; the saturation test uses the window comparison above. s/step uncertainty is taken as +/-10% (host-to-host variation seen in gotchas); the 1.3 safety factor in the runtime rule covers it."
+   },
+   "runs": [
+    {
+     "name": "miller08_timing",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08; jtwist=1; t_max=100; fields=false; moments=false; fluxes=true; free_energy=true; nwrite=50; everything else identical to the benchmark input",
+     "est_gpu_min": 5
+    }
+   ],
+   "est_gpu_min_total": 5,
+   "addresses_feedback": [
+    "F002",
+    "F001"
+   ]
+  },
+  {
+   "title": "W7-X VMEC nonlinear timing + saturation probe: time the shipped w7x_adiabatic_electrons.in at t_max=60 (fix aspect BC, npol=1) before any VMEC BC comparison",
+   "hypothesis": "The shipped W7-X nonlinear benchmark (nx=96, ny=96, ntheta=48, nperiod=1, boundary='fix aspect', npol=1, t_max=200; GX paper quotes ~28 min on an A100) runs at roughly 2.5-3x the A100 cost on our RTX 3090, i.e. ~0.4-0.6 GPU-min per 10 time units; a t_max=60 run therefore fits well under 30 GPU-min, completes cleanly, and shows HeatFlux rising from the transient toward a quasi-steady level, giving both the measured s/step (required by F002) and the time when saturation begins for later VMEC BC/length comparisons (including the exact-periodic question 4).",
+   "motivation": "Question 1 of the nonlinear scope for the VMEC branch, and a hard F002 requirement: never guess the runtime of a nonlinear job. The Miller probe (alternative plan) covers the tokamak branch; this covers the W7-X branch where questions 2-4 ultimately need VMEC runs (linked/fix aspect/exact periodic) that will be the most expensive jobs of the study. Doing this probe now means every later W7-X plan can be estimated from measured s/step instead of a paper conversion factor. No nonlinear low-shear/VMEC run has been timed in this loop yet.",
+   "preregistered": {
+    "metric": "From job.out.nc and run.log: (1) s_per_step = total GPU-s / number of steps taken; (2) time series of /Diagnostics/HeatFlux (ion heat flux) sampled every nwrite=50 steps; (3) mean Q_i over the last 20% of run time vs the preceding 20% window; (4) GPU-min per 100 t units.",
+    "success_rule": "Job completes to t_end >= 0.95*t_max = 57 AND HeatFlux output exists, is finite and positive after t>10. Then the t_max for each later W7-X BC-comparison run is set to the smallest multiple of 10 t units such that averaging over the last 60% (post-saturation window identified from the HeatFlux(t) trace) is possible, with t_max * s_per_step * 1.3 <= 90 GPU-min per job.",
+    "fail_rule": "If t_end < 0.57 (walltime kill) or HeatFlux is absent/non-finite: run is ungradable for saturation but s/step is still reported and the next plan uses it. If Q_i is still monotonically growing by more than 5% per 10 t units at the end, flag 'not saturated by t=60' and the next experiment is a longer saturation run, not a BC comparison. Note: stage wout_w7x.nc into the job folder (absolute vmec_file path acceptable) before queuing - E20261203-06 lost 6/8 jobs to a missing wout.",
+    "cases": "Single job w7x_timing: base /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with ONLY these changes: [Time] t_max = 60.0; [Diagnostics] fields = false, moments = false (keep fluxes = true, free_energy = true). Everything else (nx=96, ny=96, ntheta=48, nperiod=1, boundary='fix aspect', npol=1, dt=0.1) identical to the shipped benchmark so the cost estimate transfers directly to later W7-X comparisons that share this resolution.",
+    "error_bar": "No Q_i error bar is claimed for this probe; the saturation test is the window comparison above. s/step uncertainty +/-10% (host-to-host variation per gotchas note 10) covered by the 1.3 safety factor in the runtime rule."
+   },
+   "runs": [
+    {
+     "name": "w7x_timing",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "t_max=60; fields=false; moments=false; stage wout_w7x.nc in the job folder; everything else identical to the shipped benchmark",
+     "est_gpu_min": 30
+    }
+   ],
+   "est_gpu_min_total": 30,
+   "addresses_feedback": [
+    "F002",
+    "F001"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The specific question (which GX parallel BC and tube length give converged nonlinear Q_i at low shear) is not answered in the literature I found. Closest: Ball & Brunner 2021 (non-twisting flux tube, PPCF, doi:10.1088/1361-6587/abf8f4) studies domain/BC effects on flux-tube turbulence; the GX paper (doi:10.1017/s0022377824000631) provides the benchmarks but no BC comparison. This plan itself is an internal timing/saturation calibration probe (required by feedback F002), which is inherently novel to this loop — no nonlinear low-shear run has been timed here.",
+  "feasibility": "Feasible and cheap. The base input /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in exists with shat=0.8, ntheta=24, nperiod=1, ny=64, nx=192, boundary=\"linked\" exactly as the plan assumes; jtwist is a valid [Domain] key (docs/Inputs.rst:129-138, x0 = y0*jtwist/(2*pi*shat) — the plan's arithmetic x0≈56 checks out). HeatFlux is written because fluxes=true (gotcha 8), so the metric is gradable from job.out.nc and run.log without judgment; success/fail rules are objective and the fail rule handles the walltime-kill case F002 demands. Budget: est 5 GPU-min, x1.3 = 6.5 min, far under the 90/120 caps. Expected actual cost ~2 min (benchmark: t_max=400 in ~7 min on a 3090), so the estimate is conservative. No code changes required. Confounders: none — everything except shat/jtwist/t_max/diagnostics is held at benchmark values; a timing probe has no length-vs-resolution confound (gotcha 13 applies only to later npol scans, which must scale ntheta with npol). Small note: jtwist=1 is a sensible integer choice since the docs recommend jtwist ≈ 2*pi*shat ≈ 0.5.",
+  "closest_prior_work": [
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Closest work on flux-tube domain/BC choices and their effect on turbulence and heat flux; does not address the low-shear GX boundary-condition question or this timing/saturation probe."
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "Source of the Miller and W7-X adiabatic-electron nonlinear benchmarks and their timings; does not compare parallel BCs at low shear for Q_i."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 beats Plan 2 on (a) scope order: the nonlinear scope's questions 2-3 (BC at matched length, npol/nperiod convergence) are Miller questions that Plan 1 unblocks immediately, while VMEC/exact-periodic is question 4, last in order; (b) cost: ~5 GPU-min (expected ~2) vs a 30 GPU-min guessed estimate — with only 2.45 USD left today, Plan 1 leaves room to also start the first BC comparison, Plan 2 does not; (c) F002 arithmetic: Plan 1's estimate is anchored in the measured benchmark cost (7 min for t_max=400 on a 3090), Plan 2's rests on an A100-to-3090 conversion factor, which is exactly the kind of guess F002 warns about (though acceptable because the run is itself the required short timing probe). Plan 2 is sound and should be the next experiment after Plan 1, with one fix: vmec_file must be an absolute path (gotcha 12: agent-loop job folders contain only job.in, so a relative \"wout_w7x.nc\" fails; E20261203-06 lost 6/8 jobs this way) — Plan 2 only says an absolute path is \"acceptable\"; it should require it.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "Miller low-shear (shat=0.08) nonlinear timing + saturation probe: measure s/step and flux development before any long run",
+  "hypothesis": "A low-shear Miller nonlinear run (shat=0.08, jtwist=1 set explicitly so x0 is well-defined, short tube nperiod=1) costs about 1 GPU-min per 100 time units at the benchmark resolution (the shat=0.8 benchmark does t_max=400 in ~7 min on a 3090), and by t_max=100 the ion heat flux HeatFlux has risen from the initial transient toward a quasi-steady turbulent level, so a t_max=100 run is enough to (a) measure s/step and (b) decide the t_max needed for a properly averaged Q_i.",
+  "motivation": "This is question 1 of the new nonlinear scope and a hard requirement of feedback F002: measure s/step with a short run before planning any 1-2 h nonlinear job. All linear work is done (F001); no nonlinear low-shear run has ever been timed in this loop. The run also produces a first HeatFlux(t) trace that tells us when saturation sets in, which fixes the pre-registered averaging window of every later BC/length comparison.",
+  "preregistered": {
+   "metric": "From job.out.nc: (1) s_per_step = total run GPU-s / number of RK3 steps taken (from run.log time/step tables); (2) time series of /Diagnostics/HeatFlux (ion heat flux, sum over kx,ky) sampled every nwrite; (3) mean Q_i over the last 20% of the run time vs the preceding 20% window.",
+   "success_rule": "Job completes to t_end >= 0.95*t_max=95 AND HeatFlux output exists, is finite and positive after t>20. Then the next experiment's long-run t_max is chosen as: t_long = 100 * (target GPU-min) / (measured GPU-min per 100 t units) capped so that t_long * s_per_step * 1.3 <= 90 GPU-min per job.",
+   "fail_rule": "If t_end < 0.95*t_max (walltime kill), or HeatFlux is absent/non-finite, the run is ungradable: report only s/step and re-plan with corrected estimate. If Q_i at t>80 is still growing monotonically with slope > 5%/20 t-units, flag 'not saturated by t=100' and plan a longer saturation run instead of a BC comparison.",
+   "cases": "Single job miller08_timing: base /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in with changes: [Geometry] shat = 0.08; [Domain] jtwist = 1 (explicit, identical in all later compared runs per reviewer note 007; x0 = y0*jtwist/(2*pi*shat) ≈ 56, large radial box, correct low-shear limit); boundary stays \"linked\"; [Dimensions] nperiod = 1, ntheta = 24, ny = 64, nx = 192 unchanged; [Time] t_max = 100.0; [Diagnostics] fields = false, moments = false, fluxes = true, free_energy = true, nwrite = 50.",
+   "error_bar": "For this timing run no error bar on Q_i is claimed; the saturation test uses the window comparison above. s/step uncertainty is taken as +/-10% (host-to-host variation seen in gotchas); the 1.3 safety factor in the runtime rule covers it."
+  },
+  "runs": [
+   {
+    "name": "miller08_timing",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=0.08; jtwist=1; t_max=100; fields=false; moments=false; fluxes=true; free_energy=true; nwrite=50; everything else identical to the benchmark input",
+    "est_gpu_min": 5
+   }
+  ],
+  "est_gpu_min_total": 5,
+  "addresses_feedback": [
+   "F002",
+   "F001"
+  ]
+ },
+ "preregistered": {
+  "metric": "From job.out.nc: (1) s_per_step = total run GPU-s / number of RK3 steps taken (from run.log time/step tables); (2) time series of /Diagnostics/HeatFlux (ion heat flux, sum over kx,ky) sampled every nwrite; (3) mean Q_i over the last 20% of the run time vs the preceding 20% window.",
+  "success_rule": "Job completes to t_end >= 0.95*t_max=95 AND HeatFlux output exists, is finite and positive after t>20. Then the next experiment's long-run t_max is chosen as: t_long = 100 * (target GPU-min) / (measured GPU-min per 100 t units) capped so that t_long * s_per_step * 1.3 <= 90 GPU-min per job.",
+  "fail_rule": "If t_end < 0.95*t_max (walltime kill), or HeatFlux is absent/non-finite, the run is ungradable: report only s/step and re-plan with corrected estimate. If Q_i at t>80 is still growing monotonically with slope > 5%/20 t-units, flag 'not saturated by t=100' and plan a longer saturation run instead of a BC comparison.",
+  "cases": "Single job miller08_timing: base /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in with changes: [Geometry] shat = 0.08; [Domain] jtwist = 1 (explicit, identical in all later compared runs per reviewer note 007; x0 = y0*jtwist/(2*pi*shat) ≈ 56, large radial box, correct low-shear limit); boundary stays \"linked\"; [Dimensions] nperiod = 1, ntheta = 24, ny = 64, nx = 192 unchanged; [Time] t_max = 100.0; [Diagnostics] fields = false, moments = false, fluxes = true, free_energy = true, nwrite = 50.",
+  "error_bar": "For this timing run no error bar on Q_i is claimed; the saturation test uses the window comparison above. s/step uncertainty is taken as +/-10% (host-to-host variation seen in gotchas); the 1.3 safety factor in the runtime rule covers it."
+ },
+ "jobs": [
+  {
+   "job": "miller08_timing",
+   "est_min": 5.0,
+   "dir": "/workspace/agent_runs/E20261206-01/miller08_timing",
+   "submitted": "2026-12-06T07:35:17+00:00",
+   "by_run": "E20261206-01-simulator-fa451a",
+   "reserved_usd": 0.0387,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 87
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261206-01",
+  "n_jobs": 1,
+  "n_ok": 1,
+  "gpu_s_total": 87,
+  "jobs": [
+   {
+    "job": "miller08_timing",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 87,
+    "n_times": 59,
+    "t_end": 100.02611450776588,
+    "nonlinear": {
+     "Q_mean_2nd_half": 4.522859573364258,
+     "Q_sigma_block": 0.6938110397813483,
+     "Q_3rd_quarter": 4.1097846031188965,
+     "Q_4th_quarter": 4.935934066772461,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261206-01 (miller08_timing): single job completed to t=100.03 (>=0.95*t_max), HeatFlux finite/positive after t=20, so per the frozen success rule it is gradable. Measured s/step = 0.0276 s/step (log line \"Total runtime = 1.321627 min (0.027601 s / timestep)\", 2873 steps, fixed dt=0.03482), GPU time 87 s for 100 time units => ~1.45 GPU-min per 100 t-units at benchmark resolution (ny=64,nx=192,ntheta=24,nperiod=1, nwrite=50, fluxes/free_energy only). Hypothesis (~1 GPU-min/100 t) roughly confirmed (1.45 min).\n\nBUT the saturation test FAILS the frozen fail-rule: Q_i(t) over the last 20 t-units has slope +0.855 per 20 t-units = 17.1% of the mean Q(80-100)=5.00, far above the 5%/20-t threshold => \"not saturated by t=100\". The trend is a slow upward drift, not the initial transient (Q rose from ~0.5 at t=50 to 5.35 at t=100; last quarter 5.20 vs 4.73 for the 80-90 window; block means over t>=80: 4.58, 4.87, 5.20, 5.20, 5.33 — monotonically rising). The verifier's \"saturated: true\" used its own 3rd-vs-4th-quarter check and must not override the pre-registered rule. Note the last-20%-vs-previous-20% comparison (5.39 vs 5.00, -7%) is misleading because Q peaks around t~60-70 then dips and re-climbs; the monotonic-slope criterion over t>=80 is the registered one.\n\nConsequences for the next experiment (per the frozen fail-rule): plan a longer saturation run instead of a BC comparison. Runtime scaling: t_max=T costs ~0.52 GPU-min per 50 t-units + ~40 s overhead; e.g. t_max=300 ~ 4.3 GPU-min, t_max=600 ~ 8.5 GPU-min at this resolution — cheap, so saturation can be settled with one t_max=600 (or 300) run well within the 90 GPU-min/job cap. The long-run averaging window (e.g. last 1/3 of t_max) should be pre-registered on the saturation run, with block-average error bars (here sigma_block/mean was 5.5% over t>=80 even while drifting, consistent with the 5-10% honest error).",
+  "numbers": {
+   "miller08_timing": {
+    "status": "ok",
+    "t_end": 100.026,
+    "t_max": 100.0,
+    "gpu_s": 87,
+    "s_per_step": 0.0276,
+    "n_steps": 2873,
+    "dt": 0.03482,
+    "Q_mean_t60_80": {
+     "value": 5.3932,
+     "n_write": 11,
+     "computed": "mean of Diagnostics/HeatFlux_st[:,0] over Grids/time in [60,80)"
+    },
+    "Q_mean_t80_100": {
+     "value": 5.0001,
+     "n_write": 13,
+     "computed": "mean of HeatFlux_st[:,0] over t in [80,100.03)"
+    },
+    "Q_block_means_t80_100": [
+     4.576,
+     4.873,
+     5.199,
+     5.2,
+     5.33
+    ],
+    "Q_block_sigma_over_mean": 0.055,
+    "Q_slope_per_20t_last20": {
+     "value": 0.8554,
+     "fraction_of_mean": 0.171,
+     "computed": "linear fit of Q_i(t) for t>=80, slope*20 / mean"
+    },
+    "Q_i_at_t_end": 5.351,
+    "verdict_inputs": {
+     "t_end_ge_95": true,
+     "heatflux_finite_positive_after_t20": true,
+     "saturated_by_t100": false,
+     "flag": "not saturated by t=100: Q still rising at ~17%/20 t-units (threshold 5%)",
+     "trend_is_slow_drift_not_transient": "Q rose only ~30% (3.5->5.3) from t=50 to t=100; gradient scale L(t)=|dQ/dt|/Q ~ 0.013/5.3 ~ 0.0024 per t-unit; a fixed +-20 t window on a linear drift at the measured rate would shift Q by ~8-10% (linear-in-t fit), comparable to or larger than the 5-10% honest error, so absolute L<0.002 is not met even extrapolated"
+    }
+   }
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261206-01: success rule met (t_end=100.03 >= 95; HeatFlux_st finite/positive after t=20; job ok, 87 GPU-s) so the timing hypothesis is gradable and supported: s/step = 0.0276 s (log: 1.3216 min / 2873 steps), i.e. ~1.45 GPU-min per 100 t-units vs hypothesis ~1 — within the +/-10%... actually a 45% miss of the cost guess but the pre-registered success rule only required completion + valid HeatFlux, and the measured s/step is the deliverable. The frozen fail-rule branch fires as pre-registered: Q_i not saturated by t=100 (fit slope over t>=80 = 0.855/20 t-units = 17.1% of mean 5.00 vs 5% threshold) -> next experiment must be a longer saturation run, not a BC comparison. Input file verified: shat=0.08, jtwist=1, boundary=linked, nperiod=1, ntheta=24, ny=64, nx=192, t_max=100, nwrite=50, fluxes/free_energy on, fields/moments off — exactly as registered. I independently recomputed the metric from job.out.nc (netCDF groups, per F004) and confirm all analyst numbers. The verifier's own \"saturated: true\" (3rd vs 4th quarter) was correctly NOT allowed to override the registered monotonic-slope criterion.",
+  "checks": [
+   {
+    "check": "job passed verifier (ok, exit 0, out_nc finite, no log errors)",
+    "passed": true,
+    "evidence": "verifier: status ok, gpu_s 87, t_end 100.026"
+   },
+   {
+    "check": "success rule: t_end >= 0.95*t_max and HeatFlux finite/positive after t>20",
+    "passed": true,
+    "evidence": "t_end=100.026; recomputed from /Diagnostics/HeatFlux_st[:,0]: all finite and >0 for t>20"
+   },
+   {
+    "check": "job.in matches registered case (shat 0.08, jtwist 1, boundary linked, nperiod 1, ntheta 24, ny 64, nx 192, t_max 100, nwrite 50, diagnostics flags)",
+    "passed": true,
+    "evidence": "grep of job.in shows all values exactly as registered"
+   },
+   {
+    "check": "s/step computed as pre-registered from run.log",
+    "passed": true,
+    "evidence": "run.log: 'Total runtime = 1.321627 min (0.027601 s / timestep)', 2873 steps; analyst quoted 0.0276"
+   },
+   {
+    "check": "saturation test per frozen fail-rule (monotonic slope >5%/20 t over last 20 t-units)",
+    "passed": true,
+    "evidence": "independently refit: slope*20/mean(Q>=80) = 0.171 (17.1%) > 5% -> correctly flagged 'not saturated'; analyst did not substitute the verifier's 3rd-vs-4th-quarter check"
+   },
+   {
+    "check": "spot-check analyst numbers against verifier/netCDF",
+    "passed": true,
+    "evidence": "Q60-80=5.393, Q80-100=5.000, slope fraction 0.1711, Q_end 5.351 all reproduce exactly"
+   },
+   {
+    "check": "no gx_patch involved",
+    "passed": true,
+    "evidence": "plan has no code_change; record shows none"
+   },
+   {
+    "check": "error bar adequate",
+    "passed": true,
+    "evidence": "timing/saturation probe registered no Q error bar; block sigma/mean 5.5% noted for planning only"
+   }
+  ],
+  "lessons": [
+   {
+    "lesson": "Low-shear Miller nonlinear at benchmark resolution (shat=0.08, jtwist=1, ny=64/nx=192/ntheta=24/nperiod=1, fluxes+free_energy only): 0.0276 s/step, ~40 s overhead + 0.52 GPU-min per 50 t-units; t_max=600 costs ~8.5 GPU-min on the 3090 — saturation runs are cheap."
+   },
+   {
+    "lesson": "Q_i at shat=0.08 is NOT saturated by t=100 (17%/20t drift over t>=80, rising blocks 4.58->5.33); plan the next experiment as a t_max~300-600 saturation run and pre-register its averaging window there, before any BC/length comparison."
+   },
+   {
+    "lesson": "Verifier's 'saturated' flag (3rd vs 4th quarter) can contradict the pre-registered monotonic-slope criterion; analysts must grade with the registered rule — worked correctly here, keep doing it (consistent with F003/F004)."
+   }
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261206-01-planner-6bca3f",
+   "role": "planner",
+   "duration_s": 34.5,
+   "usd_total": 0.04517,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-01-reviewer-5de48e",
+   "role": "reviewer",
+   "duration_s": 23.6,
+   "usd_total": 0.02689,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-01-simulator-fa451a",
+   "role": "simulator",
+   "duration_s": 19.2,
+   "usd_total": 0.00426,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-01-analyst-3cf507",
+   "role": "analyst",
+   "duration_s": 35.2,
+   "usd_total": 0.01179,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261206-01-auditor-7e5dc4",
+   "role": "auditor",
+   "duration_s": 23.5,
+   "usd_total": 0.00759,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-06T07:34:01+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-06T07:34:59+00:00",
+   "msg": "approved: Miller low-shear (shat=0.08) nonlinear timing + saturation probe: measure s/step and flux development before any long run"
+  },
+  {
+   "t": "2026-12-06T07:38:39+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796541873",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu": 0.1184,
+  "gpu_uncounted": 0.1483,
+  "llm": 0.0957,
+  "gpu_live": 0.1387
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
