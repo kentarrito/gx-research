@@ -92,7 +92,8 @@ MAX_GPUS_PER_INSTANCE = 1
 MAX_DPH = 0.60                    # USD/h ceiling for a GX instance (incl. storage)
 GX_IMAGE = "nvidia/cuda:12.4.1-devel-ubuntu22.04"
 GX_DISK_GB = 60
-LABEL_PREFIX = "gx-agent"         # every instance this system creates; the watchdog only touches this prefix
+LABEL_PREFIX = "kentarrito-gx-agent"  # every instance this system creates; the watchdog only touches this prefix.
+                                    # Starts with USER_NAME: the Vast account is shared with teammates (rule 2026-12-06)
 RERANKER_LABEL = f"{LABEL_PREFIX}-reranker"
 RERANKER_IMAGE = "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404"
 RERANKER_MAX_DPH = 0.60

@@ -1,6 +1,6 @@
 """Watchdog (cron, every 10 min): the safety net if the orchestrator dies or overspends.
 
-Destroys gx-agent-* Vast instances (never others) when
+Destroys kentarrito-gx-agent-* Vast instances (config.LABEL_PREFIX; never others) when
   * the orchestrator heartbeat is older than HEARTBEAT_STALE_MIN minutes (crash, kill, reboot), or
   * today's spend (closed ledger entries + live GX instances' dph x uptime) reached the daily cap, or
   * there are more GX instances / GPUs than the policy allows (extras only).

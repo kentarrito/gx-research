@@ -16,13 +16,13 @@ Docs: https://gx.readthedocs.io/en/latest/Install.html . Repo is on **Bitbucket*
 vastai set api-key "$VAST_API_KEY"
 vastai create ssh-key "$(cat ~/.ssh/id_ed25519.pub)"        # contents, not path; must precede instance creation
 vastai search offers 'num_gpus=1 verified=true rentable=true direct_port_count>=1 disk_space>=60 gpu_name in [RTX_4090,RTX_3090,RTX_A6000,RTX_A5000] reliability>0.98 inet_down>=300' -o dph_total
-vastai create instance OFFER_ID --image nvidia/cuda:12.4.1-devel-ubuntu22.04 --disk 60 --label kentarrito-gx --ssh --direct
+vastai create instance OFFER_ID --image nvidia/cuda:12.4.1-devel-ubuntu22.04 --disk 60 --label kentarrito-gx --ssh --direct   # label MUST start with kentarrito- (shared Vast account)
 vastai show instance ID --raw     # actual_status=running, public_ipaddr, ports['22/tcp'][0].HostPort  -> ssh -p PORT root@IP
 vastai destroy instance ID        # stops billing; wipes the disk
 ```
 Instance became `running` ~1 min after create; SSH worked ~10 s later.
 Record hand-made instances in the registry `~/notes/kentarrito/vast_instances.md` (row on create, "Destroyed" on destroy; no IP/port).
-The agent loop's own `gx-agent-*` instances are not listed per instance: the loop creates and destroys them (`agentloop/vast.py`).
+The agent loop's own `kentarrito-gx-agent-*` instances are not listed per instance: the loop creates and destroys them (`agentloop/vast.py`).
 
 ## Build (`scripts/setup_gx_vast.sh ARCH`; apt install + build took a few minutes in total, `make -j8` on 8 cores)
 0. (2026-12-02) before apt: `apt-mark unhold libnccl2 libnccl-dev` and install with `--allow-change-held-packages` (see gotcha 9).

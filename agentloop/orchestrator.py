@@ -283,7 +283,7 @@ class Day:
                 log.info("booked %s (%s) that was still booting at teardown", lbl, info.get("iid"))
 
     def gpu_policy(self) -> None:
-        """Too many GPUs -> destroy the extras (only gx-agent-* instances are ever touched)."""
+        """Too many GPUs -> destroy the extras (only LABEL_PREFIX-* instances are ever touched)."""
         if C.FAKE:
             return
         try:
@@ -534,7 +534,7 @@ class Day:
                     log.info("teardown destroyed %s", ids)
                 except Exception as e:
                     log.error("TEARDOWN FAILED: %s", e)
-                    notify("gx-agent: TEARDOWN FAILED", "destroy the gx-agent-* Vast instances by hand")
+                    notify("gx-agent: TEARDOWN FAILED", f"destroy the {C.LABEL_PREFIX}-* Vast instances by hand")
             for key in list(self.ledger.live):
                 self.ledger.gpu_stop(key)
             summary = {**self.ledger.summary(), "stop_reason": self.stop_reason, "infra_errors": self.infra_errors,

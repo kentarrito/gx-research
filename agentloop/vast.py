@@ -1,5 +1,5 @@
 """Vast.ai lifecycle for the agent loop: one GX instance (counted against the cap) and one reranker pod (not counted,
-user rule: reranker billed per token). Everything this module creates is labelled `gx-agent-*`; it never touches
+user rule: reranker billed per token). Everything this module creates is labelled `kentarrito-gx-agent-*` (config.LABEL_PREFIX); it never touches
 other instances. The CLI is keyed through ~/.config/vastai, so the API key never shows up in `ps`.
 """
 from __future__ import annotations
