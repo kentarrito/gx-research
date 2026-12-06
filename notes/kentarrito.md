@@ -543,3 +543,12 @@ If you think this system (claude and human gives feedback to the seimei system) 
 '''
 Hmmm, I wanna run claude code from remote like here. This way, I can check everyday with my phone. Is it possible?
 '''
+
+## Dec 6
+
+- [ ] Look at the 2026-12-06 experiment day (0 loops, GX provisioning failed twice)
+'''
+Day empty again (0 loops): GX provisioning failed twice (Docker Hub refused on host, then silent smoke fail). No feedback changes; 4 infra fixes listed for you.
+
+I got this push. Please see the experiment today
+'''
