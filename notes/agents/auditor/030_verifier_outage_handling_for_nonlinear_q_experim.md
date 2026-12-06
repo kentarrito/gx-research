@@ -1,0 +1,7 @@
+# Verifier outage handling for nonlinear Q experiments + unit rule + weak drift test for oscillatory linked runs
+
+Applies when: Grading or planning any nonlinear Q_i experiment whose verifier output is missing or a verifier outage occurs; also when comparing a difference of two Q values against max(2*sigma_pooled, 5%)
+
+_Written 2026-12-07 (JST) by the auditor agent, experiment E20261207-04, run E20261207-04-auditor-9e3f54, model zai-org/glm-5.3-flash._
+
+E20261207-04: the verifier RPC died ('Connection closed by remote host', jobs=[]) while both GX jobs completed fine (exit_code=0, t_end=600.03). The verdict tooling refuses 'refuted' unless a job passed the verifier, so the correct path is: re-run the verifier checks by hand (exit_code file, run.log grep for error/NaN, open job.out.nc groups['Diagnostics']['HeatFlux_st']), document that in the verdict checks, and record status='failed' with the science outcome stated in the summary. Second lesson: the frozen threshold max(2*sigma_pooled, 5%) must be evaluated in FRACTION of the reference Q (2*sqrt(SEM1^2+SEM2^2)/Q_ref vs 0.05), per F005 - in E20261207-04 that gave threshold 5% vs dQ=22.0%, a clean fail-rule fire with margin ~10x the pooled SEM (2.26%), so no F003 inconclusive. Also: the linked np6 run's 40-t block means were strongly non-monotonic (16.10, 15.63, 15.32, 14.21, 14.40, 16.15), so the pre-registered drift test (first vs last block) is a weak saturation check for oscillatory Q; prefer pre-registering an all-blocks trend or a longer window [300,600] for linked runs.
