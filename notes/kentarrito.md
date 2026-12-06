@@ -562,10 +562,15 @@ I got this push. Please see the experiment today
 run the today's one again with the fix.
 '''
 
-- [ ] AWS CLI: switch to new IAM user kentaro-agent + shared guide notes/shared/5_how_to_setup_aws_cli.md (kyotoai/notes)
+- [x] AWS CLI: switch to new IAM user kentaro-agent + shared guide notes/shared/5_how_to_setup_aws_cli.md (kyotoai/notes)
+    * verified: sts -> user/kentaro-agent, region ap-northeast-1 set; old kyotoai-agent profile kept
     * not GX work; details in ~/notes/kentarrito/chats/20261206-000.md
 '''
 I created kentaro-agent. I wanna reauthenticate the aws-cli command with the new access key and secret key. 
 
 Also please add a doc to notes/shared/ about how to setup aws-cli
+'''
+
+'''
+I configured the keys
 '''
