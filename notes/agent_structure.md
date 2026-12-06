@@ -236,6 +236,18 @@ time, 0.51 USD, is not counted by rule and bills while the pod is up). Details o
   error now carries Vast status/status_msg, last ssh stderr and the container log tail; the reranker gets 10 more min of smoke retries
   from the EC2 side and its error carries the vLLM/rmsearch log tails. Probe: `scripts/probe_gx_provision.py` (provision + build +
   smoke + destroy, no agents).
+  **2026-12-06 (JST) day: 0 experiments again** (review: `agents/claude_review/2026-12-06.md`). Attempt 1: GX and reranker were
+  rented on the **same machine 138174**, which could not reach Docker Hub (`Error response from daemon: Get
+  "https://registry-1.docker.io/v2/": ... connection refused`, then `retries exceeded`); both waited the full 1500 s. Attempt 2: GX
+  ready in 54 s, built, then the smoke start returned empty stdout (`RC=?`, cause not knowable: ssh drop or the `&&` chain
+  short-circuiting, no rc/stderr kept); with only 2 GX attempts the day stopped, noticed only when the 45-min reranker wait ended
+  (21:45 UTC) although the 2nd reranker pod was healthy and booting. 0.18 USD GPU booked + ~0.045 USD of the 2nd reranker booked nowhere.
+  Fixes (2026-12-06, mock-tested only, the next real day is the test): `wait_ready` aborts after 240 s of registry/network
+  errors without pull progress and blacklists the machine; GX and reranker never share a machine (`vast.IN_USE`, rent under a
+  lock); smoke start without the `&&` chain, prints `NO_INPUT` (not blacklisted) if the input is missing, retries once when no
+  RC line comes back and keeps ssh rc + stderr in the error; build time and smoke RC are logged; GX gets up to 4 hosts within 100
+  min (each failure logged at once); the day stops waiting for the reranker as soon as GX has failed for good; pods still booting at
+  teardown are booked from their creation time; `vast.CANCEL` stops provisioning threads at teardown (12-06 exit hung 39 min).
 - **Cost per agent role** (both days, `python -m agentloop.report`): LLM 0.46 USD for 11 agent runs (~0.04 USD each); simulator and analyst dominate (300-750k input tokens per run).
 
 ### 8.2 Daily schedule and phone pushes (2026-12-03)

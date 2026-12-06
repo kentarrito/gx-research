@@ -10,6 +10,7 @@ import shlex
 import subprocess
 import tarfile
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, asdict
 from pathlib import Path
@@ -29,6 +30,21 @@ BAD_MACHINES: set = set()      # machine_ids that never became ready or where th
 # ~/.ssh/known_hosts (with accept-new a reused pair with a new key fails every ssh = "not ready", suspected 2026-12-05).
 HOSTKEY_OPTS = ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
 READY_TIMEOUT_S = 1500         # 900 s was too short on 2026-12-02 (1 of 2) and 2026-12-05 (2 of 2 GX, 1 reranker)
+# A host that cannot reach the image registry never recovers (2026-12-06: machine 138174 showed `Error response from daemon:
+# Get "https://registry-1.docker.io/v2/": ... connection refused` for 25 min for both pods). Give up after PULL_FAIL_S of such
+# messages without pull progress, blacklist the machine and let the caller rent another one.
+PULL_FAIL_S = 240
+PULL_ERR = ("error response from daemon", "retries exceeded", "connection refused", "unexpected eof", "tls handshake",
+            "i/o timeout", "no such host", "toomanyrequests")
+PULL_PROGRESS = ("download complete", "pull complete", "verifying checksum", "downloading", "extracting", "already exists")
+CANCEL = threading.Event()     # set by the orchestrator at teardown: provisioning threads stop polling a destroyed host
+_RENT_LOCK = threading.Lock()
+IN_USE: Dict[str, Any] = {}    # role -> machine_id rented today; GX and reranker never share a machine (12-06: one bad host killed both)
+
+
+def _check_cancel() -> None:
+    if CANCEL.is_set():
+        raise VastError("cancelled (day is tearing down)")
 
 
 def _cli(*args: str, timeout: int = 120) -> str:
@@ -121,7 +137,14 @@ def create(role: str, label: str, image: str, disk: int, max_dph: float, env: st
     keys = _cli("show", "ssh-keys")
     if "ssh-ed25519" not in keys:
         _cli("create", "ssh-key", C.SSH_KEY.with_suffix(".pub").read_text().strip())
-    offers = [o for o in search_offers(max_dph, C.GPU_NAMES, disk, cuda) if o.get("machine_id") not in BAD_MACHINES]
+    with _RENT_LOCK:      # serialised so GX and reranker (created in parallel threads) see each other's machine
+        return _create_locked(role, label, image, disk, max_dph, env, cuda)
+
+
+def _create_locked(role: str, label: str, image: str, disk: int, max_dph: float, env: str, cuda: float) -> Dict[str, Any]:
+    _check_cancel()
+    avoid = BAD_MACHINES | {m for r, m in IN_USE.items() if r != role}
+    offers = [o for o in search_offers(max_dph, C.GPU_NAMES, disk, cuda) if o.get("machine_id") not in avoid]
     if not offers:
         raise VastError(f"no offer <= {max_dph} USD/h for {role}")
     last = ""
@@ -140,7 +163,9 @@ def create(role: str, label: str, image: str, disk: int, max_dph: float, env: st
         except Exception:
             last = out[:200]
             continue
-        log.info("created %s instance %s (%s, %.3f USD/h)", role, iid, o.get("gpu_name"), o.get("dph_total", 0))
+        IN_USE[role] = o.get("machine_id")
+        log.info("created %s instance %s (%s, %.3f USD/h, machine %s)", role, iid, o.get("gpu_name"), o.get("dph_total", 0),
+                 o.get("machine_id"))
         return {"iid": iid, "gpu_name": o.get("gpu_name"), "dph": float(o.get("dph_total") or max_dph)}
     raise VastError(f"could not rent any offer for {role}: {last}")
 
@@ -151,7 +176,9 @@ def wait_ready(iid: int, label: str, timeout_s: int = READY_TIMEOUT_S, http_port
     t0 = time.time()
     last: Dict[str, Any] = {"status": "not listed", "msg": "", "ssh": "never tried", "machine": None}
     prev = None
+    pull_err_since: Optional[float] = None
     while time.time() - t0 < timeout_s:
+        _check_cancel()
         try:
             d = next((x for x in list_instances() if int(x["id"]) == iid), None)
         except Exception as e:  # transient API error
@@ -162,6 +189,16 @@ def wait_ready(iid: int, label: str, timeout_s: int = READY_TIMEOUT_S, http_port
             if (last["status"], last["msg"]) != prev:
                 prev = (last["status"], last["msg"])
                 log.info("%s %s: %s %s (%.0f s)", label, iid, last["status"], last["msg"][:120], time.time() - t0)
+            m = last["msg"].lower()
+            if last["status"] == "running" or any(k in m for k in PULL_PROGRESS):
+                pull_err_since = None
+            elif any(k in m for k in PULL_ERR) and pull_err_since is None:
+                pull_err_since = time.time()
+            if pull_err_since is not None and time.time() - pull_err_since > PULL_FAIL_S:
+                if last["machine"] is not None:
+                    BAD_MACHINES.add(last["machine"])
+                raise VastError(f"instance {iid} cannot pull its image (machine {last['machine']} blacklisted): registry/network "
+                                f"errors for {PULL_FAIL_S} s without progress, last status {last['status']} '{last['msg']}'")
         if d and d.get("actual_status") == "running" and d.get("public_ipaddr"):
             port = ssh_port(d)
             if port:
@@ -213,7 +250,9 @@ def provision_gx(date: str) -> Host:
         h.run(f"rm -f /workspace/setup.rc; nohup sh -c 'GX_COMMIT={commit} bash /workspace/scripts/setup_gx_vast.sh {arch} > /workspace/setup.log 2>&1;"
               f" echo $? > /workspace/setup.rc' > /dev/null 2>&1 < /dev/null &", timeout=60, check=True)
         t0, rc = time.time(), ""
+        log.info("%s %s: building GX %s (arch %s)", label, info["iid"], commit[:10], arch)
         while time.time() - t0 < 1800:
+            _check_cancel()
             rc = h.run("cat /workspace/setup.rc 2>/dev/null", timeout=30).stdout.strip()
             if rc:
                 break
@@ -221,23 +260,50 @@ def provision_gx(date: str) -> Host:
         if rc != "0" or "BUILT" not in h.run("test -x /workspace/gx/gx && echo BUILT", timeout=30).stdout:
             tail = h.run("tail -15 /workspace/setup.log", timeout=30).stdout
             raise VastError(f"GX build failed (rc={rc}): {tail[-800:]}")
-    # smoke start (40 s of the Cyclone benchmark): rc 124 = still running = GX started fine. A host where GX cannot start
-    # (seen: ncclCommInitRank error at src/grids.cu:174 on one 3090 host) is blacklisted and the caller retries elsewhere.
-    sm = h.run("mkdir -p /workspace/smoke && cd /workspace/smoke && rm -f *.nc && cp /workspace/gx/benchmarks/linear/ITG_cyclone/"
-               "itg_miller_adiabatic_electrons.in smoke.in && (timeout 40 /workspace/gx/gx smoke.in > smoke.log 2>&1; echo RC=$?); "
-               "grep -iE 'error|nccl' smoke.log | head -3", timeout=150)
-    rc_line = next((l for l in sm.stdout.splitlines() if l.startswith("RC=")), "RC=?")
-    if rc_line not in ("RC=124", "RC=0") or "error" in sm.stdout.lower().split("rc=", 1)[-1]:
-        d = next((x for x in list_instances() if int(x["id"]) == info["iid"]), {})
-        if d.get("machine_id") is not None:
-            BAD_MACHINES.add(d["machine_id"])
-        raise VastError(f"GX smoke start failed on machine {d.get('machine_id')} ({rc_line}): {sm.stdout[-400:]}")
+        log.info("%s %s: GX built in %.0f s", label, info["iid"], time.time() - t0)
+    _smoke(h, info["iid"], label)
     gx_commit = h.run("git -C /workspace/gx log -1 --format=%h", timeout=30).stdout.strip()
     hosts = load_hosts()
     hosts["gx"].update({"ip": h.ip, "port": h.port, "gpu_name": h.gpu_name, "dph": h.dph or info["dph"], "state": "ready",
                         "arch": arch, "gx_commit": gx_commit})
     _save_hosts(hosts)
     return h
+
+
+# smoke start (40 s of the Cyclone benchmark): rc 124 = still running = GX started fine. A host where GX cannot start
+# (seen: ncclCommInitRank error at src/grids.cu:174 on one 3090 host) is blacklisted and the caller retries elsewhere.
+# No `&&` chain before the GX call: on 2026-12-06 the old chain returned empty stdout ("RC=?") and the cause (ssh drop or a
+# failed cp) could not be told apart. Now a missing input prints NO_INPUT, and a missing RC line is retried once with the ssh
+# returncode + stderr kept for the error.
+SMOKE_CMD = ("mkdir -p /workspace/smoke; cd /workspace/smoke || { echo NO_DIR; exit 3; }; rm -f *.nc; "
+             "cp /workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in smoke.in || { echo NO_INPUT; exit 4; }; "
+             "(timeout 40 /workspace/gx/gx smoke.in > smoke.log 2>&1; echo RC=$?); grep -iE 'error|nccl' smoke.log | head -3")
+
+
+def _smoke(h: Host, iid: int, label: str) -> None:
+    out, diag = "", ""
+    for attempt in (1, 2):
+        _check_cancel()
+        try:
+            sm = h.run(SMOKE_CMD, timeout=150)
+            out, diag = sm.stdout, f"ssh rc={sm.returncode} stderr '{sm.stderr.strip()[-300:]}'"
+        except subprocess.TimeoutExpired:
+            out, diag = "", "ssh timeout after 150 s"
+        if "RC=" in out or "NO_INPUT" in out or "NO_DIR" in out:
+            break
+        log.warning("%s %s: GX smoke attempt %d gave no RC line (%s)%s", label, iid, attempt, diag,
+                    "; retrying" if attempt == 1 else "")
+        if attempt == 1:
+            time.sleep(20)
+    rc_line = next((l for l in out.splitlines() if l.startswith("RC=")), "RC=?")
+    log.info("%s %s: GX smoke %s (%s)", label, iid, rc_line, diag)
+    if "NO_INPUT" in out or "NO_DIR" in out:   # our setup's fault, not the host's: no blacklist
+        raise VastError(f"GX smoke could not start: {out.strip()[-200:]} (benchmark input missing in /workspace/gx?)")
+    if rc_line not in ("RC=124", "RC=0") or "error" in out.lower().split("rc=", 1)[-1]:
+        d = next((x for x in list_instances() if int(x["id"]) == iid), {})
+        if d.get("machine_id") is not None:
+            BAD_MACHINES.add(d["machine_id"])
+        raise VastError(f"GX smoke start failed on machine {d.get('machine_id')} ({rc_line}; {diag}): {out[-400:]}")
 
 
 # ------------------------------------------------------------------------------------------------ reranker pod
@@ -270,6 +336,7 @@ def provision_reranker() -> str:
               "> /dev/null 2>&1 < /dev/null &", timeout=120, check=True)
         t0, rc = time.time(), ""
         while time.time() - t0 < 2400:
+            _check_cancel()
             rc = h.run("cat /workspace/boot.rc 2>/dev/null", timeout=30).stdout.strip()
             if rc:
                 break
@@ -281,6 +348,7 @@ def provision_reranker() -> str:
                      "\"keys\":[\"a\",\"b\"],\"k\":2}' | python3 -c 'import json,sys; json.load(sys.stdin)[\"output\"]; print(\"SMOKE_OK\")'")
             t1 = time.time()
             while time.time() - t1 < 600:
+                _check_cancel()
                 if "SMOKE_OK" in h.run(smoke, timeout=90).stdout:
                     log.info("reranker answered %.0f s after its boot script gave up (rc=%s)", time.time() - t1, rc)
                     rc = "0"

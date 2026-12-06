@@ -38,6 +38,8 @@ GOAL = PROBLEMS["bc"].goal     # kept for imports; the day uses the per-problem 
 
 MIN_LOOP_USD = 0.6            # do not start a loop with less than this left
 GX_SETUP_MIN = 25             # minutes of GPU billed for boot + build, reserved before creating the instance
+GX_MAX_ATTEMPTS = 4           # GX hosts tried per day (2026-12-06: the day died after 2 bad hosts with 4.88 USD left)
+GX_PROVISION_DEADLINE_MIN = 100   # no new GX attempt starts later than this after the first one
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -202,18 +204,31 @@ class Day:
         return out
 
     async def _provision_gx_retry(self) -> Any:
-        """GX instance + build; on failure destroy it and try once more on another host (the first host may be the problem)."""
+        """GX instance + build; on failure destroy it and try a fresh host (failed machines are blacklisted in vast.py),
+        up to GX_MAX_ATTEMPTS hosts, while budget is left and within GX_PROVISION_DEADLINE_MIN of the first attempt."""
         label = f"{C.LABEL_PREFIX}-gx-{self.paths.date}"
-        try:
-            return await self._provision_gx()
-        except Exception as e:
-            log.error("GX provisioning failed (%s: %s); retrying once on a fresh host", type(e).__name__, str(e)[:400])
-            self.infra_errors.append(f"GX provisioning attempt 1: {str(e)[:600]}")
-            await asyncio.to_thread(V.teardown, ("gx",))
-            self.ledger.gpu_stop(label)
-            if self.ledger.remaining() < 0.5:
-                raise
-            return await self._provision_gx()
+        t0 = time.time()
+        for attempt in range(1, GX_MAX_ATTEMPTS + 1):
+            try:
+                g = await self._provision_gx()
+                log.info("GX ready (attempt %d, %.0f min after the first)", attempt, (time.time() - t0) / 60)
+                return g
+            except Exception as e:
+                log.error("GX provisioning attempt %d failed (%s: %s)", attempt, type(e).__name__, str(e)[:400])
+                self.infra_errors.append(f"GX provisioning attempt {attempt}: {str(e)[:600]}")
+                await asyncio.to_thread(V.teardown, ("gx",))
+                self.ledger.gpu_stop(label)
+                if V.CANCEL.is_set():
+                    raise
+                why = ("no attempts left" if attempt == GX_MAX_ATTEMPTS else
+                       f"{self.ledger.remaining():.2f} USD left" if self.ledger.remaining() < 0.5 else
+                       f"{(time.time() - t0) / 60:.0f} min since the first attempt"
+                       if time.time() - t0 > GX_PROVISION_DEADLINE_MIN * 60 else "")
+                if why:
+                    log.error("GX provisioning gives up after %d attempts (%s)", attempt, why)
+                    raise
+                log.info("retrying GX on a fresh host (attempt %d of %d)", attempt + 1, GX_MAX_ATTEMPTS)
+        raise RuntimeError("unreachable")
 
     def ensure_gx(self) -> asyncio.Future:
         if self.gx_future is None or (self.gx_future.done() and self.gx_future.exception()):
@@ -256,6 +271,16 @@ class Day:
         log.error("reranker failed twice: the day runs without knowledge notes (feedback is still injected)")
         notify("gx-agent: notes reranker unavailable", "two reranker pods failed to boot and were destroyed; the day runs "
                "without knowledge notes (feedback and the registry still reach the agents)")
+
+    def _book_unbooked(self) -> None:
+        """Pods still booting at teardown are in instances.json but not in the ledger (2026-12-06: a reranker booted for
+        19 min and was billed by Vast but booked nowhere). Book them from their creation time; gpu_stop closes them."""
+        labels = {"gx": f"{C.LABEL_PREFIX}-gx-{self.paths.date}", "reranker": C.RERANKER_LABEL}
+        for key, info in V.load_hosts().items():
+            lbl = labels.get(key)
+            if lbl and info.get("iid") and lbl not in self.ledger.live:
+                self.ledger.gpu_start(lbl, float(info.get("dph") or 0), start_epoch=info.get("created"), counted=(key == "gx"))
+                log.info("booked %s (%s) that was still booting at teardown", lbl, info.get("iid"))
 
     def gpu_policy(self) -> None:
         """Too many GPUs -> destroy the extras (only gx-agent-* instances are ever touched)."""
@@ -427,9 +452,13 @@ class Day:
             rr = asyncio.ensure_future(self._provision_reranker())
             self.ensure_gx()                      # boots + builds while planner/reviewer read the local GX source
             if self.use_reranker and not C.FAKE:
-                try:
-                    await asyncio.wait_for(asyncio.shield(rr), timeout=45 * 60)
-                except asyncio.TimeoutError:
+                # wait up to 45 min for the notes reranker, but stop waiting at once if GX has failed for good
+                # (2026-12-06: GX was dead long before the wait ended and the day only noticed at 45 min)
+                deadline = time.time() + 45 * 60
+                while not rr.done() and time.time() < deadline and not (self.gx_future.done() and self.gx_future.exception()):
+                    pend = {rr} | (set() if self.gx_future.done() else {self.gx_future})
+                    await asyncio.wait(pend, timeout=deadline - time.time(), return_when=asyncio.FIRST_COMPLETED)
+                if not rr.done() and not (self.gx_future.done() and self.gx_future.exception()):
                     log.error("reranker not ready after 45 min; first agents run without notes")
             if self.gx_future.done() and self.gx_future.exception():
                 self.stop_reason = f"GPU provisioning failed before any agent ran: {str(self.gx_future.exception())[:600]}"
@@ -495,9 +524,11 @@ class Day:
             log.exception("day failed")
         finally:
             hb.stop.set()
+            V.CANCEL.set()          # provisioning threads still polling (e.g. a booting reranker) stop within ~1 min
             if self.gx_future and not self.gx_future.done():
                 self.gx_future.cancel()
             if not C.FAKE:
+                self._book_unbooked()
                 try:
                     ids = await asyncio.to_thread(V.teardown)
                     log.info("teardown destroyed %s", ids)

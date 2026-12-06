@@ -546,7 +546,11 @@ Hmmm, I wanna run claude code from remote like here. This way, I can check every
 
 ## Dec 6
 
-- [ ] Look at the 2026-12-06 experiment day (0 loops, GX provisioning failed twice)
+- [x] 2026-12-06 empty day: registry fail-fast, GX/reranker on separate machines, smoke diagnostics, 4 GX attempts, book booting pods
+    * cause confirmed in day.log: GX + reranker on one machine (138174) with no Docker Hub access (2 x 25 min wasted); 2nd GX smoke
+      returned empty stdout (no rc/stderr kept), 2 attempts max -> day stopped, noticed only after the 45-min reranker wait
+    * fixed review items 1-4 (mock-tested only; next real day 2026-12-07 06:00 JST is the test); details notes/agent_structure.md 8.1, gotcha 16
+    * re-run of today left to the user
 '''
 Day empty again (0 loops): GX provisioning failed twice (Docker Hub refused on host, then silent smoke fail). No feedback changes; 4 infra fixes listed for you.
 
