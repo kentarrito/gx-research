@@ -562,9 +562,9 @@ I got this push. Please see the experiment today
 run the today's one again with the fix.
 '''
 
-- [ ] AWS CLI: switch to new IAM user kentaro-agent + shared guide notes/shared/5_how_to_setup_aws_cli.md (kyotoai/notes)
+- [x] AWS CLI: switch to new IAM user kentaro-agent + shared guide notes/shared/5_how_to_setup_aws_cli.md (kyotoai/notes)
     * verified: sts -> user/kentaro-agent, region ap-northeast-1; now the [default] profile
-    * old sekikentaro key not deleted yet: also used by another account on this EC2 + an outside IP; asked the user
+    * old sekikentaro key removed from ~/.aws only (user's choice); it stays active in AWS (used elsewhere)
     * not GX work; details in ~/notes/kentarrito/chats/20261206-000.md
 '''
 I created kentaro-agent. I wanna reauthenticate the aws-cli command with the new access key and secret key. 
