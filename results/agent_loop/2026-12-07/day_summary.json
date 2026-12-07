@@ -1,0 +1,94 @@
+{
+ "date_jst": "2026-12-07",
+ "cap_usd": 5.0,
+ "spent_usd": 1.6216,
+ "reserved_usd": 1.4526,
+ "by_kind": {
+  "gpu": 0.8266,
+  "gpu_uncounted": 0.0849,
+  "llm": 0.79,
+  "web": 0.005
+ },
+ "stop_reason": "7 loops finished",
+ "infra_errors": [
+  "GX provisioning attempt 1: Command '['ssh', '-i', '/home/kentarrito-plasma/.ssh/id_ed25519', '-p', '13003', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'LogLevel=ERROR', 'root@38.34.175.110', 'cat /workspace/setup.rc 2>/dev/null']' timed out after 30 seconds",
+  "reranker attempt 1: Command '['ssh', '-i', '/home/kentarrito-plasma/.ssh/id_ed25519', '-p', '15786', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'LogLevel=ERROR', 'root@38.34.175.110', 'cat /workspace/boot.rc 2>/dev/null']' timed out after 30 seconds",
+  "reranker attempt 2: Command '['ssh', '-i', '/home/kentarrito-plasma/.ssh/id_ed25519', '-p', '13031', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'LogLevel=ERROR', 'root@38.34.175.110', 'cat /workspace/boot.rc 2>/dev/null']' timed out after 30 seconds"
+ ],
+ "problems": {
+  "bc": {
+   "loops": 4,
+   "usd": 0.9153,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "4 loops done"
+  },
+  "nt": {
+   "loops": 3,
+   "usd": 0.6047,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "problem budget: 0.44 USD of its 2.50 left < 0.6"
+  }
+ },
+ "experiments": [
+  {
+   "id": "E20261207-01",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "BC question at matched length: periodic vs linked Q_i at nperiod=4 (jtwist=1, x0=56.1, t_max=600)"
+  },
+  {
+   "id": "E20261207-02",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO RUN (simulator queued no GX job)",
+   "title": "Does the linked-vs-periodic BC gap in Q_i close with tube length? nperiod=6 at matched x0=56.1/jtwist=1, reduced resolution (both runs identical)"
+  },
+  {
+   "id": "E20261207-03",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X VMEC nonlinear at reduced resolution (ny=64/nx=96): cheap timing probe + fix-aspect saturation run sized to leave budget for the exact-periodic comparison"
+  },
+  {
+   "id": "E20261207-04",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "failed",
+   "outcome": "FAILED (auditor: experiment failed)",
+   "title": "Re-queue E20261207-02 unchanged: linked vs periodic Q_i at nperiod=6, reduced resolution (F010/F011 recovery)"
+  },
+  {
+   "id": "E20261207-05",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "NT step 3b: saturated nonlinear Q_i at shat=0.8, tri=0 vs tri=-0.4, t_max=800 (rerun of E20261206-08 with longer time and fixed analysis gates)"
+  },
+  {
+   "id": "E20261207-06",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "NT step 3c: complete E20261207-05 grading (F014) + saturated nonlinear Q_i at shat=1.2, tri=0 vs tri=-0.4, t_max=800"
+  },
+  {
+   "id": "E20261207-07",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "NT step 3d: saturated nonlinear Q_i at shat=0.8, tri=0 vs tri=-0.4, t_max=2000 (resolve the NT drift/saturation failure)"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.0849,
+ "finished_at": "2026-12-07T01:02:50+00:00"
+}
