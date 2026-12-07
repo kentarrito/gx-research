@@ -1,0 +1,369 @@
+{
+ "id": "E20261208-03",
+ "date_jst": "2026-12-08",
+ "loop": 3,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-07T22:30:23+00:00",
+ "plans": [
+  {
+   "title": "Re-run W7-X nonlinear Q_i: exact periodic vs fix aspect at reduced resolution (absolute vmec_file fix, same frozen rule as E20261208-02)",
+   "hypothesis": "With everything identical except [Domain] boundary ('fix aspect' vs 'exact periodic'), the nonlinear ITG ion heat flux on W7-X (VMEC geometry, shat<0, adiabatic electrons) differs beyond statistics: dQ = |Q_exactper - Q_fixaspect|/Q_fixaspect > max(2*sigma_pooled, 5%), mirroring the linear exact-periodic offset of up to 37% at ky 0.3-0.5 found in the linear phase. This is a straight re-run of E20261208-02 with the single fix identified by F021/F022 (absolute vmec_file path); the frozen rule is kept unchanged on retry per the E20261208-02 lesson.",
+   "motivation": "E20261208-02 never tested its hypothesis: both jobs died in ~3 s on the relative vmec_file path (gotcha 12), burning only 5 GPU-s. F021/F022 ask for a resubmission with vmec_file = /workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc. This answers nonlinear question 4 (does 'exact periodic' differ in Q as it did in linear gamma?). Reduced resolution (ny=64/nx=96) is acceptable for a BC comparison because both jobs use identical resolution (same t_max=600), consistent with the E20261207-03/04 recipe and with feedback F002/F018.",
+   "preregistered": {
+    "metric": "Q_i = mean of HeatFlux_st (root-level time series in job.out.nc) over the window t=[360,600] (t_max=600, so the last 40%); sigma = SEM of 6 non-overlapping 40-t block means within that window (6 blocks x 40 t = 240 t, mutually consistent per the E20261207-03 lesson). Saturation test: max drift of consecutive 40-t block means over [200,600] <= 5%/100t; if a job fails the saturation test the experiment is 'inconclusive' (no post-hoc window changes).",
+    "success_rule": "dQ = |Q_exactper - Q_fixaspect|/Q_fixaspect > max(2*sigma_pooled, 5%), with sigma_pooled = sqrt(sigma_ex^2 + sigma_fix^2); both jobs complete to t_end >= 0.95*t_max = 570 and pass the saturation test.",
+    "fail_rule": "dQ <= max(2*sigma_pooled, 5%) with both jobs clean and saturated; if either job fails to complete or saturate, verdict 'inconclusive' and the failed job's setup must be diagnosed before any re-run.",
+    "cases": "2 jobs, single difference = [Domain] boundary: (a) w7x_fixaspect_abs: base /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with ny=64 (keep nx=96, ntheta=48, nperiod=1, npol=1, y0=21, t_max=600, nwrite=50, fields=false, moments=false, save_for_restart=false), boundary = 'fix aspect', vmec_file = '/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc'; (b) w7x_exactper_abs: identical but boundary = 'exact periodic'.",
+    "error_bar": "sigma from 6x40-t block SEM per job (~2-4% of Q based on E20261207-03/E20261207-04); the honest error of a time-averaged Q is taken as ~5-10%, and the 5% floor in the rule sits at that level, so thresholds exceed the error bar."
+   },
+   "runs": [
+    {
+     "name": "w7x_fixaspect_abs_t600",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "ny: 96 -> 64; t_max: 200 -> 600; fields: true -> false; moments: true -> false; save_for_restart: true -> false; boundary stays 'fix aspect'; vmec_file: 'wout_w7x.nc' -> '/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute, gotcha 12 / F021 / F022)",
+     "est_gpu_min": 10
+    },
+    {
+     "name": "w7x_exactper_abs_t600",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same as (a) except boundary: 'fix aspect' -> 'exact periodic'",
+     "est_gpu_min": 10
+    }
+   ],
+   "est_gpu_min_total": 20,
+   "addresses_feedback": [
+    "F021",
+    "F022",
+    "F001"
+   ]
+  },
+  {
+   "title": "W7-X VMEC smoke + timing probe: does exact periodic even run, and what is its real s/step (t_max=60)?",
+   "hypothesis": "An 'exact periodic' W7-X nonlinear run loads VMEC geometry and runs stably at reduced resolution (ny=64/nx=96), costing at most ~2x the fix-aspect cost per step (F002-style measured estimate: fix-aspect measured 0.032 s/step at ny=64/nx=96 in E20261207-03, so exact periodic is expected <= 0.064 s/step), and HeatFlux_st is finite/positive after t=20.",
+   "motivation": "E20261208-02 died in 3 s on the relative vmec_file path; F021 and F022 both ask for a cheap confirmation that the geometry actually loads before any 2x10-min BC pair is spent. The E20261208-02 lesson explicitly says: 'before re-submitting, do a t_max=20 smoke run to confirm geometry loads and measure actual s/step for VMEC exact-periodic'. This plan does exactly that for BOTH boundary cases at modest extra cost, de-risking the next full experiment and giving the planner measured exact-periodic s/step for honest F002 estimates.",
+   "preregistered": {
+    "metric": "(1) job completes to t_end >= 0.95*t_max = 57 with exit 0 and a finite, positive mean HeatFlux_st over t=[40,60]; (2) s/step from run.log (GPU time / nsteps) for each BC; (3) ratio s/step(exact periodic)/s/step(fix aspect).",
+    "success_rule": "Both jobs complete and produce finite positive HeatFlux over [40,60] (i.e. geometry loads for both BCs), AND s/step(exactper)/s/step(fixaspect) <= 2.5; then the follow-up full experiment (frozen E20261208-02 rule with absolute vmec_file, t_max=600, window [360,600], 6x40-t blocks) is budgeted from these measured s/step values.",
+    "fail_rule": "Either job fails to load geometry / produces no *.out.nc or non-finite fluxes, OR the exact-periodic s/step ratio exceeds 2.5 (making a t_max=600 exact-periodic pair exceed the 90-min job cap at this resolution); in either case report and re-plan (e.g. shorter t_max or lower resolution) instead of launching the pair blind.",
+    "cases": "2 short smoke jobs, single difference = boundary, identical to the planned full pair except t_max=60 and nwrite=20: (a) w7x_fixaspect_smoke60, (b) w7x_exactper_smoke60; both with vmec_file = '/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute, gotcha 12), ny=64, nx=96, ntheta=48, nperiod=1, y0=21, fields=false, moments=false, save_for_restart=false.",
+    "error_bar": "s/step is a direct measurement from one run's log (no statistical error bar needed for a timing probe); the success threshold 2.5x is well above the run-to-run variation (~10-20% observed across hosts) of s/step measurements."
+   },
+   "runs": [
+    {
+     "name": "w7x_fixaspect_smoke60",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "t_max: 200 -> 60; nwrite: 50 -> 20; ny: 96 -> 64; fields: false; moments: false; save_for_restart: false; vmec_file -> absolute path",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "w7x_exactper_smoke60",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same as (a) except boundary: 'fix aspect' -> 'exact periodic'",
+     "est_gpu_min": 4
+    }
+   ],
+   "est_gpu_min_total": 6,
+   "addresses_feedback": [
+    "F021",
+    "F022",
+    "F001"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 2,
+  "decision": "approve",
+  "novelty": "This is a de-risking/timing probe, not a novel-physics experiment, and that is exactly what FEEDBACK F002 (measure s/step before a long nonlinear run; never guess a 1-2 h runtime), F021 and F022 (rerun E20261208-02 only after confirming the geometry loads with an absolute vmec_file) demand as the immediate next step. The literature search found no published comparison of GX's VMEC-specific parallel boundary conditions ('exact periodic' vs 'fix aspect') on nonlinear W7-X ion heat flux; closest prior work is Ball & Brunner's non-twisting flux tube (PPCF 2021, doi:10.1088/1361-6587/abf8f4) on flux-tube domain choice and W7-X gyrokinetic benchmarks (Gonzalez-Jerez et al., JPP 2022, doi:10.1017/s0022377822000393; Banon Navarro et al., PPCF 2020, doi:10.1088/1361-6587/aba858), none of which answer question 4. The probe itself is ungraded by prior work and cheap (est 6 GPU-min vs 2.01 USD left).",
+  "feasibility": "Feasible. Both BC options exist in GX for VMEC geometry (docs/Inputs.rst:146-148); base input /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in exists; vmec_file set to the absolute path /workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc fixes gotcha 12 / F021 / F022. Geometry needs booz_xform (gotcha 11) which setup_gx_vast.sh installs; success rule requires a *.out.nc so a silent python/booz_xform failure grades as 'fail'. Budget arithmetic: fix-aspect measured 0.032 s/step at ny=64/nx=96 (E20261207-03, per F021: 0.032 x ~10500 steps for t600 x 1.3 ~ 15 min), so t_max=60 smoke jobs are ~1.5 min (fixaspect) and ~3 min if exact periodic is 2x; est 2+4 min with the 2.5x ratio cap is consistent and far under the 90/120-min caps. Equal resolution and equal t_max within the compared pair; the success rule (complete to 0.95*t_max, finite positive mean HeatFlux over [40,60], s/step from run.log) is gradable from job.out.nc / run.log without judgment. The 2.5x s/step ratio threshold directly protects the follow-up t600 pair from breaching the job cap. One note: the plan's s/step ratio assumes nsteps is identical for both BCs (same t_max, dt); the simulator should record nsteps per job in the log-based measurement.",
+  "closest_prior_work": [
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "closest work on flux-tube domain/BC choice affecting gyrokinetic turbulence in stellarator-like geometry (axisymmetric, strong shear); does not address GX's low-shear VMEC BC options (exact periodic / fix aspect) or W7-X negative-shear heat flux"
+   },
+   {
+    "title": "Electrostatic gyrokinetic simulations in Wendelstein 7-X geometry: benchmark between the codes stella and GENE",
+    "url": "https://doi.org/10.1017/s0022377822000393",
+    "relation": "W7-X flux-tube gyrokinetic benchmarks, but with standard twist-and-shift-type tubes and kinetic electrons; no comparison of GX's VMEC-specific parallel BCs on nonlinear Q_i"
+   },
+   {
+    "title": "Global gyrokinetic simulations of ITG turbulence in the magnetic configuration space of the Wendelstein 7-X stellarator",
+    "url": "https://doi.org/10.1088/1361-6587/aba858",
+    "relation": "W7-X ITG turbulence levels across configurations (global code), does not study BC choice at matched tube length"
+   },
+   {
+    "title": "Global gyrokinetic analysis of Wendelstein 7-X discharge",
+    "url": "https://doi.org/10.1088/1741-4326/ad6675",
+    "relation": "compares flux-tube vs global W7-X simulations but not the low-shear parallel-BC question"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 2 must run first: F002 says never guess a nonlinear runtime, and E20261208-02's own lesson says 'before re-submitting, do a smoke run to confirm geometry loads and measure actual s/step'. Plan 1 is a well-formed re-run of E20261208-02 with the correct absolute vmec_file fix, a frozen gradable rule (window [360,600], 6x40-t blocks, dQ > max(2*sigma_pooled, 5%)), equal resolution/t_max in both jobs, and it addresses F021/F022/F001 — but its est_gpu_min=10/job conflicts with the F002 arithmetic (0.032 x ~10500 steps x 1.3 ~ 15 min for fix-aspect, up to ~30 min if exact periodic costs 2x), and its exact-periodic cost is unmeasured. Approving Plan 2 first gives the measured s/step that Plan 1's estimates must then be recomputed from; Plan 1 should follow immediately with those measured values (still within the 90/120-min caps at this resolution). Requested for the Plan 1 submission: replace the 10-min estimates with Plan 2's measured s/step x steps x 1.3 and state the measured values in the plan.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "W7-X VMEC smoke + timing probe: does exact periodic even run, and what is its real s/step (t_max=60)?",
+  "hypothesis": "An 'exact periodic' W7-X nonlinear run loads VMEC geometry and runs stably at reduced resolution (ny=64/nx=96), costing at most ~2x the fix-aspect cost per step (F002-style measured estimate: fix-aspect measured 0.032 s/step at ny=64/nx=96 in E20261207-03, so exact periodic is expected <= 0.064 s/step), and HeatFlux_st is finite/positive after t=20.",
+  "motivation": "E20261208-02 died in 3 s on the relative vmec_file path; F021 and F022 both ask for a cheap confirmation that the geometry actually loads before any 2x10-min BC pair is spent. The E20261208-02 lesson explicitly says: 'before re-submitting, do a t_max=20 smoke run to confirm geometry loads and measure actual s/step for VMEC exact-periodic'. This plan does exactly that for BOTH boundary cases at modest extra cost, de-risking the next full experiment and giving the planner measured exact-periodic s/step for honest F002 estimates.",
+  "preregistered": {
+   "metric": "(1) job completes to t_end >= 0.95*t_max = 57 with exit 0 and a finite, positive mean HeatFlux_st over t=[40,60]; (2) s/step from run.log (GPU time / nsteps) for each BC; (3) ratio s/step(exact periodic)/s/step(fix aspect).",
+   "success_rule": "Both jobs complete and produce finite positive HeatFlux over [40,60] (i.e. geometry loads for both BCs), AND s/step(exactper)/s/step(fixaspect) <= 2.5; then the follow-up full experiment (frozen E20261208-02 rule with absolute vmec_file, t_max=600, window [360,600], 6x40-t blocks) is budgeted from these measured s/step values.",
+   "fail_rule": "Either job fails to load geometry / produces no *.out.nc or non-finite fluxes, OR the exact-periodic s/step ratio exceeds 2.5 (making a t_max=600 exact-periodic pair exceed the 90-min job cap at this resolution); in either case report and re-plan (e.g. shorter t_max or lower resolution) instead of launching the pair blind.",
+   "cases": "2 short smoke jobs, single difference = boundary, identical to the planned full pair except t_max=60 and nwrite=20: (a) w7x_fixaspect_smoke60, (b) w7x_exactper_smoke60; both with vmec_file = '/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute, gotcha 12), ny=64, nx=96, ntheta=48, nperiod=1, y0=21, fields=false, moments=false, save_for_restart=false.",
+   "error_bar": "s/step is a direct measurement from one run's log (no statistical error bar needed for a timing probe); the success threshold 2.5x is well above the run-to-run variation (~10-20% observed across hosts) of s/step measurements."
+  },
+  "runs": [
+   {
+    "name": "w7x_fixaspect_smoke60",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "t_max: 200 -> 60; nwrite: 50 -> 20; ny: 96 -> 64; fields: false; moments: false; save_for_restart: false; vmec_file -> absolute path",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "w7x_exactper_smoke60",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "same as (a) except boundary: 'fix aspect' -> 'exact periodic'",
+    "est_gpu_min": 4
+   }
+  ],
+  "est_gpu_min_total": 6,
+  "addresses_feedback": [
+   "F021",
+   "F022",
+   "F001"
+  ]
+ },
+ "preregistered": {
+  "metric": "(1) job completes to t_end >= 0.95*t_max = 57 with exit 0 and a finite, positive mean HeatFlux_st over t=[40,60]; (2) s/step from run.log (GPU time / nsteps) for each BC; (3) ratio s/step(exact periodic)/s/step(fix aspect).",
+  "success_rule": "Both jobs complete and produce finite positive HeatFlux over [40,60] (i.e. geometry loads for both BCs), AND s/step(exactper)/s/step(fixaspect) <= 2.5; then the follow-up full experiment (frozen E20261208-02 rule with absolute vmec_file, t_max=600, window [360,600], 6x40-t blocks) is budgeted from these measured s/step values.",
+  "fail_rule": "Either job fails to load geometry / produces no *.out.nc or non-finite fluxes, OR the exact-periodic s/step ratio exceeds 2.5 (making a t_max=600 exact-periodic pair exceed the 90-min job cap at this resolution); in either case report and re-plan (e.g. shorter t_max or lower resolution) instead of launching the pair blind.",
+  "cases": "2 short smoke jobs, single difference = boundary, identical to the planned full pair except t_max=60 and nwrite=20: (a) w7x_fixaspect_smoke60, (b) w7x_exactper_smoke60; both with vmec_file = '/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute, gotcha 12), ny=64, nx=96, ntheta=48, nperiod=1, y0=21, fields=false, moments=false, save_for_restart=false.",
+  "error_bar": "s/step is a direct measurement from one run's log (no statistical error bar needed for a timing probe); the success threshold 2.5x is well above the run-to-run variation (~10-20% observed across hosts) of s/step measurements."
+ },
+ "jobs": [
+  {
+   "job": "w7x_fixaspect_smoke60",
+   "est_min": 2.0,
+   "dir": "/workspace/agent_runs/E20261208-03/w7x_fixaspect_smoke60",
+   "submitted": "2026-12-07T22:33:09+00:00",
+   "by_run": "E20261208-03-simulator-41ee18",
+   "reserved_usd": 0.0137,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 40
+  },
+  {
+   "job": "w7x_exactper_smoke60",
+   "est_min": 4.0,
+   "dir": "/workspace/agent_runs/E20261208-03/w7x_exactper_smoke60",
+   "submitted": "2026-12-07T22:33:20+00:00",
+   "by_run": "E20261208-03-simulator-41ee18",
+   "reserved_usd": 0.0274,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 40
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261208-03",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 80,
+  "jobs": [
+   {
+    "job": "w7x_exactper_smoke60",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 40,
+    "n_times": 46,
+    "t_end": 60.00546000668923,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.8352203369140625,
+     "Q_sigma_block": 4.541550331006274,
+     "Q_3rd_quarter": 0.3859371840953827,
+     "Q_4th_quarter": 12.747063636779785,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_fixaspect_smoke60",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 40,
+    "n_times": 43,
+    "t_end": 60.01379561065087,
+    "nonlinear": {
+     "Q_mean_2nd_half": 5.540940761566162,
+     "Q_sigma_block": 3.7310669593322747,
+     "Q_3rd_quarter": 0.3170551359653473,
+     "Q_4th_quarter": 10.764827728271484,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261208-03 (W7-X VMEC smoke + timing probe, t_max=60, ny=64/nx=96, ntheta=48, absolute vmec_file): SUCCESS per the frozen rule, and with a large margin.\n\n(1) Both jobs loaded VMEC geometry and completed: exit 0, t_end = 60.01 >= 0.95*t_max = 57, finite HeatFlux_st at all outputs, positive values in the window (min 0.44 / 0.35, max 26.8 / 22.3 over t=[40,60]).\n(2) Mean HeatFlux_st over t=[40,60]: exact periodic = 8.58, fix aspect = 6.95 (Q_i still rising at t_end; smoke run, not a saturation measurement).\n(3) s/step from run.log: exact periodic = 0.0298 s/step, fix aspect = 0.0321 s/step → ratio = 0.93, far below the 2.5 threshold. Exact periodic is actually slightly CHEAPER per step (it takes fewer steps to reach t=60 because of a larger average dt: 886 vs 831 steps at nearly identical wall time 0.44 min each; 40 GPU-s per job).\n\nSuccess rule fully satisfied (geometry loads for both BCs AND ratio 0.93 <= 2.5), so the follow-up full pair (E20261208-02 rule with t_max=600) is budgetable: at ~0.03 s/step and ~6900 steps for t=600, each full run is ~3.5-4 GPU-min at this reduced resolution — trivially inside the 90-min job cap, even at 2-3x higher resolution. Suspicious points to note honestly: (a) the verifier labeled both runs \"saturated\": true, but that is an artifact of Q still growing monotonically at t=60 (its 4th-quarter mean >> 3rd-quarter mean); no physics conclusion about Q should be drawn from these smoke runs. (b) The verifier's Q_mean_2nd_half (6.84/5.54) differs from the pre-registered [40,60] window mean (8.58/6.95) because it uses a different window; I report the pre-registered one. (c) The large block sigma (4.5/3.7) is due to the strong time trend, again a smoke-run artifact.",
+  "numbers": {
+   "w7x_exactper_smoke60": {
+    "completed": true,
+    "exit_code": 0,
+    "t_end": 60.01,
+    "t_end_min_required": 57.0,
+    "s_per_step": 0.029801,
+    "mean_HeatFlux_st_t_40_60": 8.5828,
+    "n_points_in_window": 15,
+    "finite_positive": true,
+    "how": "mean of Diagnostics/HeatFlux_st over Grids/time in [40,60]; s/step from run.log line 'Total runtime ... (0.029801 s / timestep)'"
+   },
+   "w7x_fixaspect_smoke60": {
+    "completed": true,
+    "exit_code": 0,
+    "t_end": 60.01,
+    "t_end_min_required": 57.0,
+    "s_per_step": 0.032123,
+    "mean_HeatFlux_st_t_40_60": 6.9489,
+    "n_points_in_window": 14,
+    "finite_positive": true,
+    "how": "mean of Diagnostics/HeatFlux_st over Grids/time in [40,60]; s/step from run.log line 'Total runtime ... (0.032123 s / timestep)'"
+   },
+   "ratio_s_per_step_exactper_over_fixaspect": 0.928,
+   "ratio_threshold": 2.5,
+   "verifier_crosscheck": "verifier's Q_mean_2nd_half (6.84 / 5.54) uses its own last-half window, not the pre-registered [40,60]; both are finite and positive, consistent",
+   "caveat": "smoke runs, t_max=60: Q is still rising steeply at t=60 (Q(t=60) ~ 27 vs window mean 8.6), so 'saturated': true from the verifier reflects rising-not-decaying, NOT statistical saturation; these Q values must not be used as physics results"
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261208-03 (W7-X VMEC smoke + timing probe): SUPPORTED against the frozen rule. Both smoke jobs (exact periodic and fix aspect, single difference = boundary, absolute vmec_file, ny=64/nx=96, t_max=60) passed the verifier (exit 0, out.nc, finite) and reached t_end >= 57 with finite positive HeatFlux_st in the pre-registered window [40,60]. I spot-checked the raw data: recomputed window means 8.5828 (exactper) and 6.9489 (fixaspect) match the analyst exactly; s/step from run.log is 0.029801 / 0.032123, ratio 0.928 <= 2.5 with a wide margin. No gx_patch. Honest caveats already flagged by the analyst and in F023: verifier 'saturated: true' is an artifact (Q still rising at t=60) and its Q_mean_2nd_half uses a different window; no physics conclusion is drawn, consistent with the smoke-run scope. The t_max=600 full BC pair is measurable and cheap (~4 GPU-min/run at this resolution).",
+  "checks": [
+   {
+    "check": "Both jobs passed verifier (exit 0, out.nc present, finite)",
+    "passed": true,
+    "evidence": "Verifier: 2/2 ok, gpu_s_total 80; exit_code files 0; spot-checked job.out.nc: t_end 60.005/60.014 >= 0.95*t_max=57, HeatFlux_st finite, window [40,60] min 0.44/0.35 > 0"
+   },
+   {
+    "check": "Analyst numbers reproduce from raw files",
+    "passed": true,
+    "evidence": "Recomputed mean HeatFlux_st over [40,60]: exactper 8.5828 (analyst 8.58), fixaspect 6.9489 (analyst 6.95); s/step from run.log lines: 0.029801 and 0.032123; ratio 0.928 matches analyst"
+   },
+   {
+    "check": "Metric computed as pre-registered",
+    "passed": true,
+    "evidence": "Window [40,60] as frozen (analyst correctly used it, not the verifier's last-half Q_mean_2nd_half); threshold 2.5 unchanged; both pre-registered cases present; single difference = boundary (job.in differs only in boundary string; both use absolute vmec_file, ny=64/nx=96, ntheta=48, nperiod=1, y0=21, t_max=60, nwrite=20); no dropped cases; no gx_patch involved"
+   },
+   {
+    "check": "Success rule met: geometry loads for both BCs AND ratio <= 2.5",
+    "passed": true,
+    "evidence": "Both finite positive in [40,60]; s/step ratio 0.93 <= 2.5 with large margin (timing measurement, no error bar needed per plan)"
+   },
+   {
+    "check": "No physics claim beyond pre-registration",
+    "passed": true,
+    "evidence": "Analyst explicitly flagged that 'saturated: true' is a rising-not-decaying artifact and Q values are not physics results (also recorded as F023)"
+   }
+  ],
+  "lessons": [
+   "Exact periodic VMEC boundary runs at ~same speed as fix aspect (0.0298 vs 0.0321 s/step at ny=64/nx=96 on the 3090); budget full t_max=600 pairs at ~4 GPU-min/job, comfortably inside the 90-min cap.",
+   "The verifier's 'saturated' flag means 'not decaying', not statistical saturation; its Q_mean_2nd_half also uses a last-half window that may differ from the pre-registered window — analysts must recompute from job.out.nc.",
+   "Smoke + timing probe before a full nonlinear pair is cheap (80 GPU-s total) and catches path/geometry failures early (as F021/F022 requested); keep doing it for new geometry or BCs."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261208-03-planner-2f40eb",
+   "role": "planner",
+   "duration_s": 21.4,
+   "usd_total": 0.02136,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-03-planner_r2-89c111",
+   "role": "planner",
+   "duration_s": 25.3,
+   "usd_total": 0.02121,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-03-reviewer_r2-2b3b8a",
+   "role": "reviewer",
+   "duration_s": 20.2,
+   "usd_total": 0.01564,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-03-simulator-41ee18",
+   "role": "simulator",
+   "duration_s": 112.3,
+   "usd_total": 0.0071,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-03-analyst-b62846",
+   "role": "analyst",
+   "duration_s": 54.1,
+   "usd_total": 0.01835,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-03-auditor-22ce20",
+   "role": "auditor",
+   "duration_s": 26.8,
+   "usd_total": 0.01056,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-07T22:30:23+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-07T22:30:44+00:00",
+   "msg": "planner produced no valid plan"
+  },
+  {
+   "t": "2026-12-07T22:31:29+00:00",
+   "msg": "approved: W7-X VMEC smoke + timing probe: does exact periodic even run, and what is its real s/step (t_max=60)?"
+  },
+  {
+   "t": "2026-12-07T22:35:54+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.20555555555555555,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796678281",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu": 0.016,
+  "llm": 0.3839,
+  "gpu_uncounted": 0.1879,
+  "web": 0.005,
+  "gpu_live": 0.3088
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
