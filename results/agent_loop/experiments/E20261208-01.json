@@ -1,0 +1,382 @@
+{
+ "id": "E20261208-01",
+ "date_jst": "2026-12-08",
+ "loop": 1,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-07T21:45:10+00:00",
+ "plans": [
+  {
+   "title": "BC gap at nperiod=4 at the E20261207-04 low resolution: linked vs periodic, one resolution for both lengths (addresses F018)",
+   "hypothesis": "The linked-vs-periodic BC gap in nonlinear Q_i at shat=0.08 grows with tube length when resolution is held fixed: at nperiod=4 with the exact E20261207-04 inputs (ny=48/nx=96), dQ_np4 = |Q_per - Q_link|/Q_link is nonzero beyond statistics but SMALLER than the measured same-resolution np6 gap (22.0%, E20261207-04: link 15.288±0.340, per 11.921±0.057), i.e. max(2*sigma_pooled, 5%) < dQ_np4 < 22% - 2*sigma_pooled_np6 (~19%). This tests F018's concern that the np4 (7.9%, full res) -> np6 (22%, low res) 'trend' was confounded by resolution.",
+   "motivation": "F018 (open) explicitly asks for the linked+periodic np4 pair at the E20261207-04 resolution before any 'gap grows with length' claim. E20261207-01 (np4, ny=64/nx=192) and E20261207-04 (np6, ny=48/nx=96) mixed resolutions; linked Q jumped 9.44 -> 15.29 (+62%) between them, likely a resolution effect (kx_max halved). This experiment gives a same-resolution np4 pair and, combined with the existing same-resolution np6 pair, a clean length trend at fixed resolution.",
+   "preregistered": {
+    "metric": "Q_i = time mean of HeatFlux_st (ion heat flux, Q_GB units) over t=[360,600]; error = SEM of 6 non-overlapping 40-t block means in that window; sigma_pooled = sqrt(SEM_per^2 + SEM_link^2). dQ = |Q_per - Q_link| / Q_link.",
+    "success_rule": "SUPPORTED (gap grows with length at fixed resolution) if max(2*sigma_pooled, 5%) < dQ < 22% - 2*0.022*15.288/15.288... concretely: max(2*sigma_pooled, 5%) < dQ < 19% (np6 gap 22.0% minus its own ~2.5% 2-sigma uncertainty). REFUTED if dQ <= max(2*sigma_pooled, 5%) (no BC gap at np4 low res; the earlier 7.9% was a resolution artifact) or dQ >= 19% (gap does not grow from np4 to np6 at fixed resolution).",
+    "fail_rule": "Either job fails the saturation test (|drift of successive 40-t block means| > 5%/100 t over [360,600]) or t_end < 570, or any job is walltime-killed -> INCONCLUSIVE, re-run with corrected estimate; no post-hoc window changes.",
+    "cases": "2 jobs, identical inputs except [Domain] boundary: link_np4_lowres (boundary='linked') and per_np4_lowres (boundary='periodic').",
+    "error_bar": "6x40-t block SEM per run; the honest error of a time-averaged Q is taken as max(2*sigma_pooled, 5%)."
+   },
+   "runs": [
+    {
+     "name": "link_np4_lowres",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08; nperiod=4; jtwist=1 (explicit); x0=56.1 (explicit); y0=28.2; ny=48; nx=96; ntheta=24; nhermite=8; nlaguerre=4; t_max=600; boundary='linked'; nwrite=10. Identical to E20261207-04 inputs except nperiod 6->4 and boundary.",
+     "est_gpu_min": 27
+    },
+    {
+     "name": "per_np4_lowres",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "Same as link_np4_lowres except boundary='periodic'. Single difference vs the linked job.",
+     "est_gpu_min": 27
+    }
+   ],
+   "est_gpu_min_total": 55,
+   "code_change": "",
+   "addresses_feedback": [
+    "F018",
+    "F002"
+   ]
+  },
+  {
+   "title": "Resolution convergence of the linked low-shear Q_i at fixed nperiod=4: full-res (ny=64/nx=192) vs low-res (ny=48/nx=96) linked pair",
+   "hypothesis": "The +62% jump of linked Q between E20261207-01 (np4, ny=64/nx=192, Q=9.442±0.053) and E20261207-04 (np6, ny=48/nx=96, Q_link=15.288±0.340) is dominated by resolution, not tube length: at fixed nperiod=4, halving the resolution raises linked Q_i by more than max(2*sigma_pooled, 10%) — dQ_res = |Q_link_lowres_np4 - Q_link_fullres_np4|/Q_link_fullres_np4 > max(2*sigma_pooled, 10%).",
+   "motivation": "F018's core worry is that the np4->np6 BC-gap 'trend' (7.9% -> 22%) is confounded by resolution. Plan 1 measures the np4 pair at low resolution; this alternative instead measures the resolution axis directly at fixed length (np4, linked), which is the cleaner single-axis test: one new job plus one already-archived reference (E20261207-01 linked np4 full-res, estimator-compatible window [360,600], 6x40-t blocks, SEM 0.053). If resolution alone moves Q by tens of percent, all cross-resolution length comparisons are unusable and future scans must hold resolution fixed; this also quantifies how much resolution can be cut for cheap BC scans (question 1 of the scope: lowest GPU cost).",
+   "preregistered": {
+    "metric": "Q_i = time mean of HeatFlux_st over t=[360,600]; SEM of 6 non-overlapping 40-t block means; sigma_pooled = sqrt(SEM_new^2 + 0.053^2) using the archived E20261207-01 linked np4 full-res SEM. dQ_res = |Q_lowres - 9.442| / 9.442.",
+    "success_rule": "SUPPORTED (resolution is a first-order confound at fixed length) if dQ_res > max(2*sigma_pooled, 10%). REFUTED if dQ_res <= max(2*sigma_pooled, 10%) (then the np4->np6 linked jump is attributable to length, and low resolution is tolerable for BC scans).",
+    "fail_rule": "Job fails saturation test (|drift of successive 40-t block means| > 5%/100 t over [360,600]), t_end < 570, or walltime kill -> INCONCLUSIVE; no post-hoc window changes.",
+    "cases": "1 new job (linked np4 at ny=48/nx=96) compared against the archived, estimator-compatible E20261207-01 linked np4 full-res run (Q=9.442±0.053, same window and block rule, verified by auditor recomputation).",
+    "error_bar": "6x40-t block SEMs of both runs pooled; honest error floor max(2*sigma_pooled, 10%)."
+   },
+   "runs": [
+    {
+     "name": "link_np4_lowres_resconv",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.08; nperiod=4; jtwist=1 (explicit); x0=56.1 (explicit); y0=28.2; ny=48; nx=96; ntheta=24; nhermite=8; nlaguerre=4; t_max=600; boundary='linked'; nwrite=10. Identical to E20261207-01's linked np4 run except ny 64->48, nx 192->96 (and nwrite).",
+     "est_gpu_min": 27
+    }
+   ],
+   "est_gpu_min_total": 27,
+   "code_change": "",
+   "addresses_feedback": [
+    "F018",
+    "F002"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Not answered in the literature I found. Flux-tube BC and length-convergence studies exist (e.g. Thienpondt 2026 thesis on stella stellarator transport; Garbet et al. 2010 review of gyrokinetic transport numerics; Dimits et al. 2007 convergence studies), but none quantifies the linked-vs-periodic nonlinear heat-flux gap at low shear with a same-resolution length pair, and F018 explicitly requires this controlled np4 test before any 'gap grows with length' claim. The specific hypothesis (np4 low-res gap strictly between the error floor and the same-resolution np6 gap of 22%) is new and falsifiable.",
+  "feasibility": "Feasible in GX with input options only (no code change): boundary, nperiod, jtwist, x0, ny/nx/ntheta, nhermite/nlaguerre, t_max, nwrite are all documented keys (docs/Inputs.rst), and the exact configuration was already run successfully as E20261207-04 (both jobs completed, t_end=600.03). Budget arithmetic: the directly comparable measured job link_np6_lowres took 1823 GPU-s (~30 min) at t_max=600 and identical resolution; np4 has fewer z segments, so est 27 min/job x1.3 margin ≈ 35 min < 90-min cap, total ~55-70 min < 120-min cap. Note gotcha 13 is not violated: ntheta=24 is per 2pi segment in GX, so nperiod 6->4 keeps dz fixed (unlike the npol-with-fixed-ntheta mistake of E20261202-04). Metric (HeatFlux_st, window [360,600], 6x40-t block SEM) is grader-verifiable and identical to the archived np6 pair's estimator. Two minor points for the planner/simulator (not blocking): (a) state the F002 arithmetic explicitly as measured 1823 s x (np4 segments/np6 segments) x 1.3 rather than a bare 27 min; (b) the success rule's formula string is garbled but the concrete threshold dQ < 19% is unambiguous — grade against max(2*sigma_pooled, 5%) < dQ < 19%.",
+  "closest_prior_work": [
+   {
+    "title": "Simulations of turbulent heat and particle transport in stellarator plasmas (PhD thesis, stella)",
+    "url": "https://doi.org/10.48550/arxiv.2611.19520",
+    "relation": "Studies flux-tube turbulent transport in stellarators/tokamaks including tube-geometry and boundary-condition sensitivities with stella; does not give the controlled linked-vs-periodic length/resolution separation proposed here."
+   },
+   {
+    "title": "Gyrokinetic simulations of turbulent transport (review)",
+    "url": "https://doi.org/10.1088/0029-5515/50/4/043002",
+    "relation": "Reviews numerical requirements (grid, flux-tube length, boundary conditions) for gyrokinetic heat-flux predictions; qualitative guidance only, no quantified low-shear BC gap."
+   },
+   {
+    "title": "Gyrokinetic simulations of ETG and ITG turbulence",
+    "url": "https://doi.org/10.1088/0029-5515/47/8/012",
+    "relation": "Classic convergence/benchmark study of ITG/ETG fluxes vs numerical parameters; not about parallel BC choice at low shear."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 dominates Plan 2 at acceptable cost: Plan 1's linked np4 low-res job is exactly the single job Plan 2 needs, so running Plan 1 (2 jobs, ~55-70 GPU-min, within the 120-min cap) yields both the resolution-axis answer (linked np4 low-res vs archived E20261207-01 linked np4 full-res, Q=9.442±0.053, same window/blocks) AND the F018-requested same-resolution np4 BC pair. Plan 2 alone (1 job, ~27 min) would still leave the np4 periodic point missing and require a second experiment later. Both plans address F018/F002 correctly, use identical resolutions within each comparison, and have gradable pre-registered rules; Plan 1 strictly contains Plan 2's information content.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "BC gap at nperiod=4 at the E20261207-04 low resolution: linked vs periodic, one resolution for both lengths (addresses F018)",
+  "hypothesis": "The linked-vs-periodic BC gap in nonlinear Q_i at shat=0.08 grows with tube length when resolution is held fixed: at nperiod=4 with the exact E20261207-04 inputs (ny=48/nx=96), dQ_np4 = |Q_per - Q_link|/Q_link is nonzero beyond statistics but SMALLER than the measured same-resolution np6 gap (22.0%, E20261207-04: link 15.288±0.340, per 11.921±0.057), i.e. max(2*sigma_pooled, 5%) < dQ_np4 < 22% - 2*sigma_pooled_np6 (~19%). This tests F018's concern that the np4 (7.9%, full res) -> np6 (22%, low res) 'trend' was confounded by resolution.",
+  "motivation": "F018 (open) explicitly asks for the linked+periodic np4 pair at the E20261207-04 resolution before any 'gap grows with length' claim. E20261207-01 (np4, ny=64/nx=192) and E20261207-04 (np6, ny=48/nx=96) mixed resolutions; linked Q jumped 9.44 -> 15.29 (+62%) between them, likely a resolution effect (kx_max halved). This experiment gives a same-resolution np4 pair and, combined with the existing same-resolution np6 pair, a clean length trend at fixed resolution.",
+  "preregistered": {
+   "metric": "Q_i = time mean of HeatFlux_st (ion heat flux, Q_GB units) over t=[360,600]; error = SEM of 6 non-overlapping 40-t block means in that window; sigma_pooled = sqrt(SEM_per^2 + SEM_link^2). dQ = |Q_per - Q_link| / Q_link.",
+   "success_rule": "SUPPORTED (gap grows with length at fixed resolution) if max(2*sigma_pooled, 5%) < dQ < 22% - 2*0.022*15.288/15.288... concretely: max(2*sigma_pooled, 5%) < dQ < 19% (np6 gap 22.0% minus its own ~2.5% 2-sigma uncertainty). REFUTED if dQ <= max(2*sigma_pooled, 5%) (no BC gap at np4 low res; the earlier 7.9% was a resolution artifact) or dQ >= 19% (gap does not grow from np4 to np6 at fixed resolution).",
+   "fail_rule": "Either job fails the saturation test (|drift of successive 40-t block means| > 5%/100 t over [360,600]) or t_end < 570, or any job is walltime-killed -> INCONCLUSIVE, re-run with corrected estimate; no post-hoc window changes.",
+   "cases": "2 jobs, identical inputs except [Domain] boundary: link_np4_lowres (boundary='linked') and per_np4_lowres (boundary='periodic').",
+   "error_bar": "6x40-t block SEM per run; the honest error of a time-averaged Q is taken as max(2*sigma_pooled, 5%)."
+  },
+  "runs": [
+   {
+    "name": "link_np4_lowres",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=0.08; nperiod=4; jtwist=1 (explicit); x0=56.1 (explicit); y0=28.2; ny=48; nx=96; ntheta=24; nhermite=8; nlaguerre=4; t_max=600; boundary='linked'; nwrite=10. Identical to E20261207-04 inputs except nperiod 6->4 and boundary.",
+    "est_gpu_min": 27
+   },
+   {
+    "name": "per_np4_lowres",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "Same as link_np4_lowres except boundary='periodic'. Single difference vs the linked job.",
+    "est_gpu_min": 27
+   }
+  ],
+  "est_gpu_min_total": 55,
+  "code_change": "",
+  "addresses_feedback": [
+   "F018",
+   "F002"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = time mean of HeatFlux_st (ion heat flux, Q_GB units) over t=[360,600]; error = SEM of 6 non-overlapping 40-t block means in that window; sigma_pooled = sqrt(SEM_per^2 + SEM_link^2). dQ = |Q_per - Q_link| / Q_link.",
+  "success_rule": "SUPPORTED (gap grows with length at fixed resolution) if max(2*sigma_pooled, 5%) < dQ < 22% - 2*0.022*15.288/15.288... concretely: max(2*sigma_pooled, 5%) < dQ < 19% (np6 gap 22.0% minus its own ~2.5% 2-sigma uncertainty). REFUTED if dQ <= max(2*sigma_pooled, 5%) (no BC gap at np4 low res; the earlier 7.9% was a resolution artifact) or dQ >= 19% (gap does not grow from np4 to np6 at fixed resolution).",
+  "fail_rule": "Either job fails the saturation test (|drift of successive 40-t block means| > 5%/100 t over [360,600]) or t_end < 570, or any job is walltime-killed -> INCONCLUSIVE, re-run with corrected estimate; no post-hoc window changes.",
+  "cases": "2 jobs, identical inputs except [Domain] boundary: link_np4_lowres (boundary='linked') and per_np4_lowres (boundary='periodic').",
+  "error_bar": "6x40-t block SEM per run; the honest error of a time-averaged Q is taken as max(2*sigma_pooled, 5%)."
+ },
+ "jobs": [
+  {
+   "job": "link_np4_lowres",
+   "est_min": 27.0,
+   "dir": "/workspace/agent_runs/E20261208-01/link_np4_lowres",
+   "submitted": "2026-12-07T21:46:52+00:00",
+   "by_run": "E20261208-01-simulator-65e926",
+   "reserved_usd": 0.185,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 1115
+  },
+  {
+   "job": "per_np4_lowres",
+   "est_min": 27.0,
+   "dir": "/workspace/agent_runs/E20261208-01/per_np4_lowres",
+   "submitted": "2026-12-07T21:47:05+00:00",
+   "by_run": "E20261208-01-simulator-65e926",
+   "reserved_usd": 0.185,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 1028
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261208-01",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 2143,
+  "jobs": [
+   {
+    "job": "link_np4_lowres",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1115,
+    "n_times": 1517,
+    "t_end": 600.0280054763925,
+    "nonlinear": {
+     "Q_mean_2nd_half": 18.47734260559082,
+     "Q_sigma_block": 0.2899609041598006,
+     "Q_3rd_quarter": 18.53962516784668,
+     "Q_4th_quarter": 18.415224075317383,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "per_np4_lowres",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1028,
+    "n_times": 1517,
+    "t_end": 600.0235310180144,
+    "nonlinear": {
+     "Q_mean_2nd_half": 13.614758491516113,
+     "Q_sigma_block": 0.025442486093129126,
+     "Q_3rd_quarter": 13.585613250732422,
+     "Q_4th_quarter": 13.643827438354492,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261208-01 (BC gap at nperiod=4, fixed low resolution ny=48/nx=96): both jobs OK (no log errors, finite, t_end=600.03, saturated; max 40-t block-mean drift 0.18%/100t linked, 0.05%/100t periodic, well under the 5%/100t rule; no walltime kills; 2143 GPU-s total vs 55 GPU-min estimated — jobs ran much faster than budgeted). Pre-registered metric, estimator and window exactly as frozen: Q_i = time mean of HeatFlux_st (ion channel) over t=[360,600]; error = SEM of 6 non-overlapping 40-t block means. Results: Q_link = 18.219 +/- 0.216, Q_per = 13.600 +/- 0.040 (Q_GB units). dQ = |Q_per - Q_link|/Q_link = 0.2535 (25.4%), sigma_pooled = 0.219 (2sigma = 2.4% of Q_link), so the gap is far beyond statistics. VERDICT per the frozen success_rule: REFUTED — dQ = 25.4% >= 19% upper bound, i.e. the BC gap does NOT grow from nperiod=4 to nperiod=6 at fixed resolution; if anything it is slightly LARGER at np4. This overturns F018's worry in the opposite direction: the earlier np4 (7.9%, full res) -> np6 (22%, low res) 'trend' was not a resolution-confounded growth, and the np4 gap at matched low resolution (25.4%) is itself large. Interpretation for the next agent: linked vs periodic differ strongly in nonlinear Q_i at shat=0.08 regardless of tube length at this resolution; note linked Q also moved 15.29 (np6) -> 18.22 (np4) while periodic moved 11.92 -> 13.60, so length affects linked more. Analysis script: /workspace/agent_runs/E20261208-01/analysis.py (reads Diagnostics/HeatFlux_st[:,0] from job.out.nc; heat-flux variable has dims (time,s), single ion channel summed to one number per time; no per-kz reduction needed). Suspicious: none — linked run shows a modest block dip at block 2 (17.26) but drift test passes and SEM 0.216 is consistent with real turbulent fluctuation, periodic is extremely steady.",
+  "numbers": {
+   "link_np4_lowres": {
+    "Q_i": 18.219,
+    "SEM": 0.216,
+    "n_samples": 606,
+    "saturation_drift_max_pct_per_100t": 0.175,
+    "block_means_40t": [
+     18.564,
+     17.264,
+     18.229,
+     18.689,
+     18.544,
+     18.022
+    ],
+    "computed": "netCDF4 job.out.nc Diagnostics/HeatFlux_st[:,0], mean over t in [360,600]; SEM = std(ddof=1)/sqrt(6) of six non-overlapping 40-t block means in [360,600]"
+   },
+   "per_np4_lowres": {
+    "Q_i": 13.6,
+    "SEM": 0.04,
+    "n_samples": 606,
+    "saturation_drift_max_pct_per_100t": 0.045,
+    "block_means_40t": [
+     13.642,
+     13.401,
+     13.643,
+     13.631,
+     13.668,
+     13.615
+    ],
+    "computed": "same estimator as link_np4_lowres"
+   },
+   "dQ_np4": {
+    "value": 0.2535,
+    "pct": 25.4,
+    "formula": "|13.600 - 18.219|/18.219",
+    "sigma_pooled": 0.219,
+    "two_sigma": 0.438,
+    "two_sigma_pct": 2.4
+   },
+   "reference_np6_lowres_E20261207-04": {
+    "Q_link": 15.288,
+    "SEM_link": 0.34,
+    "Q_per": 11.921,
+    "SEM_per": 0.057,
+    "dQ_pct": 22.0
+   },
+   "gpu": {
+    "link_gpu_s": 1115,
+    "per_gpu_s": 1028,
+    "total_gpu_s": 2143,
+    "both_t_end": 600.03
+   }
+  }
+ },
+ "verdict": {
+  "status": "refuted",
+  "summary": "E20261208-01 (linked vs periodic at nperiod=4, E20261207-04 low resolution, single-difference pair): both jobs passed the verifier (exit 0, t_end=600.03, saturated, 2143 GPU-s total). Frozen estimator over [360,600] with 6x40-t block SEM: Q_link=18.218+-0.216, Q_per=13.600+-0.040, dQ=25.35%, sigma_pooled=0.219 (2-sigma ~2.4% of Q). Pre-registered rule says REFUTED if dQ >= 19%; measured dQ=25.4% exceeds the 19% upper bound, and the margin (6.4 pp) is well outside the error bar, so this is a clean refutation, not a F003-style borderline call. The hypothesis that the np4 gap is smaller than the np6 gap (22%) at matched resolution is wrong: at fixed low resolution the BC gap is already ~25% at nperiod=4 and does not grow from np4 to np6. The np4->np6 'trend' from earlier mixed-resolution comparisons was an artifact. F018 is answered: the np4 pair at one resolution has now been run.",
+  "checks": [
+   {
+    "check": "Jobs needed by the rule passed the verifier",
+    "passed": true,
+    "evidence": "verifier: n_ok=2/2, exit_code 0 both, no log_errors, finite out.nc, t_end=600.03 (>=570), saturated=true, gpu_s 1115+1028=2143 (well under the 120-min experiment cap; no walltime kills)."
+   },
+   {
+    "check": "Analyst numbers consistent with verifier output (spot-check)",
+    "passed": true,
+    "evidence": "Recomputed from job.out.nc with the frozen estimator ([360,600], 6x40-t block SEM): link Q=18.2185+-0.2157, per Q=13.5998+-0.0405, dQ=25.35%, sigma_pooled=0.2194 -> matches analyst. Verifier's coarser Q_mean_2nd_half (18.477/13.615) is consistent within its different window; saturation drift max 0.175%/100t (link) and 0.045%/100t (per) < 5%."
+   },
+   {
+    "check": "Single-difference pair, inputs match plan",
+    "passed": true,
+    "evidence": "diff of job.in files (ignoring comment header) is empty; grep confirms shat=0.08, nperiod=4, jtwist=1, x0=56.1, y0=28.2, ny=48, nx=96, ntheta=24, nhermite=8, nlaguerre=4, t_max=600, nwrite=10; boundary 'linked' vs 'periodic' only difference. No gx_patch (build stock)."
+   },
+   {
+    "check": "Pre-registered metric/threshold used, no post-hoc changes",
+    "passed": true,
+    "evidence": "Rule: SUPPORTED if max(2*sigma_pooled,5%) < dQ < 19%; REFUTED if dQ<=max(...) or dQ>=19%. dQ=25.35% >= 19% -> REFUTED per the frozen rule. Margin vs the 19% boundary is 6.4 pp, larger than the 2-sigma_pooled uncertainty (~2.4% of Q), so F003 does not force inconclusive."
+   },
+   {
+    "check": "Fail-rule conditions (saturation, t_end, walltime)",
+    "passed": true,
+    "evidence": "Both jobs saturated (verifier saturated=true; drift test passes), t_end=600.03, no walltime kill -> fail rule not triggered."
+   }
+  ],
+  "lessons": [
+   "At fixed low resolution (ny=48/nx=96) the np4 BC gap (25.4%) is NOT smaller than the np6 gap (22.0%): the pre-registered 'gap grows with length' direction is refuted. The gap is large at every length probed; do not plan another np-vs-gap point at this resolution.",
+   "Resolution remains the dominant confound for linked Q: np4 linked = 18.2 (low res) vs 9.44 (full res, E20261207-01), a +93% jump. If a length trend is still wanted, hold resolution at full ny=64/nx=192 or treat low-res Q values as non-comparable across experiments.",
+   "np4 pair cost only ~36 GPU-min total (2143 GPU-s) vs 55 estimated; the saturation and window [360,600] recipe is reliable at t_max=600 for these inputs."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261208-01-planner-b1ab35",
+   "role": "planner",
+   "duration_s": 21.4,
+   "usd_total": 0.01719,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-01-reviewer-9d8981",
+   "role": "reviewer",
+   "duration_s": 22.9,
+   "usd_total": 0.01645,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-01-simulator-65e926",
+   "role": "simulator",
+   "duration_s": 73.3,
+   "usd_total": 0.03964,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-01-analyst-cd1a1f",
+   "role": "analyst",
+   "duration_s": 41.9,
+   "usd_total": 0.01156,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-01-auditor-12226d",
+   "role": "auditor",
+   "duration_s": 53.3,
+   "usd_total": 0.02762,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-01-auditor_r2-e55abb",
+   "role": "auditor",
+   "duration_s": 29.3,
+   "usd_total": 0.01234,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-07T21:45:10+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-07T21:45:54+00:00",
+   "msg": "approved: BC gap at nperiod=4 at the E20261207-04 low resolution: linked vs periodic, one resolution for both lengths (addresses F018)"
+  },
+  {
+   "t": "2026-12-07T22:25:02+00:00",
+   "msg": "auditor submitted no verdict; one retry"
+  },
+  {
+   "t": "2026-12-07T22:25:31+00:00",
+   "msg": "verdict: refuted"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.20555555555555555,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796678281",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu": 0.016,
+  "llm": 0.1248,
+  "gpu_uncounted": 0.1879,
+  "gpu_live": 0.2733
+ },
+ "outcome": "RESULT (hypothesis refuted, meaningful negative)"
+}
