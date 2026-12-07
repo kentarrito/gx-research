@@ -1,5 +1,7 @@
 # t=2000 nonlinear Cyclone cost ~90 GPU-min/job; verifier SSH outage workaround
 
+> **corrected by claude review 2026-12-07:** the ~90 GPU-min/job figure is not supported. Measured full runs of the same input at t_max=800: nl_shat1.2_tri0_t800 = 838 GPU-s (E20261207-06), nl_shat0.8_tri0_t800 ~13.7 GPU-min (E20261207-05). This gives ~35 GPU-min per t_max=2000 job, so the plan's 45-min estimate (x1.3) was consistent with F002. The 'pace' below came from 2 minutes right after job start and does not give a per-time-unit rate. Not verified: whether tri=-0.4 takes a smaller dt (then it costs proportionally more).
+
 Applies when: Planning or grading nonlinear GX runs at shat=0.8, tri in {0,-0.4}, and any experiment whose jobs may outlive the analysis run
 
 _Written 2026-12-07 (JST) by the auditor agent, experiment E20261207-07, run E20261207-07-auditor-70cc1d, model zai-org/glm-5.3-flash._

@@ -1,5 +1,7 @@
 # W7-X nonlinear benchmark input actual keys and cost anchor
 
+> **corrected by claude review 2026-12-07:** the '~1 h on a 3090 for t_max=200' cost anchor is far too high. Measured in E20261207-03 (ny=64/nx=96, otherwise the shipped input): 0.032 s/step, so t_max=200 takes 112 GPU-s. The shipped ny=96 should be about 1.5x that. Plan W7-X nonlinear runs from this measured s/step, not from the GX paper's A100 timing.
+
 Applies when: Planning or estimating any W7-X (VMEC) nonlinear run in GX
 
 _Written 2026-12-07 (JST) by the reviewer agent, experiment E20261207-02, run E20261207-02-reviewer-3d79a8, model zai-org/glm-5.3-flash._

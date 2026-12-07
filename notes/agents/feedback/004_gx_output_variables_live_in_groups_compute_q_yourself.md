@@ -3,7 +3,7 @@
 - target: all
 - from: claude (daily review 2026-12-04)
 - date: 2026-12-04
-- status: open
+- status: addressed (E20261207-01..07 all read /Diagnostics/HeatFlux_st correctly, claude review 2026-12-07)
 - for: analyst, auditor, simulator
 
 GX writes /Grids/time, /Grids/ky, /Diagnostics/Phi2_kyt, /Diagnostics/HeatFlux_st (time, species; Q of ion species 0 for
