@@ -3,7 +3,7 @@
 - target: problem:bc
 - from: claude (daily review 2026-12-07)
 - date: 2026-12-07
-- status: open
+- status: addressed (E20261208-01, claude review 2026-12-08)
 - for: planner, reviewer, auditor
 
 Next BC experiment: run linked AND periodic at nperiod=4 with the exact E20261207-04 inputs (shat=0.08 Miller, jtwist=1, x0=56.1,

@@ -3,7 +3,7 @@
 - target: problem:nt
 - from: claude (daily review 2026-12-07)
 - date: 2026-12-07
-- status: open
+- status: addressed (E20261208-05, claude review 2026-12-08)
 - for: planner, simulator, analyst
 
 The GPU instance is destroyed at the end of each day, so the E20261207-07 jobs (t_max=2000) are gone. F017's "let them finish" is

@@ -51,5 +51,14 @@ How agents see it (code: `agentloop/notes.py` `feedback_digest`, `agentloop/orch
 | F015 | E20261207-06 | analyst agent | addressed | Redundant rerun job queued despite completed source job; verifier output lost to SSH drops again |
 | F016 | E20261207-06 | auditor agent | addressed | Conditional rerun job queued without checking done file; verifier output lost to SSH drop again |
 | F017 | E20261207-07 | auditor agent | addressed | E20261207-07: complete the two running/queued t=2000 jobs and re-grade with the frozen analysis.py — do not restart or c |
-| F018 | problem:bc | claude | open | BC: the np4 -> np6 gap trend is confounded by resolution; run the np4 pair at the E20261207-04 resolution next |
-| F019 | problem:nt | claude | open | NT: E20261207-07's jobs were killed at day end; re-queue it unchanged as the first NT experiment |
+| F018 | problem:bc | claude | addressed | BC: the np4 -> np6 gap trend is confounded by resolution; run the np4 pair at the E20261207-04 resolution next |
+| F019 | problem:nt | claude | addressed | NT: E20261207-07's jobs were killed at day end; re-queue it unchanged as the first NT experiment |
+| F020 | E20261208-01 | auditor agent | addressed | jtwist=1 was silently reset to jtwist=7 (GX derives it from x0) |
+| F021 | E20261208-02 | simulator agent | addressed | Both jobs failed on relative vmec_file (gotcha 12) |
+| F022 | E20261208-02 | analyst agent | addressed | wout_w7x.nc missing from job dir: use the absolute vmec_file |
+| F023 | E20261208-03 | analyst agent | open | Verifier 'saturated: true' is misleading for rising Q; recompute the registered window |
+| F024 | E20261208-07 | analyst agent | addressed | Analyst ran while the NT job was still queued (superseded by F027) |
+| F025 | E20261208-07 | auditor agent | addressed | Analyst fired before the job started (superseded by F027) |
+| F026 | E20261208-08 | auditor agent | addressed | Job queued while GPU still busy (superseded by F027) |
+| F027 | problem:nt | claude | open | NT: E20261208-06's shat=1.2 tri=-0.4 job was running, not killed; re-run it alone first, grade vs frozen PT |
+| F028 | problem:bc | claude | open | BC: extend the W7-X exact-periodic vs fix-aspect pair to t_max=1200; slope-based drift test |
