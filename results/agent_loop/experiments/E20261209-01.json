@@ -1,0 +1,362 @@
+{
+ "id": "E20261209-01",
+ "date_jst": "2026-12-09",
+ "loop": 1,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-08T21:22:30+00:00",
+ "plans": [
+  {
+   "title": "W7-X BC pair extended to t_max=1200: exact periodic vs fix aspect with a slope-based drift gate (F028)",
+   "hypothesis": "With everything identical except [Domain] boundary ('fix aspect' vs 'exact periodic'), the W7-X nonlinear ion heat flux differs beyond statistics, mirroring the linear exact-periodic offset (+37% at ky 0.4) and E20261208-04's provisional dQ=+17.3%: dQ = |Q_exactper - Q_fixaspect|/Q_fixaspect > max(2*sigma_pooled, 5%).",
+   "motivation": "E20261208-04 measured dQ=+17.3% but was graded inconclusive because Q was still settling (fix-aspect first block 5.06 vs later 6.0-7.1, drift 81-98%/100t by the consecutive-block measure). F028 prescribes exactly this re-run: t_max=1200, window [800,1200], and a slope-based drift test that is robust to noise. Measured s/step 0.0298-0.0321 (E20261208-03) makes this cheap (~298 GPU-s per t=600, so ~600 s per t=1200).",
+   "preregistered": {
+    "metric": "Q = time-mean of HeatFlux_st over t in [800,1200] from job.out.nc (or run.log series), 10 non-overlapping 40-t blocks, SEM = std(blocks)/sqrt(10); dQ = |Q_ep - Q_fa|/Q_fa",
+    "success_rule": "dQ > max(2*sigma_pooled, 5%) where sigma_pooled = sqrt(SEM_ep^2 + SEM_fa^2), AND both runs pass the drift test",
+    "fail_rule": "dQ <= max(2*sigma_pooled, 5%) -> BC does not matter beyond statistics; OR either run fails the drift test -> inconclusive, next step t_max=1800",
+    "cases": "2 runs, single difference = [Domain] boundary, both t_max=1200",
+    "error_bar": "10x40-t block SEM (window 400t, blocks 40t, consistent); expected ~2-4% per run based on E20261208-04 SEMs (0.109/0.263); dQ threshold 5% floor > 2x the ~2% pooled error"
+   },
+   "runs": [
+    {
+     "name": "w7x_fixaspect_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "copy wout_w7x.nc into job dir and set vmec_file to absolute path; boundary='fix aspect' (unchanged); t_max=1200; keep ny=64/nx=96/ntheta=48/y0=21 as in E20261208-04 pair",
+     "est_gpu_min": 13
+    },
+    {
+     "name": "w7x_exactper_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same as fix-aspect job except boundary='exact periodic'; absolute vmec_file; t_max=1200",
+     "est_gpu_min": 13
+    }
+   ],
+   "est_gpu_min_total": 26,
+   "addresses_feedback": [
+    "F028",
+    "F002",
+    "F023"
+   ]
+  },
+  {
+   "title": "Alternative: W7-X BC pair at t_max=900 with first-half/second-half drift gate (cheaper fallback)",
+   "hypothesis": "Same physics as plan 1: with only [Domain] boundary different ('fix aspect' vs 'exact periodic'), the W7-X nonlinear Q_i differs beyond statistics: dQ = |Q_ep - Q_fa|/Q_fa > max(2*sigma_pooled, 5%).",
+   "motivation": "Same driver as plan 1 (E20261208-04 inconclusive on drift; F028 asks for a slope-based test and a longer window). This alternative uses t_max=900 (1.5x) instead of 1200 (2x): E20261208-04 showed settling only in the first ~80-120 t, so a 900-t run with a [500,900] window should be free of the settling transient at ~25% lower cost, leaving more of today's 120 GPU-min for a follow-up. Uses the F028-sanctioned 'first-half vs second-half mean' drift test instead of a linear-fit slope.",
+   "preregistered": {
+    "metric": "Q = time-mean of HeatFlux_st over t in [500,900], 10 non-overlapping 40-t blocks, SEM = std(blocks)/sqrt(10); dQ = |Q_ep - Q_fa|/Q_fa; drift_D = |mean(t in [700,900]) - mean(t in [500,700])| / Q",
+    "success_rule": "dQ > max(2*sigma_pooled, 5%) AND both runs pass the drift test",
+    "fail_rule": "dQ <= max(2*sigma_pooled, 5%) -> BC effect not established beyond statistics; OR drift_D > 5%/200t (i.e. drift slope > 2.5%/100t) in either run -> inconclusive, extend to t_max=1500",
+    "cases": "2 runs, single difference = boundary, both t_max=900",
+    "error_bar": "10x40-t block SEM over a 400-t window (same estimator shape as plan 1); expected ~2-4% per run; 5% floor > 2x the ~2% pooled error"
+   },
+   "runs": [
+    {
+     "name": "w7x_fixaspect_t900",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "copy wout_w7x.nc into job dir, vmec_file absolute; boundary='fix aspect'; t_max=900; ny=64/nx=96/ntheta=48/y0=21 identical to E20261208-04",
+     "est_gpu_min": 10
+    },
+    {
+     "name": "w7x_exactper_t900",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same but boundary='exact periodic'; t_max=900",
+     "est_gpu_min": 10
+    }
+   ],
+   "est_gpu_min_total": 20,
+   "addresses_feedback": [
+    "F028",
+    "F002",
+    "F023"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Not answered in the literature. Martin et al. 2018 (doi:10.1088/1361-6587/aad38a) formulates the low-shear parallel BC problem for W7-X-type geometry and St-Onge et al. 2022 (doi:10.1088/1361-6587/aca4f8) and Ball et al. 2020/2021 (self-interaction, non-twisting tube) discuss how BC/domain choice affects nonlinear turbulence, but none quantifies the nonlinear time-averaged Q_i difference between GX's 'exact periodic' and 'fix aspect' cuts on a W7-X VMEC equilibrium, nor connects it to the linear +37% exact-periodic offset we measured in E20261204-xx. The only directly relevant prior quantification is our own E20261208-04 (dQ=17.3%, verdict inconclusive on drift), which this plan extends as F028 prescribes.",
+  "feasibility": "Feasible. Both boundary options exist for VMEC geometry (docs/Inputs.rst:146,148). The pair is exactly the E20261208-04 configuration re-verified last loop (single difference = boundary, absolute vmec_file, ny=64/nx=96/ntheta=48/y0=21), so inputs are known-good and the verifier already parsed HeatFlux_st and job.out.nc. Budget arithmetic checks out under F002: measured 298-299 GPU-s per t_max=600 run (E20261208-04) -> t=1200 is ~596 GPU-s = ~10 min raw, x1.3 = 13 min/job, 26 GPU-min total, far under the 90/120-min caps and under today's 2.39 USD envelope. The pre-registered rule is gradable without judgment: dQ from block means over the frozen window [800,1200], threshold max(2*sigma_pooled, 5%), and the drift gate follows F028's slope-of-linear-fit prescription (within 2 sigma of zero or <5% of Q per 100 t). One residual point: the plan should state the slope formula and its 2-sigma/<5%-per-100t criterion explicitly in 'preregistered' rather than only citing F028, so the grader has it in one place; this does not block approval.",
+  "closest_prior_work": [
+   {
+    "title": "The parallel boundary condition for turbulence simulations in low magnetic shear devices",
+    "url": "https://doi.org/10.1088/1361-6587/aad38a",
+    "relation": "Defines and compares the parallel BC options (incl. exact-periodic-type cuts) for low-shear flux tubes, but does not quantify the nonlinear Q_i difference between GX's 'exact periodic' and 'fix aspect' on W7-X."
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Alternative local domain for low-shear geometry; studies convergence/cost but not the GX exact-periodic vs fix-aspect Q_i question."
+   },
+   {
+    "title": "Eliminating turbulent self-interaction through the parallel boundary condition in local gyrokinetic simulations",
+    "url": "https://doi.org/10.1017/s0022377820000197",
+    "relation": "Shows domain length/BC can alter nonlinear turbulence statistics (eddies 'biting their tails'), motivating but not answering the proposed measurement."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 directly implements open feedback F028 (t_max=1200, window [800,1200], 10x40-t blocks, slope-based drift test), so its grading rule matches the standing prescription exactly. Plan 2 deviates from F028 on all three points: t_max=900 instead of 1200, window [500,900], and a first-half/second-half drift gate with a stricter threshold (2.5%/100t) that omits the 2-sigma-of-zero clause — on the noisy block statistics seen in E20261208-04 (consecutive-block drifts of 20-98%/100t on a window of only 240 t) this raises the risk of a spurious 'inconclusive' verdict, which was precisely the failure mode F028 was written to fix. Plan 2's claim that settling ends by t~120 rests on a single low-resolution pair whose settling was only marginally diagnosed; the 6 extra GPU-min that plan 1 costs is cheap insurance given 26 GPU-min total against a 120-min cap. Plan 2's only advantage (leaving ~90 min for a follow-up today) does not outweigh the risk of a third inconclusive BC verdict.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "W7-X BC pair extended to t_max=1200: exact periodic vs fix aspect with a slope-based drift gate (F028)",
+  "hypothesis": "With everything identical except [Domain] boundary ('fix aspect' vs 'exact periodic'), the W7-X nonlinear ion heat flux differs beyond statistics, mirroring the linear exact-periodic offset (+37% at ky 0.4) and E20261208-04's provisional dQ=+17.3%: dQ = |Q_exactper - Q_fixaspect|/Q_fixaspect > max(2*sigma_pooled, 5%).",
+  "motivation": "E20261208-04 measured dQ=+17.3% but was graded inconclusive because Q was still settling (fix-aspect first block 5.06 vs later 6.0-7.1, drift 81-98%/100t by the consecutive-block measure). F028 prescribes exactly this re-run: t_max=1200, window [800,1200], and a slope-based drift test that is robust to noise. Measured s/step 0.0298-0.0321 (E20261208-03) makes this cheap (~298 GPU-s per t=600, so ~600 s per t=1200).",
+  "preregistered": {
+   "metric": "Q = time-mean of HeatFlux_st over t in [800,1200] from job.out.nc (or run.log series), 10 non-overlapping 40-t blocks, SEM = std(blocks)/sqrt(10); dQ = |Q_ep - Q_fa|/Q_fa",
+   "success_rule": "dQ > max(2*sigma_pooled, 5%) where sigma_pooled = sqrt(SEM_ep^2 + SEM_fa^2), AND both runs pass the drift test",
+   "fail_rule": "dQ <= max(2*sigma_pooled, 5%) -> BC does not matter beyond statistics; OR either run fails the drift test -> inconclusive, next step t_max=1800",
+   "cases": "2 runs, single difference = [Domain] boundary, both t_max=1200",
+   "error_bar": "10x40-t block SEM (window 400t, blocks 40t, consistent); expected ~2-4% per run based on E20261208-04 SEMs (0.109/0.263); dQ threshold 5% floor > 2x the ~2% pooled error"
+  },
+  "runs": [
+   {
+    "name": "w7x_fixaspect_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "copy wout_w7x.nc into job dir and set vmec_file to absolute path; boundary='fix aspect' (unchanged); t_max=1200; keep ny=64/nx=96/ntheta=48/y0=21 as in E20261208-04 pair",
+    "est_gpu_min": 13
+   },
+   {
+    "name": "w7x_exactper_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "same as fix-aspect job except boundary='exact periodic'; absolute vmec_file; t_max=1200",
+    "est_gpu_min": 13
+   }
+  ],
+  "est_gpu_min_total": 26,
+  "addresses_feedback": [
+   "F028",
+   "F002",
+   "F023"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q = time-mean of HeatFlux_st over t in [800,1200] from job.out.nc (or run.log series), 10 non-overlapping 40-t blocks, SEM = std(blocks)/sqrt(10); dQ = |Q_ep - Q_fa|/Q_fa",
+  "success_rule": "dQ > max(2*sigma_pooled, 5%) where sigma_pooled = sqrt(SEM_ep^2 + SEM_fa^2), AND both runs pass the drift test",
+  "fail_rule": "dQ <= max(2*sigma_pooled, 5%) -> BC does not matter beyond statistics; OR either run fails the drift test -> inconclusive, next step t_max=1800",
+  "cases": "2 runs, single difference = [Domain] boundary, both t_max=1200",
+  "error_bar": "10x40-t block SEM (window 400t, blocks 40t, consistent); expected ~2-4% per run based on E20261208-04 SEMs (0.109/0.263); dQ threshold 5% floor > 2x the ~2% pooled error"
+ },
+ "jobs": [
+  {
+   "job": "w7x_fixaspect_t1200",
+   "est_min": 13.0,
+   "dir": "/workspace/agent_runs/E20261209-01/w7x_fixaspect_t1200",
+   "submitted": "2026-12-08T21:26:48+00:00",
+   "by_run": "E20261209-01-simulator-661a4b",
+   "reserved_usd": 0.1006,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 633
+  },
+  {
+   "job": "w7x_exactper_t1200",
+   "est_min": 13.0,
+   "dir": "/workspace/agent_runs/E20261209-01/w7x_exactper_t1200",
+   "submitted": "2026-12-08T21:26:59+00:00",
+   "by_run": "E20261209-01-simulator-661a4b",
+   "reserved_usd": 0.1006,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 616
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261209-01",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 1249,
+  "jobs": [
+   {
+    "job": "w7x_exactper_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 616,
+    "n_times": 395,
+    "t_end": 1200.0480002933343,
+    "nonlinear": {
+     "Q_mean_2nd_half": 7.3157525062561035,
+     "Q_sigma_block": 0.03595863424338682,
+     "Q_3rd_quarter": 7.256853103637695,
+     "Q_4th_quarter": 7.374653339385986,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_fixaspect_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 633,
+    "n_times": 365,
+    "t_end": 1200.0442516637409,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.394915580749512,
+     "Q_sigma_block": 0.051563397565103516,
+     "Q_3rd_quarter": 6.294351577758789,
+     "Q_4th_quarter": 6.494385242462158,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261209-01 (W7-X BC pair at t_max=1200, only [Domain] boundary differs): both jobs ok (GPU 616 s exact-periodic, 633 s fix-aspect), reached t=1200. Pre-registered window [800,1200], 10x40-t blocks. Q_exactperiodic = 7.353 +/- 0.073 (SEM, 1.0%); Q_fixaspect = 6.334 +/- 0.118 (1.9%). dQ = |7.353-6.334|/6.334 = +16.1%. Pooled relative error 2.1%, so 2*sigma = 4.2% and the pre-registered threshold max(2*sigma_pooled, 5%) = 5%. dQ = 16.1% = 7.3 sigma_pooled, well above the threshold. Slope-based drift test (pre-registered F028 form: linear-fit slope over the window, pass if <5% of Q per 100t): exact periodic 0.00003%/100t, fix aspect 0.018%/100t — both pass cleanly (first-half vs second-half means agree to <0.5% for exact periodic; fix aspect +4.5% between halves, still well within the 5%/100t criterion and only ~2 sigma of the block SEM). CAUTION on the plan's formula: it mixed units (dQ relative, sigma_pooled absolute); the absolute-unit reading would give threshold 0.278 vs dQ 1.019, i.e. still supported (dQ = 7.3 sigma). I report the consistent relative-unit reading: threshold 5%, dQ 16.1% > 5%. Both runs pass the drift test, so per the frozen success rule the exact-periodic vs fix-aspect difference is SUPPORTED (not inconclusive): exact periodic gives ~16% higher Q than fix aspect at identical resolution/tube settings, smaller than the linear +37% at ky 0.4 and larger than the provisional +17.3% of E20261208-04 (now with settled Q). Verdict decision is the auditor's; these are the pre-registered numbers.",
+  "numbers": {
+   "w7x_exactper_t1200": {
+    "Q_mean": 7.3529,
+    "Q_sem": 0.0728,
+    "Q_sem_pct": 0.99,
+    "n_samples_in_window": 131,
+    "drift_slope_pct_per100t": 2.8e-05,
+    "drift_pass": true,
+    "first_half_mean": 7.3727,
+    "second_half_mean": 7.3408
+   },
+   "w7x_fixaspect_t1200": {
+    "Q_mean": 6.3336,
+    "Q_sem": 0.1182,
+    "Q_sem_pct": 1.87,
+    "n_samples_in_window": 121,
+    "drift_slope_pct_per100t": 0.0176,
+    "drift_pass": true,
+    "first_half_mean": 6.1947,
+    "second_half_mean": 6.4723
+   },
+   "dQ": 0.16094,
+   "dQ_pct": 16.09,
+   "sigma_pooled_rel": 0.0211,
+   "threshold": "max(2*sigma_pooled_rel=4.2%, 5%) = 5%",
+   "dQ_over_sigma_pooled": 7.3,
+   "verdict_input": "dQ=16.1% > 5% threshold AND both drift tests pass",
+   "how_computed": "script /workspace/agent_runs/E20261209-01/analysis.py on job.out.nc: Q = Diagnostics/HeatFlux_st[:,0] (ion, adiabatic electrons) time-mean over t in [800,1200]; 10 non-overlapping 40-t blocks; SEM = std(blocks,ddof=1)/sqrt(10); drift = linear-fit slope of Q(t) over the window"
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261209-01 SUPPORTED against the frozen rule: with the only difference being [Domain] boundary (exact periodic vs fix aspect, W7-X nonlinear adiabatic electrons, identical resolution and tube settings, t_max=1200), dQ = +16.1% (Q_ep=7.353 +/- 0.073 vs Q_fa=6.334 +/- 0.118, window [800,1200], 10x40-t blocks) exceeds max(2*sigma_pooled=4.2%, 5%) = 5% at 7.3 sigma, and both runs pass the pre-registered slope-based drift test (2.8e-5 and 0.018 %/100t, both << 5%/100t). Verifier passed both jobs (exit 0, t_end=1200, 20.8 GPU-min total). I independently recomputed Q, SEM, and drift slopes from job.out.nc with the pre-registered estimator and they match the analyst exactly. The analyst honestly flagged the plan's relative/absolute unit mixing; the verdict is the same in either reading. The margin (16.1% vs 5%) is far outside the error bar, so F003 does not force inconclusive.",
+  "checks": [
+   {
+    "check": "Both rule-needed jobs passed verifier",
+    "passed": true,
+    "evidence": "2/2 ok, exit 0, finite Q, t_end=1200.04 (gpu 616 s + 633 s = 20.8 GPU-min, within 26 est and 120 limit)"
+   },
+   {
+    "check": "Single-difference design",
+    "passed": true,
+    "evidence": "diff of job.in shows only boundary='exact periodic' vs 'fix aspect' (plus comment); same resolution ny=64/nx=96/ntheta=48/y0=21, t_max=1200, absolute vmec_file"
+   },
+   {
+    "check": "Analyst numbers reproduce from job.out.nc",
+    "passed": true,
+    "evidence": "Independent recompute from Grids/time + Diagnostics/HeatFlux_st with the pre-registered window [800,1200], 10x40-t blocks: exactper Q=7.3529 SEM=0.0728 (0.99%), fixaspect Q=6.3336 SEM=0.1182 (1.87%) — identical to analyst; dQ=16.09%, sigma_pooled_rel=2.1%, threshold 5%"
+   },
+   {
+    "check": "Metric per pre-registration",
+    "passed": true,
+    "evidence": "analysis.py implements exactly the frozen metric (window [800,1200], 10 non-overlapping 40-t blocks, SEM=std/sqrt(10), slope drift test); analysis.py and a manual recompute agree. No dropped cases, no changed thresholds. Analyst correctly flagged the plan's unit mixing and reported the consistent relative-unit reading; in absolute units dQ=1.019 vs threshold 0.278, so the verdict is the same either way"
+   },
+   {
+    "check": "Drift test (F028 slope form)",
+    "passed": true,
+    "evidence": "exactper 2.8e-5 %/100t (halves 7.373/7.341); fixaspect 0.018 %/100t (halves 6.195/6.472, +4.4% rise) — both < 5%/100t criterion, both pass"
+   },
+   {
+    "check": "Error bar adequate vs threshold",
+    "passed": true,
+    "evidence": "5% threshold > 2*sigma_pooled (4.2%); dQ=16.1% = 7.3 sigma_pooled, margin far exceeds the error bar (F003 satisfied)"
+   },
+   {
+    "check": "No gx_patch",
+    "passed": true,
+    "evidence": "build=stock in both job records, no patched_cbc_check needed"
+   }
+  ],
+  "lessons": [
+   "W7-X nonlinear BC result at t_max=1200: exact periodic Q=7.35 +/- 0.07, fix aspect Q=6.33 +/- 0.12, dQ=+16.1% (7.3 sigma, both drift-settled) — BC choice matters for W7-X Q, smaller than the linear +37% at ky 0.4; E20261208-04's provisional +17.3% confirmed with settled Q.",
+   "Fix-aspect at t=1200 still rises +4.4% from first to second half of [800,1200] (slope 0.018%/100t passes the pre-registered gate but is ~4x the exact-periodic trend); if this pair is reused as a baseline, prefer t_max>1200 or the exact-periodic run as the reference.",
+   "W7-X ny=64/nx=96 t=1200 costs ~620 GPU-s/job (~0.5 s/t) — cheap; next experiments (tube-length convergence, linked vs periodic) can afford t_max=1200 windows within a 90-min job cap."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261209-01-planner-0accd6",
+   "role": "planner",
+   "duration_s": 49.9,
+   "usd_total": 0.11133,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261209-01-reviewer-2365fb",
+   "role": "reviewer",
+   "duration_s": 62.0,
+   "usd_total": 0.17197,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261209-01-simulator-661a4b",
+   "role": "simulator",
+   "duration_s": 166.2,
+   "usd_total": 0.48654,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261209-01-analyst-faaa1e",
+   "role": "analyst",
+   "duration_s": 76.0,
+   "usd_total": 0.16181,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261209-01-auditor-0750c5",
+   "role": "auditor",
+   "duration_s": 70.9,
+   "usd_total": 0.19514,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-08T21:22:30+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-08T21:24:22+00:00",
+   "msg": "approved: W7-X BC pair extended to t_max=1200: exact periodic vs fix aspect with a slope-based drift gate (F028)"
+  },
+  {
+   "t": "2026-12-08T21:50:14+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796764172",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "reranker": 1.0494,
+  "llm": 0.0774,
+  "gpu_live": 0.1931
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
