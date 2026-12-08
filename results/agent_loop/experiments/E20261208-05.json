@@ -1,0 +1,372 @@
+{
+ "id": "E20261208-05",
+ "date_jst": "2026-12-08",
+ "loop": 5,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-07T22:48:18+00:00",
+ "plans": [
+  {
+   "title": "NT step 3d (re-queue, F019): saturated nonlinear Q_i at shat=0.8, tri=0 vs tri=-0.4, t_max=2000, unchanged",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri and tripri=2*tri; everything else in cyclone_miller_adiabatic_electrons.in fixed, including resolution, nperiod=1, boundary=linked; adiabatic electrons), the +26.5% [600,800] upward drift of the shat=0.8 tri=-0.4 run (E20261207-06/E20261207-05) vanishes by t=1600, so both runs are saturated on [1600,2000] and R = Q_i(tri=-0.4)/Q_i(tri=0) <= 0.90 with non-overlapping 2-sigma error bars. The previous instance of this plan (E20261207-07) produced no data: both jobs were killed by the daily teardown (F019).",
+   "motivation": "F019 explicitly requests re-queueing the E20261207-07 plan and frozen rule unchanged as the first NT experiment of the day: same 2 jobs, t_max=2000, window [1600,2000], 5x80-t blocks. The shat=0.8 nonlinear point is the anchor of the NT flux result (R~0.82-0.84 in two earlier attempts) but is ungradable because the tri=-0.4 flux is not saturated. No new shat point is planned until this is graded, per F019.",
+   "preregistered": {
+    "metric": "Q_i = time average of /Diagnostics/HeatFlux_st[:,0] over t=[1600,2000]; error bar = 2*SEM of the 5 non-overlapping 80-time-unit blocks; saturation gate = |percent change of block means between first and last block| <= 10%; R = Q_i(tri=-0.4)/Q_i(tri=0)",
+    "success_rule": "BOTH runs pass the saturation gate (|block5-block1|/mean <= 10%) AND R <= 0.90 AND the 2-sigma error bars of the two Q_i do not overlap",
+    "fail_rule": "If either run fails the saturation gate on [1600,2000] or the error bars overlap or R > 0.90, the hypothesis is not supported; record the residual block trend to set the next t_max.",
+    "cases": "2 nonlinear jobs: nl_shat0.8_tri0_t2000 and nl_shat0.8_tri-0.4_t2000; base input /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in with shat=0.8, tri=0/tri=-0.4 (tripri=-0.8), t_max=2000; only tri/tripri differ between the pair",
+    "error_bar": "2*SEM over 5 non-overlapping 80-t blocks (block-to-block scatter); same estimator as E20261206-08/E20261207-06"
+   },
+   "runs": [
+    {
+     "name": "nl_shat0.8_tri0_t2000",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8, tri=0, tripri=0, t_max=2000; all other keys untouched",
+     "est_gpu_min": 45
+    },
+    {
+     "name": "nl_shat0.8_tri-0.4_t2000",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8, tri=-0.4, tripri=-0.8, t_max=2000; all other keys untouched",
+     "est_gpu_min": 45
+    }
+   ],
+   "est_gpu_min_total": 90,
+   "code_change": null,
+   "addresses_feedback": [
+    "F019",
+    "F002",
+    "F008"
+   ],
+   "budget_arithmetic": "Measured: t800 Cyclone-miller nonlinear run = 838 GPU-s at shat=1.2 tri=0 (E20261207-06), i.e. ~1.05 GPU-s per time unit -> t=2000 ≈ 2100 s ≈ 35 GPU-min/job; x1.3 margin = 45 GPU-min/job; 2 jobs = 90 GPU-min total, under the 120 GPU-min experiment cap; equal t_max and identical resolution for both compared runs."
+  },
+  {
+   "title": "NT step 3d-alt (F019): same shat=0.8 tri=0 vs tri=-0.4 pair but t_max=1200 with a two-stage saturation rule",
+   "hypothesis": "Same hypothesis as the re-queued E20261207-07 plan (tri=-0.4 drift saturates; R <= 0.90 with non-overlapping 2-sigma bars), but the drift observed on [600,800] (+26.5%, blocks 5.98->7.61 in E20261207-06) has a saturating envelope, so a t=[800,1200] window already gives |block trend| <= 10% for both runs, halving GPU cost. Runs tri=0 for the full t_max=2000 (cheap insurance for the primary [1600,2000] comparison) and tri=-0.4 only to t_max=1200.",
+   "motivation": "F019 requires the shat=0.8 nonlinear point to be completed before any new shear point; this alternative keeps the same two cases and frozen block estimator but trades window length for budget: if the tri=-0.4 drift saturates by t=800 (plausible: the +26.5% drift came after the linear phase), t=1200 suffices; if not, the experiment fails its gate and the full t=2000 plan is re-run with evidence on how long the drift actually lasts. This is a deliberate cost/risk tradeoff alternative for the reviewer to weigh against plan 1 (~90 vs ~72 GPU-min).",
+   "preregistered": {
+    "metric": "Q_i = mean of /Diagnostics/HeatFlux_st[:,0] on the registered window; error bar = 2*SEM of 5 non-overlapping 80-t blocks in that window; saturation gate = |first-block minus last-block| / mean <= 10%; R = Q_i(tri=-0.4)/Q_i(tri=0) with tri=0 evaluated on the SAME window [800,1200] (secondary window [1600,2000] reported for tri=0 only)",
+    "success_rule": "BOTH runs pass the saturation gate on [800,1200] AND R <= 0.90 AND 2-sigma error bars do not overlap",
+    "fail_rule": "If the tri=-0.4 run fails the saturation gate on [800,1200], hypothesis not supported and the tri=-0.4 case must be re-run to t_max=2000 before any R claim; if the gate passes but R > 0.90 or bars overlap, report the null result.",
+    "cases": "2 nonlinear jobs from cyclone_miller_adiabatic_electrons.in: tri=0 (shat=0.8, t_max=2000) and tri=-0.4/tripri=-0.8 (shat=0.8, t_max=1200); only tri/tripri/t_max differ",
+    "error_bar": "2*SEM over 5 non-overlapping 80-t blocks within [800,1200]"
+   },
+   "runs": [
+    {
+     "name": "nl_shat0.8_tri0_t2000",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8, tri=0, tripri=0, t_max=2000",
+     "est_gpu_min": 45
+    },
+    {
+     "name": "nl_shat0.8_tri-0.4_t1200",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8, tri=-0.4, tripri=-0.8, t_max=1200",
+     "est_gpu_min": 27
+    }
+   ],
+   "est_gpu_min_total": 72,
+   "code_change": null,
+   "addresses_feedback": [
+    "F019",
+    "F002",
+    "F008"
+   ],
+   "budget_arithmetic": "Measured ~1.05 GPU-s per time unit (t800 = 838 GPU-s, E20261207-06): t2000 ≈ 2100 s ≈ 35 GPU-min x1.3 = 45; t1200 ≈ 1260 s ≈ 21 GPU-min x1.3 = 27; total 72 GPU-min < 120 cap; windows used for grading are identical ([800,1200]) for both runs."
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The closest prior work (Duff et al. 2022 Phys. Plasmas, doi:10.1063/5.0065585, adiabatic-electron ITG vs triangularity; Merlo et al. 2023 Phys. Plasmas, doi:10.1063/5.0167292; Singh et al. 2024 Nucl. Fusion, doi:10.1088/1741-4326/ad6b36) studies the same physics question but for different equilibria and codes. This plan is a completion of the loop's own shat=0.8 anchor point (R~0.82 in two previous attempts, ungradable due to a +26.5% [600,800] drift), i.e. a GX replication/extension at one specific (delta, shat) point — not already answered in the literature found. Note the literature is genuinely divided (Merlo 2023 finds triangularity increases transport at lower shear regardless of sign), which makes a saturated R value at shat=0.8 informative rather than a pure replication.",
+  "feasibility": "Feasible in GX with no code change: benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in exists, shat/tri/tripri/t_max are documented input keys (docs/Inputs.rst), and the metric is computable from /Diagnostics/HeatFlux_st[:,0] per notes/agents/feedback/004. The frozen rule (t=[1600,2000], 5x80-t blocks, 2*SEM, 10% saturation gate) is fully gradeable without judgment. Budget arithmetic checks out: measured ~1.05 GPU-s per time unit (t800 = 838 GPU-s, E20261207-06) -> t2000 = 2100 s = 35 min x1.3 = 45 min/job, 90 min total < 120 cap, each job < 90 min. Equal t_max and identical resolution for both compared runs (F002). The only residual risk, flagged in F019, is that tri=-0.4 may use a smaller dt and cost more than the shat=1.2 tri=0 measurement; the 1.3x margin covers a ~30% dt reduction, and the 90-min-per-job cap is respected even then. Simulator should monitor the tri=-0.4 job's early s/step to confirm.",
+  "closest_prior_work": [
+   {
+    "title": "On the effect of negative triangularity on ion temperature gradient turbulence in tokamaks",
+    "url": "https://doi.org/10.1063/5.0167292",
+    "relation": "Merlo et al. 2023, Phys. Plasmas: linear+nonlinear electrostatic ITG vs triangularity (GENE); the published trend the NT fidelity ladder is testing, but for a different equilibrium — no GX shat=0.8 adiabatic-electron saturated Q_i point exists in the literature."
+   },
+   {
+    "title": "Effect of triangularity on ion-temperature-gradient-driven turbulence",
+    "url": "https://doi.org/10.1063/5.0065585",
+    "relation": "Duff et al. 2022, Phys. Plasmas: adiabatic-electron ITG vs triangularity across delta range; closest adiabatic-electron prior work; again a different geometry, and the specific question (saturated nonlinear Q_i at shat=0.8, tri=0 vs -0.4) is not answered there."
+   },
+   {
+    "title": "Magnetic shaping effects on turbulence in ADITYA-U tokamak",
+    "url": "https://doi.org/10.1088/1741-4326/ad6b36",
+    "relation": "Singh et al. 2024, Nucl. Fusion: nonlinear gyrokinetic shaping (elongation/triangularity) study with adiabatic-electron-relevant setup; related trend reference, does not cover this GX parameter point."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 follows F019 verbatim: re-queue the E20261207-07 plan and its FROZEN rule unchanged (same 2 jobs, t_max=2000, window [1600,2000], 5x80-t blocks). Plan 2 violates that instruction: it re-registers a new window [800,1200] chosen post hoc around the observed drift — exactly what F003 (verdict is inconclusive when the margin is inside the error bar; no window changes after seeing data) forbids — and it compares runs with different t_max (2000 vs 1200), which F002 explicitly lists as a reviewer rejection reason even though the grading window is nominally shared. Plan 2's cost saving (~18 GPU-min) is small relative to the risk of an ungradable tri=-0.4 run if the drift persists past t=1200, which would force a third, more expensive re-run; the drift was +26.5% over [600,800] and its saturation time is unknown. Plan 1's longer window also gives a strictly stronger saturation gate on the primary comparison. No code change in either plan; no confounders beyond the validated E20261206-05 delta rule (only tri/tripri differ).",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "NT step 3d (re-queue, F019): saturated nonlinear Q_i at shat=0.8, tri=0 vs tri=-0.4, t_max=2000, unchanged",
+  "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri and tripri=2*tri; everything else in cyclone_miller_adiabatic_electrons.in fixed, including resolution, nperiod=1, boundary=linked; adiabatic electrons), the +26.5% [600,800] upward drift of the shat=0.8 tri=-0.4 run (E20261207-06/E20261207-05) vanishes by t=1600, so both runs are saturated on [1600,2000] and R = Q_i(tri=-0.4)/Q_i(tri=0) <= 0.90 with non-overlapping 2-sigma error bars. The previous instance of this plan (E20261207-07) produced no data: both jobs were killed by the daily teardown (F019).",
+  "motivation": "F019 explicitly requests re-queueing the E20261207-07 plan and frozen rule unchanged as the first NT experiment of the day: same 2 jobs, t_max=2000, window [1600,2000], 5x80-t blocks. The shat=0.8 nonlinear point is the anchor of the NT flux result (R~0.82-0.84 in two earlier attempts) but is ungradable because the tri=-0.4 flux is not saturated. No new shat point is planned until this is graded, per F019.",
+  "preregistered": {
+   "metric": "Q_i = time average of /Diagnostics/HeatFlux_st[:,0] over t=[1600,2000]; error bar = 2*SEM of the 5 non-overlapping 80-time-unit blocks; saturation gate = |percent change of block means between first and last block| <= 10%; R = Q_i(tri=-0.4)/Q_i(tri=0)",
+   "success_rule": "BOTH runs pass the saturation gate (|block5-block1|/mean <= 10%) AND R <= 0.90 AND the 2-sigma error bars of the two Q_i do not overlap",
+   "fail_rule": "If either run fails the saturation gate on [1600,2000] or the error bars overlap or R > 0.90, the hypothesis is not supported; record the residual block trend to set the next t_max.",
+   "cases": "2 nonlinear jobs: nl_shat0.8_tri0_t2000 and nl_shat0.8_tri-0.4_t2000; base input /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in with shat=0.8, tri=0/tri=-0.4 (tripri=-0.8), t_max=2000; only tri/tripri differ between the pair",
+   "error_bar": "2*SEM over 5 non-overlapping 80-t blocks (block-to-block scatter); same estimator as E20261206-08/E20261207-06"
+  },
+  "runs": [
+   {
+    "name": "nl_shat0.8_tri0_t2000",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=0.8, tri=0, tripri=0, t_max=2000; all other keys untouched",
+    "est_gpu_min": 45
+   },
+   {
+    "name": "nl_shat0.8_tri-0.4_t2000",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=0.8, tri=-0.4, tripri=-0.8, t_max=2000; all other keys untouched",
+    "est_gpu_min": 45
+   }
+  ],
+  "est_gpu_min_total": 90,
+  "code_change": null,
+  "addresses_feedback": [
+   "F019",
+   "F002",
+   "F008"
+  ],
+  "budget_arithmetic": "Measured: t800 Cyclone-miller nonlinear run = 838 GPU-s at shat=1.2 tri=0 (E20261207-06), i.e. ~1.05 GPU-s per time unit -> t=2000 ≈ 2100 s ≈ 35 GPU-min/job; x1.3 margin = 45 GPU-min/job; 2 jobs = 90 GPU-min total, under the 120 GPU-min experiment cap; equal t_max and identical resolution for both compared runs."
+ },
+ "preregistered": {
+  "metric": "Q_i = time average of /Diagnostics/HeatFlux_st[:,0] over t=[1600,2000]; error bar = 2*SEM of the 5 non-overlapping 80-time-unit blocks; saturation gate = |percent change of block means between first and last block| <= 10%; R = Q_i(tri=-0.4)/Q_i(tri=0)",
+  "success_rule": "BOTH runs pass the saturation gate (|block5-block1|/mean <= 10%) AND R <= 0.90 AND the 2-sigma error bars of the two Q_i do not overlap",
+  "fail_rule": "If either run fails the saturation gate on [1600,2000] or the error bars overlap or R > 0.90, the hypothesis is not supported; record the residual block trend to set the next t_max.",
+  "cases": "2 nonlinear jobs: nl_shat0.8_tri0_t2000 and nl_shat0.8_tri-0.4_t2000; base input /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in with shat=0.8, tri=0/tri=-0.4 (tripri=-0.8), t_max=2000; only tri/tripri differ between the pair",
+  "error_bar": "2*SEM over 5 non-overlapping 80-t blocks (block-to-block scatter); same estimator as E20261206-08/E20261207-06"
+ },
+ "jobs": [
+  {
+   "job": "nl_shat0.8_tri0_t2000",
+   "est_min": 45.0,
+   "dir": "/workspace/agent_runs/E20261208-05/nl_shat0.8_tri0_t2000",
+   "submitted": "2026-12-07T22:49:07+00:00",
+   "by_run": "E20261208-05-simulator-0ecd69",
+   "reserved_usd": 0.3083,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 2055
+  },
+  {
+   "job": "nl_shat0.8_tri-0.4_t2000",
+   "est_min": 45.0,
+   "dir": "/workspace/agent_runs/E20261208-05/nl_shat0.8_tri-0.4_t2000",
+   "submitted": "2026-12-07T22:49:19+00:00",
+   "by_run": "E20261208-05-simulator-0ecd69",
+   "reserved_usd": 0.3083,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 2344
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261208-05",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 4399,
+  "jobs": [
+   {
+    "job": "nl_shat0.8_tri-0.4_t2000",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 2344,
+    "n_times": 885,
+    "t_end": 2000.011587854784,
+    "nonlinear": {
+     "Q_mean_2nd_half": 5.974713325500488,
+     "Q_sigma_block": 0.1955898411326353,
+     "Q_3rd_quarter": 5.882599353790283,
+     "Q_4th_quarter": 6.066413402557373,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "nl_shat0.8_tri0_t2000",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 2055,
+    "n_times": 777,
+    "t_end": 2000.025336127916,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.661952495574951,
+     "Q_sigma_block": 0.18775497412863862,
+     "Q_3rd_quarter": 6.959315776824951,
+     "Q_4th_quarter": 6.366115093231201,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261208-05 (NT step 3d, re-queued after F019): both t=2000 jobs completed OK (4399 GPU-s total, well under estimates). Metric computed per the frozen rule: Q_i = mean of Diagnostics/HeatFlux_st[:,0] on t=[1600,2000] (5 x 80-t non-overlapping blocks; note the netCDF time variable is Grids/time, not /Diagnostics/t — script /workspace/agent_runs/E20261208-05/analysis.py).\n\nResults:\n- nl_shat0.8_tri0_t2000: Q_i = 6.347 +/- 0.419 (2*SEM); block means [6.176, 6.364, 5.934, 6.123, 7.138]; block1->block5 change = +15.2% -> FAILS the 10% saturation gate (last block 7.14 is an outlier burst).\n- nl_shat0.8_tri-0.4_t2000: Q_i = 6.186 +/- 0.538 (2*SEM); block means [6.093, 6.883, 6.550, 5.282, 6.150]; block1->block5 change = +0.9% -> PASSES saturation (but blocks are noisy, std~0.60, so SEM is large).\n- R = Q_i(tri=-0.4)/Q_i(tri=0) = 0.975, 2-sigma error bar on R = 0.106; error bars of the two Q_i overlap strongly.\n\nVerdict inputs (for auditor, per frozen rule): tri=0 run fails the pre-registered saturation gate (15.2% > 10%), R = 0.975 > 0.90, and the 2-sigma error bars overlap -> fail_rule: hypothesis NOT supported. Per F003, since |R - 0.90| = 0.075 is well inside the error bar (0.106), this is at best inconclusive on R itself, but the saturation-gate failure of the tri=0 run is unambiguous, so the clean statement is: not gradeable/supported at t_max=2000 with the pre-registered rule.\n\nResidual block trend for setting next t_max: the previous +26.5% upward drift of tri=-0.4 on [600,800] did vanish (now +0.9% block1->block5), but the tri=0 run shows a late burst (block 5 = 7.14 vs mean 6.35). The dominant problem is no longer drift but block-to-block statistical scatter (2*SEM ~ 7-9% of Q_i), comparable to the effect size R~0.8-0.97. Recommendation for planner: either extend t_max for tighter statistics at same cost per unit time, or pre-register a longer averaging window / more blocks; the flux difference at shat=0.8 between tri=0 and tri=-0.4 is within noise in GX with this rule (unlike earlier R~0.82-0.84 readings on shorter windows).\n\nSuspicious jobs: none; both ok, finite, no log errors, t_end=2000.0.",
+  "numbers": {
+   "nl_shat0.8_tri0_t2000": {
+    "Q_i": 6.347,
+    "err_2sigma": 0.419,
+    "blocks_t1600_2000": [
+     6.176,
+     6.364,
+     5.934,
+     6.123,
+     7.138
+    ],
+    "pct_change_block1_to_block5": 15.17,
+    "saturation_gate_10pct": "FAIL",
+    "n_samples": 155,
+    "computed": "mean of Diagnostics/HeatFlux_st[:,0] for t in [1600,2000]; blocks = 5 non-overlapping 80-t means; err = 2*SEM over blocks; script agent_runs/E20261208-05/analysis.py"
+   },
+   "nl_shat0.8_tri-0.4_t2000": {
+    "Q_i": 6.186,
+    "err_2sigma": 0.538,
+    "blocks_t1600_2000": [
+     6.093,
+     6.883,
+     6.55,
+     5.282,
+     6.15
+    ],
+    "pct_change_block1_to_block5": 0.92,
+    "saturation_gate_10pct": "PASS",
+    "n_samples": 177,
+    "computed": "same estimator as tri=0"
+   },
+   "R": 0.9746,
+   "R_err_2sigma": 0.1064,
+   "errbars_overlap": true,
+   "verdict_inputs": "tri=0 fails saturation gate; R>0.90; error bars overlap -> fail_rule"
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "Both t=2000 jobs ran OK (4399 GPU-s, inputs verified: only tri/tripri differ, t_max=2000, nperiod=1, linked). Analyst's numbers reproduced exactly with the pre-registered estimator (HeatFlux_st[:,0] on [1600,2000], 5x80-t blocks, 2*SEM). Frozen rule outcome: tri=-0.4 passes the 10% saturation gate (+0.9% block1->block5, confirming the previous +26.5% [600,800] drift vanished), but the tri=0 run FAILS the gate (+15.2%, late burst block5=7.14 vs mean 6.35); R=0.975 > 0.90 and the 2-sigma error bars overlap strongly. Per the frozen fail_rule the hypothesis is not supported at t_max=2000; per F003 the R margin (|0.975-0.90|=0.075) is inside the error bar (0.106), so this cannot be called refuted either — the shat=0.8 NT flux effect is not resolvable from noise with 400-t averaging. The dominant limitation is now block-to-block scatter (2*SEM ~ 7-9% of Q), not drift. No dropped cases, no changed thresholds, no post-hoc metric. No gx_patch.",
+  "checks": [
+   {
+    "check": "Jobs needed by rule passed verifier",
+    "passed": true,
+    "evidence": "Verifier: n_ok=2/2, exit_code=0, finite, no log errors, t_end=2000.0 both; GPU 2055+2344=4399 s < 90 GPU-min/job and 120 GPU-min/experiment cap"
+   },
+   {
+    "check": "Inputs match pre-registered cases",
+    "passed": true,
+    "evidence": "diff of job.in pairs shows only tri (0 vs -0.4) and tripri (0 vs -0.8) differ; both have shat=0.8, t_max=2000, nperiod=1, boundary=linked"
+   },
+   {
+    "check": "Metric computed as pre-registered; analyst numbers consistent with raw data",
+    "passed": true,
+    "evidence": "Reran agent_runs/E20261208-05/analysis.py: tri=0 Q_i=6.347+/-0.419, blocks [6.176,6.364,5.934,6.123,7.138], gate +15.17% FAIL; tri=-0.4 Q_i=6.186+/-0.538, gate +0.92% PASS; R=0.9746+/-0.1064, bars overlap — identical to analyst result"
+   },
+   {
+    "check": "Saturation gate passed by both runs (pre-registered success rule)",
+    "passed": false,
+    "evidence": "tri=0 run: |block5-block1|/mean = 15.2% > 10% (late burst to 7.14); rule requires BOTH runs to pass"
+   },
+   {
+    "check": "R <= 0.90 with non-overlapping 2-sigma bars",
+    "passed": false,
+    "evidence": "R = 0.975 > 0.90; error bars overlap (tri=-0.4 upper 6.724 > tri=0 lower 5.928)"
+   },
+   {
+    "check": "Verdict honesty per F003",
+    "passed": true,
+    "evidence": "R margin vs threshold (0.075) is inside the 2-sigma error bar (0.106), so refuted/supported on R alone is not allowed; saturation-gate failure is unambiguous but is a run-quality failure, not evidence against the physics"
+   }
+  ],
+  "lessons": [
+   "At shat=0.8 the tri=0 vs tri=-0.4 nonlinear flux difference is inside the statistical noise in GX with adiabatic electrons: 400-t averaging gives 2*SEM ~ 7-9% of Q_i, while the effect (if any) is <~10%. Do not re-run t=2000 expecting a gradeable R; either extend t_max (>=4000) for tighter statistics or move the NT flux comparison to a shat where the linear pre-scan showed a bigger delta effect.",
+   "The late-time tri=0 burst (block5=7.14 vs 6.35 mean, +15% gate failure) shows the 10% block1->block5 gate on a single pair of 80-t blocks is fragile for bursts; a future plan could pre-register a gate based on all-block slope or longer blocks, but only before running.",
+   "Cost measured: t=2000 nonlinear Cyclone-miller at shat=0.8 = 2055-2344 GPU-s (~1.05-1.17 GPU-s per time unit), confirming earlier estimate; t=4000 x2 jobs ≈ 90-100 GPU-min, still under the 120 GPU-min cap only for one pair."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261208-05-planner-7ab411",
+   "role": "planner",
+   "duration_s": 16.4,
+   "usd_total": 0.01335,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-05-reviewer-24ce8f",
+   "role": "reviewer",
+   "duration_s": 14.0,
+   "usd_total": 0.01796,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-05-simulator-0ecd69",
+   "role": "simulator",
+   "duration_s": 32.1,
+   "usd_total": 0.00917,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-05-analyst-71998e",
+   "role": "analyst",
+   "duration_s": 49.7,
+   "usd_total": 0.01414,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261208-05-auditor-784956",
+   "role": "auditor",
+   "duration_s": 24.4,
+   "usd_total": 0.00989,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-07T22:48:18+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-07T22:48:48+00:00",
+   "msg": "approved: NT step 3d (re-queue, F019): saturated nonlinear Q_i at shat=0.8, tri=0 vs tri=-0.4, t_max=2000, unchanged"
+  },
+  {
+   "t": "2026-12-08T00:04:19+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.20555555555555555,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796678281",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu": 0.016,
+  "llm": 0.5179,
+  "gpu_uncounted": 0.1879,
+  "web": 0.005,
+  "gpu_live": 0.6118
+ },
+ "outcome": "NO CLEAR RESULT (inconclusive)"
+}
