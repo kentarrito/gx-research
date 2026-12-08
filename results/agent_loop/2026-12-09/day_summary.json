@@ -1,0 +1,50 @@
+{
+ "date_jst": "2026-12-09",
+ "cap_usd": 5.0,
+ "spent_usd": 4.2867,
+ "reserved_usd": 0,
+ "by_kind": {
+  "reranker": 3.7682,
+  "llm": 0.2644,
+  "gpu": 0.2541,
+  "gpu_uncounted": 0.2308
+ },
+ "stop_reason": "budget: 0.43 USD left < 0.6",
+ "infra_errors": [],
+ "problems": {
+  "bc": {
+   "loops": 1,
+   "usd": 2.5123,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "problem budget: no budget for the next agent"
+  },
+  "nt": {
+   "loops": 1,
+   "usd": 1.6881,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "day stopped: budget: 0.43 USD left < 0.6"
+  }
+ },
+ "experiments": [
+  {
+   "id": "E20261209-01",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "W7-X BC pair extended to t_max=1200: exact periodic vs fix aspect with a slope-based drift gate (F028)"
+  },
+  {
+   "id": "E20261209-03",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO RUN (simulator queued no GX job)",
+   "title": "NT step 3f-final (F027): grade the already-collected shat=1.2 tri=-0.4 t2200 fresh run against the frozen PT baseline \u2014 zero-GPU analysis"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.2308,
+ "finished_at": "2026-12-08T22:05:59+00:00"
+}
