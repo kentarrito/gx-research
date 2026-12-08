@@ -1,0 +1,236 @@
+{
+ "id": "E20261209-03",
+ "date_jst": "2026-12-09",
+ "loop": 3,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-08T21:56:52+00:00",
+ "plans": [
+  {
+   "title": "NT step 3f-final (F027): grade the already-collected shat=1.2 tri=-0.4 t2200 fresh run against the frozen PT baseline — zero-GPU analysis",
+   "est_gpu_min_total": 1,
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri/tripri changed, everything else in cyclone_miller_adiabatic_electrons.in fixed; adiabatic electrons), negative triangularity reduces the saturated nonlinear ITG ion heat flux at shat=1.2, the shear where the linear benefit is largest (linear B=43%, E20261206-06): R = Q_i(tri=-0.4)/Q_i(tri=0) <= 0.90 on t=[1600,2000] with non-overlapping 2-sigma error bars, vs the frozen PT value Q_i(shat=1.2,tri=0)=5.0443+/-0.145 from E20261208-06.",
+   "motivation": "F027 establishes that the E20261208-07 job nl_shat1.2_tri-0.4_t2200_fresh was RUNNING, not killed, and reached t=2000 at ~01:27 UTC 2026-12-08. If its netCDF is complete on the instance, this experiment needs NO new GPU time — only verification (done file, t_final, run.log) and the frozen analysis.py (/workspace/agent_runs/E20261208-07/analysis.py). Strictly cheaper than the F027-requested rerun and never duplicates a running/finished job. The shat=1.2 R value is the key NT-vs-shear nonlinear datapoint, directly comparable to Merlo 2023 (GENE: NT reduces fluxes at shat>1) and Singh 2024 (Nucl. Fusion, adiabatic-electron Miller GENE).",
+   "preregistered": {
+    "metric": "Q_i(NT) = mean(/Diagnostics/HeatFlux_st[:,0]) over t=[1600,2000] from nl_shat1.2_tri-0.4_t2200_fresh job.out.nc; 5 non-overlapping 80-t blocks; err = 2*SEM (ddof=1) of block means; pair-saturation gate |mean(b1,b2)-mean(b4,b5)|/Q_i <= 0.15; R = Q_i(NT)/5.0443 (frozen E20261208-06 PT value)",
+    "success_rule": "t_final >= 2000.0 with verifier pass, saturation gate <= 0.15, R <= 0.90, AND the 2-sigma error bars of Q_i(NT) and 5.0443+/-0.145 do not overlap",
+    "fail_rule": "If R > 0.90 or error bars overlap -> NT nonlinear benefit NOT confirmed at shat=1.2 (report R with error bar). If t_final < 2000 or netCDF missing/corrupt -> inconclusive-by-timing and the rerun plan (Plan B) is executed instead; no post-hoc window substitution (F003).",
+    "cases": "1 analysis case: nl_shat1.2_tri-0.4_t2200_fresh from E20261208-07 (input already on instance, only tri=-0.4/tripri=-0.8 differ from the PT baseline).",
+    "error_bar": "2*SEM of 5 non-overlapping 80-t block means of HeatFlux_st[:,0] (ddof=1), same registered convention as E20261208-06."
+   },
+   "runs": [
+    {
+     "name": "nl_shat1.2_tri-0.4_t2200_fresh",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "none — job already ran in E20261208-07 (tri=-0.4, tripri=-0.8, shat=1.2, t_max=2200). This experiment only verifies the done file/t_final/run.log, re-runs the verifier if its earlier output was lost to an SSH drop, and applies the frozen estimator. est_gpu_min 1 = verification/analysis only; no new GX run.",
+     "est_gpu_min": 1
+    }
+   ],
+   "addresses_feedback": [
+    "F027",
+    "F002",
+    "F008"
+   ]
+  },
+  {
+   "title": "NT step 3f fallback (F027): single fresh shat=1.2 tri=-0.4 t_max=2000 nonlinear rerun run alone, graded against the frozen PT baseline",
+   "est_gpu_min_total": 55,
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri/tripri changed, everything else in cyclone_miller_adiabatic_electrons.in fixed; adiabatic electrons), negative triangularity reduces the saturated nonlinear ITG ion heat flux at shat=1.2: R = Q_i(tri=-0.4)/Q_i(tri=0) <= 0.90 on t=[1600,2000] with non-overlapping 2-sigma error bars, vs the frozen PT value Q_i(shat=1.2,tri=0)=5.0443+/-0.145 from E20261208-06.",
+   "motivation": "Fallback if Plan A's zero-GPU grading is impossible because the E20261208-07 netCDF (nl_shat1.2_tri-0.4_t2200_fresh) is missing, incomplete (t_final<2000) or corrupt when the simulator checks it on the instance (F027 asks for this data point; a rerun must be run ALONE per E20261208-06/E20261208-07 lessons about back-to-back jobs being killed with the instance). The shat=1.2 R value is the key NT-vs-shear nonlinear datapoint (Merlo 2023: NT reduces fluxes at shat>1; Singh 2024). t_max=2000 (not 2200) matches the PT baseline window and the equal-t_max reviewer rule (F002); the [1600,2000] window is identical to Plan A's, so results are directly comparable.",
+   "preregistered": {
+    "metric": "Q_i(NT) = mean(/Diagnostics/HeatFlux_st[:,0]) over t=[1600,2000] from the fresh job's job.out.nc; 5 non-overlapping 80-t blocks; err = 2*SEM (ddof=1) of block means; pair-saturation gate |mean(b1,b2)-mean(b4,b5)|/Q_i <= 0.15; R = Q_i(NT)/5.0443 (frozen E20261208-06 PT value).",
+    "success_rule": "t_final >= 2000.0 with verifier pass, saturation gate <= 0.15, R <= 0.90, AND the 2-sigma error bars of Q_i(NT) and 5.0443+/-0.145 do not overlap.",
+    "fail_rule": "If R > 0.90 or error bars overlap -> NT nonlinear benefit NOT confirmed at shat=1.2 (report R with error bar). If t_final < 2000 or the verifier fails -> inconclusive-by-timing; no post-hoc window substitution (F003).",
+    "cases": "1 job: nl_shat1.2_tri-0.4_t2000_fresh = cyclone_miller_adiabatic_electrons.in with shat=1.2, tri=-0.4, tripri=-0.8, t_max=2000; everything else (resolution, nperiod=1, boundary=linked, gradients) identical to the E20261208-06 PT baseline input.",
+    "error_bar": "2*SEM of 5 non-overlapping 80-t block means of HeatFlux_st[:,0] (ddof=1), same registered convention as E20261208-06."
+   },
+   "runs": [
+    {
+     "name": "nl_shat1.2_tri-0.4_t2000_fresh",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat 0.8 -> 1.2, tri 0 -> -0.4, tripri 0 -> -0.8, t_max 400 -> 2000. Nothing else changed (delta-variation rule of E20261206-05). Run ALONE on the instance, only after confirming with nvidia-smi + gx_jobs that no other job is running or queued (F019/F024/F025/F027).",
+     "est_gpu_min": 55
+    }
+   ],
+   "addresses_feedback": [
+    "F027",
+    "F002",
+    "F019"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Not already answered in the literature for this setup. The closest published works are Duff et al. 2022 (Phys. Plasmas, doi:10.1063/5.0065585, adiabatic-electron ITG vs triangularity in axisymmetric geometry: NT lowers peak linear growth rates) and Merlo et al. 2023 (Phys. Plasmas, doi:10.1063/5.0167292, nonlinear GENE: triangularity increases transport for both signs, more for positive delta) plus Balestri et al. 2024 (PPCF, doi:10.1088/1361-6587/ad4d1d). None contains a GX (local Miller Cyclone input, adiabatic electrons) nonlinear Q_i(shat=1.2, tri=-0.4)/Q_i(tri=0) datapoint with the frozen estimator; the literature itself is split on the sign of the NT nonlinear effect, so this is a legitimate replication/datapoint. Note the plan's motivation cites Merlo 2023 as 'NT reduces fluxes at shat>1' — the abstract I found says the opposite direction for its case (transport increases with delta but more for positive); the analyst should compare against the actual published trend rather than the idea-file paraphrase.",
+  "feasibility": "Fully feasible. The job nl_shat1.2_tri-0.4_t2200_fresh already ran in E20261208-07; F027 confirms it was RUNNING (not killed) and reached t=2000 at ~01:27 UTC 2026-12-08, so only verification (done file, t_final from /Grids/time, run.log) plus the already-frozen /workspace/agent_runs/E20261208-07/analysis.py is needed — no GPU time. HeatFlux_st[:,0] exists (the nonlinear benchmark enables fluxes; gotcha 8) and the registry shows the identical estimator was applied successfully to the PT twin nl_shat1.2_tri0_t2000 (Qi=5.0443±0.145, sat gate 0.0061). Grading is fully mechanical: metric, window [1600,2000], 5x80-t blocks, 2*SEM ddof=1, pair gate <=0.15, R vs the frozen 5.0443±0.145 — no judgment calls; the fail_rule explicitly forbids post-hoc window substitution (F003) and specifies the inconclusive path (execute Plan B rerun) if the netCDF is missing/incomplete. Budget: ~0 GPU-min, well under the 1.75 USD left today. Pairwise: strictly better than Plan 2 (55 GPU-min) whenever the data exists; the registry record for E20261208-07 lists the job only as 'queued at analysis time', so the simulator must verify on the instance (done file AND run.log growth) before declaring success, exactly as F027 prescribes. If verification fails, Plan 2 is the correct fallback: its 55 GPU-min estimate is consistent with the measured 34.68 min for the PT t_max=2000 run at shat=1.2 (x1.3 ≈ 45 min, 55 is conservative), under the 90-min job cap, t_max=2000 matches the baseline (F002 equal-t_max rule), the changes list obeys the validated delta rule (only tri/tripri), and it is run ALONE per F019/F024/F025/F027. No code changes in either plan. No confounder: tri/tripri only, everything else fixed per the E20261206-05 rule.",
+  "closest_prior_work": [
+   {
+    "relation": "Closest adiabatic-electron triangularity study: linear+nonlinear ITG with adiabatic electrons vs delta; motivates the delta scan but does not contain the GX shat=1.2 tri=-0.4/tri=0 nonlinear R datapoint this experiment grades",
+    "title": "Effect of triangularity on ion-temperature-gradient-driven turbulence (Duff et al., Phys. Plasmas 2022)",
+    "url": "https://doi.org/10.1063/5.0065585"
+   },
+   {
+    "relation": "The nonlinear GENE triangularity benchmark the loop compares against; its result (transport increases with |delta| in its case) differs from the plan's hypothesis, so the GX datapoint is not already answered",
+    "title": "On the effect of negative triangularity on ion temperature gradient turbulence in tokamaks (Merlo et al., Phys. Plasmas 2023)",
+    "url": "https://doi.org/10.1063/5.0167292"
+   },
+   {
+    "relation": "Recent GENE NT study (aspect-ratio/shear dependence of NT benefit); confirms the NT-vs-shear question is active but does not answer it for this GX Cyclone Miller setup",
+    "title": "Physical insights from the aspect ratio dependence of turbulence in negative triangularity plasmas (Balestri et al., PPCF 2024)",
+    "url": "https://doi.org/10.1088/1361-6587/ad4d1d"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 costs ~zero GPU-minutes and grades data F027 confirms was collected (the job reached t=2000), while Plan 2 would spend ~55 GPU-min re-running the identical physics. F027's core point is to not duplicate jobs and to grade the existing shat=1.2 tri=-0.4 datapoint against the frozen PT value first. Plan 1 does exactly that with the same frozen, judgment-free rule; Plan 2 is correctly kept as the explicit fallback for the case where the netCDF is missing/corrupt, with a defensible measured-s/step-based estimate and an alone-on-instance execution policy.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "NT step 3f-final (F027): grade the already-collected shat=1.2 tri=-0.4 t2200 fresh run against the frozen PT baseline — zero-GPU analysis",
+  "est_gpu_min_total": 1,
+  "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri/tripri changed, everything else in cyclone_miller_adiabatic_electrons.in fixed; adiabatic electrons), negative triangularity reduces the saturated nonlinear ITG ion heat flux at shat=1.2, the shear where the linear benefit is largest (linear B=43%, E20261206-06): R = Q_i(tri=-0.4)/Q_i(tri=0) <= 0.90 on t=[1600,2000] with non-overlapping 2-sigma error bars, vs the frozen PT value Q_i(shat=1.2,tri=0)=5.0443+/-0.145 from E20261208-06.",
+  "motivation": "F027 establishes that the E20261208-07 job nl_shat1.2_tri-0.4_t2200_fresh was RUNNING, not killed, and reached t=2000 at ~01:27 UTC 2026-12-08. If its netCDF is complete on the instance, this experiment needs NO new GPU time — only verification (done file, t_final, run.log) and the frozen analysis.py (/workspace/agent_runs/E20261208-07/analysis.py). Strictly cheaper than the F027-requested rerun and never duplicates a running/finished job. The shat=1.2 R value is the key NT-vs-shear nonlinear datapoint, directly comparable to Merlo 2023 (GENE: NT reduces fluxes at shat>1) and Singh 2024 (Nucl. Fusion, adiabatic-electron Miller GENE).",
+  "preregistered": {
+   "metric": "Q_i(NT) = mean(/Diagnostics/HeatFlux_st[:,0]) over t=[1600,2000] from nl_shat1.2_tri-0.4_t2200_fresh job.out.nc; 5 non-overlapping 80-t blocks; err = 2*SEM (ddof=1) of block means; pair-saturation gate |mean(b1,b2)-mean(b4,b5)|/Q_i <= 0.15; R = Q_i(NT)/5.0443 (frozen E20261208-06 PT value)",
+   "success_rule": "t_final >= 2000.0 with verifier pass, saturation gate <= 0.15, R <= 0.90, AND the 2-sigma error bars of Q_i(NT) and 5.0443+/-0.145 do not overlap",
+   "fail_rule": "If R > 0.90 or error bars overlap -> NT nonlinear benefit NOT confirmed at shat=1.2 (report R with error bar). If t_final < 2000 or netCDF missing/corrupt -> inconclusive-by-timing and the rerun plan (Plan B) is executed instead; no post-hoc window substitution (F003).",
+   "cases": "1 analysis case: nl_shat1.2_tri-0.4_t2200_fresh from E20261208-07 (input already on instance, only tri=-0.4/tripri=-0.8 differ from the PT baseline).",
+   "error_bar": "2*SEM of 5 non-overlapping 80-t block means of HeatFlux_st[:,0] (ddof=1), same registered convention as E20261208-06."
+  },
+  "runs": [
+   {
+    "name": "nl_shat1.2_tri-0.4_t2200_fresh",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "none — job already ran in E20261208-07 (tri=-0.4, tripri=-0.8, shat=1.2, t_max=2200). This experiment only verifies the done file/t_final/run.log, re-runs the verifier if its earlier output was lost to an SSH drop, and applies the frozen estimator. est_gpu_min 1 = verification/analysis only; no new GX run.",
+    "est_gpu_min": 1
+   }
+  ],
+  "addresses_feedback": [
+   "F027",
+   "F002",
+   "F008"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i(NT) = mean(/Diagnostics/HeatFlux_st[:,0]) over t=[1600,2000] from nl_shat1.2_tri-0.4_t2200_fresh job.out.nc; 5 non-overlapping 80-t blocks; err = 2*SEM (ddof=1) of block means; pair-saturation gate |mean(b1,b2)-mean(b4,b5)|/Q_i <= 0.15; R = Q_i(NT)/5.0443 (frozen E20261208-06 PT value)",
+  "success_rule": "t_final >= 2000.0 with verifier pass, saturation gate <= 0.15, R <= 0.90, AND the 2-sigma error bars of Q_i(NT) and 5.0443+/-0.145 do not overlap",
+  "fail_rule": "If R > 0.90 or error bars overlap -> NT nonlinear benefit NOT confirmed at shat=1.2 (report R with error bar). If t_final < 2000 or netCDF missing/corrupt -> inconclusive-by-timing and the rerun plan (Plan B) is executed instead; no post-hoc window substitution (F003).",
+  "cases": "1 analysis case: nl_shat1.2_tri-0.4_t2200_fresh from E20261208-07 (input already on instance, only tri=-0.4/tripri=-0.8 differ from the PT baseline).",
+  "error_bar": "2*SEM of 5 non-overlapping 80-t block means of HeatFlux_st[:,0] (ddof=1), same registered convention as E20261208-06."
+ },
+ "jobs": [],
+ "verifier": null,
+ "results": {
+  "summary": "Zero-GPU analysis experiment E20261209-03 could NOT be executed as planned: the GPU instance was reset/replaced since the E20261208-07 run. The whole /workspace/agent_runs/ tree from 2026-12-08 is gone (only E20261209-01/02, a different w7x problem, exist now; gx_jobs for E20261209-03 reports 0 jobs, verifier output {\"jobs\": []}). A filesystem-wide find for *t2200*, *E20261208*, and any job.out.nc outside other experiments found no copy of nl_shat1.2_tri-0.4_t2200_fresh/job.out.nc. Therefore the pre-registered metric Q_i(NT) = mean(HeatFlux_st[:,0]) on t=[1600,2000] (5 x 80-t blocks, err=2*SEM ddof=1, saturation gate <=0.15, R = Q_i(NT)/5.0443 vs frozen PT 5.0443+/-0.145) could not be computed from any data. Per the frozen fail_rule (netCDF missing -> inconclusive-by-timing; no post-hoc window substitution per F003), the verdict input is: INCONCLUSIVE — data lost to instance reset, not a physics result. The F027 milestone (grade NT vs PT at shat=1.2) remains open; the job must be re-run (~35 GPU-min, measured 2088 GPU-s for the tri=0 twin; t_max=2200 version should be re-queued with the same input). I filed feedback (target E20261208-07) asking that finished job netCDFs be archived off the ephemeral instance (e.g. copied into results/ or the registry) so zero-GPU grading experiments cannot be voided by a reset.",
+  "numbers": {
+   "nl_shat1.2_tri-0.4_t2200_fresh": {
+    "Q_i_NT": null,
+    "err": null,
+    "saturation_gate": null,
+    "R": null,
+    "status": "data unavailable — netCDF lost to GPU-instance reset; filesystem-wide search found no copy",
+    "evidence": "/workspace/agent_runs/E20261208-07/ does not exist; only E20261209-01, E20261209-02, _system present; find / -name '*t2200*' and '*E20261208*' empty; gx_jobs n_jobs=0; verifier output {\"jobs\": []}",
+    "how": "would have been mean(/Diagnostics/HeatFlux_st[:,0]) over t=[1600,2000], 5 non-overlapping 80-t blocks, err=2*SEM(ddof=1), gate |mean(b1,b2)-mean(b4,b5)|/Q<=0.15, R=Q_i/5.0443"
+   }
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "E20261209-03 (zero-GPU grading of nl_shat1.2_tri-0.4_t2200_fresh vs frozen PT Q_i=5.0443+/-0.145) could not be executed: the GPU instance was reset after 2026-12-08 and /workspace/agent_runs/E20261208-07/ no longer exists. I independently confirmed on the current instance: agent_runs contains only E20261209-01/02 and _system; a filesystem-wide find for *t2200* and *E20261208* found no copy of the job.out.nc; verifier output is {\"jobs\": []}. No metric was computed from any data, so the pre-registered rule (R = Q_i(NT)/5.0443 <= 0.90 with 2-sigma non-overlap, saturation gate <= 0.15) could not be evaluated either way. Per the frozen fail_rule (netCDF missing -> inconclusive-by-timing, no post-hoc window substitution per F003), the verdict is inconclusive — a data-loss outcome, not a physics result. The F027 milestone (grade NT vs PT at shat=1.2) remains open; the t_max=2200 job must be re-run (~35 GPU-min) and its output archived immediately per F029.",
+  "checks": [
+   {
+    "check": "Jobs the rule needs passed the verifier",
+    "passed": false,
+    "evidence": "Verifier output is {\"jobs\": []}: no job record exists for nl_shat1.2_tri-0.4_t2200_fresh on the current instance; the E20261208-07 job dir is gone (confirmed by my own ls/find on the instance)."
+   },
+   {
+    "check": "Analyst numbers consistent with verifier output",
+    "passed": true,
+    "evidence": "Analyst reports all Q_i(NT), err, gate, R as null with 'data unavailable'; spot-check (ls /workspace/agent_runs, find for *t2200*/*E20261208*) confirms the netCDF is absent, so nulls are correct, not invented."
+   },
+   {
+    "check": "Metric computed as pre-registered",
+    "passed": true,
+    "evidence": "No metric was computed at all; the analyst did not substitute a window, drop a case, or change a threshold — it followed the frozen fail_rule (netCDF missing -> inconclusive-by-timing, F003 compliance)."
+   },
+   {
+    "check": "Error bar adequate / no post-hoc decision",
+    "passed": true,
+    "evidence": "Not applicable — no data; no post-hoc deciding point was introduced."
+   },
+   {
+    "check": "GX patched? diff matches code_change; patched_cbc_check passed",
+    "passed": true,
+    "evidence": "No gx_patch in the record; this was a zero-GPU analysis experiment, no code change involved."
+   }
+  ],
+  "lessons": [
+   "Never plan a zero-GPU grading experiment on an agent_runs netCDF without first verifying (ls) that the file still exists on the current instance — agent_runs is wiped on GPU-instance resets (E20261208-07 lost ~35 GPU-min of a finished t=2000 run).",
+   "When a job's output feeds a later analysis, fold the analysis into the same experiment or have the simulator copy the .out.nc + run.log to a persisted location (results/ or registry) immediately after completion.",
+   "F027 (grade NT vs PT at shat=1.2) is still open: re-queue the t_max=2200 tri=-0.4/tripri=-0.8 shat=1.2 job unchanged and grade with the same frozen rule vs Q_i(PT)=5.0443+/-0.145."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261209-03-planner-ab87e2",
+   "role": "planner",
+   "duration_s": 109.2,
+   "usd_total": 0.35463,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261209-03-reviewer-cb5932",
+   "role": "reviewer",
+   "duration_s": 73.2,
+   "usd_total": 0.24811,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261209-03-simulator-74d550",
+   "role": "simulator",
+   "duration_s": 172.9,
+   "usd_total": 0.5369,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261209-03-analyst-af49d4",
+   "role": "analyst",
+   "duration_s": 163.6,
+   "usd_total": 0.48978,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261209-03-auditor-5cbed6",
+   "role": "auditor",
+   "duration_s": 19.3,
+   "usd_total": 0.02378,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-08T21:56:52+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-08T21:59:54+00:00",
+   "msg": "approved: NT step 3f-final (F027): grade the already-collected shat=1.2 tri=-0.4 t2200 fresh run against the frozen PT baseline — zero-GPU analysis"
+  },
+  {
+   "t": "2026-12-08T22:02:47+00:00",
+   "msg": "simulator queued no job"
+  },
+  {
+   "t": "2026-12-08T22:05:51+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "cost_usd_day_so_far": {
+  "reranker": 3.7682,
+  "llm": 0.2644,
+  "gpu_live": 0.2536
+ },
+ "outcome": "NO RUN (simulator queued no GX job)"
+}
