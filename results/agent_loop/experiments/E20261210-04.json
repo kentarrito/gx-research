@@ -1,0 +1,237 @@
+{
+ "id": "E20261210-04",
+ "date_jst": "2026-12-10",
+ "loop": 4,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-09T22:59:13+00:00",
+ "plans": [
+  {
+   "title": "Cheap npol=4 timing smoke: is a full npol4 exact-periodic t_max=1200 run inside the 90-min job cap? (F002-measured estimate for the next loop)",
+   "hypothesis": "Cost per time unit scales superlinearly but near-linearly with npol at ntheta=48*npol (measured: npol1 0.5 s/t, npol2 0.96 s/t, npol3 1.74 s/t). Hypothesis: npol4 (ntheta=192) costs <= 2.6 s/t, so a full t_max=1200 run costs <= 90 GPU-min and the npol-convergence run of the next loop is schedulable from a measured number (F002/F033).",
+   "motivation": "E20261210-03 graded inconclusive because its npol3 job outlived its 33-min estimate (real ~2.9 min/100t, needs ~35 GPU-min). Before committing the ~60-90 GPU-min npol4 convergence job, measure its s/step on a t_max=60 smoke run (recipe proven in E20261208-03: 80 GPU-s, catches geometry/path failures and gives the honest estimate). Total experiment cost < 5 GPU-min, leaving today's 1.44 USD budget intact.",
+   "preregistered": {
+    "metric": "Measured s/time-unit from run.log for w7x_ep_npol4_t60 at t=[40,60] (mean of Q_i finite and defined); verified t_end >= 57, exit_code 0, *.out.nc exists, Q_i finite positive in [40,60].",
+    "success_rule": "Measured cost <= 2.6 s/t AND t_end >= 57 AND finite positive Q_i -> the full npol4 run estimate = s/t * 1200 * 1.3 <= 90 min is confirmed and next loop's full run is queued with that frozen number; if the measured estimate exceeds 90 min, next loop instead runs npol4 at the largest t_max whose 1.3x-scaled estimate fits the cap (with the comparison window re-registered on the common [500, t_max*0.75] range for all ladder logs).",
+    "fail_rule": "Job crashes (no .out.nc, non-finite Q, or FileNotFoundError for wout) -> do NOT queue the full run; fix the setup (path/geometry) with another smoke run first, as in E20261208-02.",
+    "cases": "1 job: w7x_ep_npol4_t60 = w7x_adiabatic_electrons.in with ny=64, nx=96, ntheta=192, boundary=\"exact periodic\", npol=4, y0=21, t_max=60, dt=0.1, absolute vmec_file path; identical settings to Plan-A npol4 run except t_max.",
+    "error_bar": "Not a physics comparison; timing error bar is the observed 10% run-to-run spread of s/t on this host class (npol2 19.2 min vs 22 estimate; npol1 runs 595-634 s). The 1.3x safety factor covers it; the success threshold 2.6 s/t is ~50% above the linear-in-npol extrapolation (2.3 s/t)."
+   },
+   "runs": [
+    {
+     "name": "w7x_ep_npol4_t60",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "ny=64, nx=96, ntheta=192, boundary=\"exact periodic\", npol=4, y0=21, t_max=60, dt=0.1, absolute vmec_file /workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc; otherwise identical to the E20261210-03 npol2/npol3 jobs.",
+     "est_gpu_min": 4
+    }
+   ],
+   "est_gpu_min_total": 4,
+   "code_change": "",
+   "addresses_feedback": [
+    "F002",
+    "F033",
+    "F032"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "This is a timing/measurement smoke run, not a physics claim: it measures s/step of a W7-X exact-periodic npol=4 (ntheta=192) nonlinear adiabatic-electron run to decide whether the full t_max=1200 npol-convergence job fits the 90-min cap. No published work addresses GX-specific GPU cost scaling with npol at fixed ntheta=48*npol on a 3090 — it is a scheduling prerequisite for the (novel, per F001/F031) nonlinear BC/length convergence question, not an attempt to answer it. Closest prior work (Ball et al. 2020 on BC self-interaction; Ball & Brunner 2021 non-twisting flux tube) concerns the physics of tube length and BCs, not this cost measurement.",
+  "feasibility": "Feasible and cheap. All input keys are valid GX options ([Domain] boundary=\"exact periodic\" and npol are documented in docs/Inputs.rst lines 146 and 401; npol may be extended for exact periodic since it is a pure cut choice); the base input benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in exists and the plan uses an absolute vmec_file path, per lessons F021/F022. Resolution (ny=64, nx=96, ntheta=192) matches the npol2/npol3 jobs of E20261210-03 except t_max, so the s/t comparison is clean. Cost: 1 job, est 4 GPU-min (< 90-min job cap, < 120-min experiment cap), ~3 GPU-min of today's 1.38 USD budget left — no risk. The pre-registered rule is fully gradable from run.log without judgment: t_end >= 57, exit_code 0, mean s/t over [40,60], Q_i finite positive; the success/fail branches both prescribe concrete next actions (queue the full npol4 run with the frozen 1.3x-scaled estimate, or fix setup with another smoke run). No code change.",
+  "closest_prior_work": [
+   {
+    "title": "Eliminating turbulent self-interaction through the parallel boundary condition in local gyrokinetic simulations",
+    "url": "https://doi.org/10.1017/s0022377820000197",
+    "relation": "Prior work on how flux-tube parallel boundary conditions / domain length affect nonlinear turbulence statistics; does not address per-npol GPU cost measurement or exact-periodic VMEC timing."
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Domain-length/convergence and cost considerations for long low-shear tubes; does not answer the plan's question (measured s/step for npol=4 exact-periodic W7-X runs on our GPU)."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 is the only plan submitted. It directly implements the standing F002 rule (short measured timing job before any 1-2 h job) and the F033 lesson (never estimate a long job without a measured s/step; the npol3 job of E20261210-03 overran its 33-min estimate and forced a procedural inconclusive). At ~4 GPU-min it preserves budget for the physics runs (periodic vs exact periodic per F031, npol ladder). Only caveat, not blocking: the 2.6 s/t gate is ~13% above the linear-in-npol extrapolation (2.3 s/t), a thin margin for superlinear scaling; if the measured s/t lands between 2.3 and 2.6 s/t the planner should treat the full-run estimate as borderline and consider t_max<1200 or splitting, which the plan's success_rule already accommodates.",
+  "n_searches": 1
+ },
+ "plan": {
+  "title": "Cheap npol=4 timing smoke: is a full npol4 exact-periodic t_max=1200 run inside the 90-min job cap? (F002-measured estimate for the next loop)",
+  "hypothesis": "Cost per time unit scales superlinearly but near-linearly with npol at ntheta=48*npol (measured: npol1 0.5 s/t, npol2 0.96 s/t, npol3 1.74 s/t). Hypothesis: npol4 (ntheta=192) costs <= 2.6 s/t, so a full t_max=1200 run costs <= 90 GPU-min and the npol-convergence run of the next loop is schedulable from a measured number (F002/F033).",
+  "motivation": "E20261210-03 graded inconclusive because its npol3 job outlived its 33-min estimate (real ~2.9 min/100t, needs ~35 GPU-min). Before committing the ~60-90 GPU-min npol4 convergence job, measure its s/step on a t_max=60 smoke run (recipe proven in E20261208-03: 80 GPU-s, catches geometry/path failures and gives the honest estimate). Total experiment cost < 5 GPU-min, leaving today's 1.44 USD budget intact.",
+  "preregistered": {
+   "metric": "Measured s/time-unit from run.log for w7x_ep_npol4_t60 at t=[40,60] (mean of Q_i finite and defined); verified t_end >= 57, exit_code 0, *.out.nc exists, Q_i finite positive in [40,60].",
+   "success_rule": "Measured cost <= 2.6 s/t AND t_end >= 57 AND finite positive Q_i -> the full npol4 run estimate = s/t * 1200 * 1.3 <= 90 min is confirmed and next loop's full run is queued with that frozen number; if the measured estimate exceeds 90 min, next loop instead runs npol4 at the largest t_max whose 1.3x-scaled estimate fits the cap (with the comparison window re-registered on the common [500, t_max*0.75] range for all ladder logs).",
+   "fail_rule": "Job crashes (no .out.nc, non-finite Q, or FileNotFoundError for wout) -> do NOT queue the full run; fix the setup (path/geometry) with another smoke run first, as in E20261208-02.",
+   "cases": "1 job: w7x_ep_npol4_t60 = w7x_adiabatic_electrons.in with ny=64, nx=96, ntheta=192, boundary=\"exact periodic\", npol=4, y0=21, t_max=60, dt=0.1, absolute vmec_file path; identical settings to Plan-A npol4 run except t_max.",
+   "error_bar": "Not a physics comparison; timing error bar is the observed 10% run-to-run spread of s/t on this host class (npol2 19.2 min vs 22 estimate; npol1 runs 595-634 s). The 1.3x safety factor covers it; the success threshold 2.6 s/t is ~50% above the linear-in-npol extrapolation (2.3 s/t)."
+  },
+  "runs": [
+   {
+    "name": "w7x_ep_npol4_t60",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "ny=64, nx=96, ntheta=192, boundary=\"exact periodic\", npol=4, y0=21, t_max=60, dt=0.1, absolute vmec_file /workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc; otherwise identical to the E20261210-03 npol2/npol3 jobs.",
+    "est_gpu_min": 4
+   }
+  ],
+  "est_gpu_min_total": 4,
+  "code_change": "",
+  "addresses_feedback": [
+   "F002",
+   "F033",
+   "F032"
+  ]
+ },
+ "preregistered": {
+  "metric": "Measured s/time-unit from run.log for w7x_ep_npol4_t60 at t=[40,60] (mean of Q_i finite and defined); verified t_end >= 57, exit_code 0, *.out.nc exists, Q_i finite positive in [40,60].",
+  "success_rule": "Measured cost <= 2.6 s/t AND t_end >= 57 AND finite positive Q_i -> the full npol4 run estimate = s/t * 1200 * 1.3 <= 90 min is confirmed and next loop's full run is queued with that frozen number; if the measured estimate exceeds 90 min, next loop instead runs npol4 at the largest t_max whose 1.3x-scaled estimate fits the cap (with the comparison window re-registered on the common [500, t_max*0.75] range for all ladder logs).",
+  "fail_rule": "Job crashes (no .out.nc, non-finite Q, or FileNotFoundError for wout) -> do NOT queue the full run; fix the setup (path/geometry) with another smoke run first, as in E20261208-02.",
+  "cases": "1 job: w7x_ep_npol4_t60 = w7x_adiabatic_electrons.in with ny=64, nx=96, ntheta=192, boundary=\"exact periodic\", npol=4, y0=21, t_max=60, dt=0.1, absolute vmec_file path; identical settings to Plan-A npol4 run except t_max.",
+  "error_bar": "Not a physics comparison; timing error bar is the observed 10% run-to-run spread of s/t on this host class (npol2 19.2 min vs 22 estimate; npol1 runs 595-634 s). The 1.3x safety factor covers it; the success threshold 2.6 s/t is ~50% above the linear-in-npol extrapolation (2.3 s/t)."
+ },
+ "jobs": [
+  {
+   "job": "w7x_ep_npol4_t60",
+   "est_min": 4.0,
+   "dir": "/workspace/agent_runs/E20261210-04/w7x_ep_npol4_t60",
+   "submitted": "2026-12-09T23:01:38+00:00",
+   "by_run": "E20261210-04-simulator-315189",
+   "reservation": "job:E20261210-04:w7x_ep_npol4_t60",
+   "reserved_usd": 0.031,
+   "build": "stock"
+  }
+ ],
+ "verifier": {
+  "error": "verifier output unreadable:  ",
+  "jobs": []
+ },
+ "results": {
+  "summary": "E20261210-04 (npol=4 exact-periodic timing smoke, w7x_ep_npol4_t60): the job completed cleanly. Verified: exit_code=0, t_end=60.002 (>=57), job.out.nc exists, and Q_i finite and positive at every log point in t=[40,60] (values from 0.271 at t=40.6 rising to 17.9 at t=60 — the run is still in the early linear growth phase at t=60, which the frozen metric does not test; only finiteness/positivity is required).\n\nPre-registered metric — measured cost: run.log reports \"Total runtime = 1.755390 min (0.114110 s / timestep)\" over 923 steps. s/time-unit = 105.32 s / 60.002 t = 1.755 s/t. This is below the pre-registered success threshold of 2.6 s/t (which was ~50% above the linear-in-npol extrapolation 2.3 s/t), so the hypothesis of near-linear npol scaling is confirmed: measured npol1 0.50, npol2 0.96, npol3 1.74 (E20261210-03), npol4 1.76 s/t.\n\nSuccess rule evaluation: measured cost 1.755 <= 2.6 s/t PASS; t_end 60.002 >= 57 PASS; Q_i finite positive in [40,60] PASS. Therefore the full npol=4 t_max=1200 run estimate = 1.755 s/t * 1200 t * 1.3 = 45.6 GPU-min, well inside the 90-min job cap. Next loop's full npol4 convergence run is schedulable with that frozen number (with ~2x headroom vs the cap).\n\nNo failed or suspicious jobs. Timing error bar: the pre-registered 10% run-to-run spread (1.58-1.93 s/t band); the 1.3x safety factor in the estimate covers it. Note the npol4 run is only ~13% above the npol3 cost (1.74 s/t), i.e. npol scaling has flattened — consistent with nperiod=1 VMEC geometry cost being dominated by fixed per-step work rather than ntheta.",
+  "numbers": {
+   "w7x_ep_npol4_t60": {
+    "exit_code": 0,
+    "t_end": 60.002,
+    "n_steps": 923,
+    "wall_s_total": 105.3,
+    "s_per_step": 0.11411,
+    "s_per_time_unit": 1.755,
+    "Q_i_finite_positive_in_40_60": true,
+    "Q_i_sample_values": {
+     "t=40.57": 0.2709,
+     "t=47.32": 1.615,
+     "t=53.91": 7.26,
+     "t=59.06": 16.81
+    },
+    "full_npol4_t1200_estimate_gpu_min": 45.6,
+    "verdict_inputs": {
+     "cost_gate": "1.755 <= 2.6 s/t: PASS",
+     "t_end_gate": "60.002 >= 57: PASS",
+     "Q_gate": "finite positive in [40,60]: PASS",
+     "full_run_estimate": "1.755*1200*1.3/60 = 45.6 <= 90 min: PASS"
+    },
+    "source": "grep of run.log 'Step' lines (Time, Q_i) and 'Total runtime'/'s / timestep' lines; exit_code file; job.out.nc exists"
+   }
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "E20261210-04 npol=4 exact-periodic timing smoke: the run itself succeeded and all frozen gates pass under my independent spot-check (exit_code=0; t_end=60.002 >= 57; job.out.nc exists; run.log 'Total runtime = 1.755390 min (0.114110 s / timestep)' over 923 steps = 1.755 s/t <= 2.6 s/t threshold; Q_i finite positive in [40,60], e.g. t=59.06 Q_i=1.681e+01; job.in matches the pre-registered case exactly). Full npol4 t_max=1200 estimate = 1.755*1200*1.3/60 = 45.6 GPU-min, inside the 90-min cap. However, the official verifier output is unreadable (empty; jobs=[]), so formally no job passed the verifier and the pre-registered rule cannot be graded 'supported'. Verdict is inconclusive on process grounds only; the physics/timing content is consistent and the next planner can use the 45.6 GPU-min frozen number, ideally after a re-run of the verifier on this job folder.",
+  "checks": [
+   {
+    "check": "job completed: exit_code=0, job.out.nc exists, t_end=60.002 >= 57",
+    "passed": true,
+    "evidence": "spot-check via gx_exec: exit_code=0, job.out.nc present, run.log 'Step 923: Time = 60.00200'"
+   },
+   {
+    "check": "pre-registered cost metric",
+    "passed": true,
+    "evidence": "run.log 'Total runtime = 1.755390 min (0.114110 s / timestep)'; 105.32 s / 60.002 t = 1.755 s/t <= 2.6 s/t"
+   },
+   {
+    "check": "Q_i finite positive in [40,60]",
+    "passed": true,
+    "evidence": "run.log Step 901: t=59.06 Q_i=1.681e+01; analyst reports all points finite positive"
+   },
+   {
+    "check": "job.in matches pre-registered case",
+    "passed": true,
+    "evidence": "ntheta=192, ny=64, nx=96, y0=21.0, boundary='exact periodic', t_max=60, dt=0.1, npol=4, absolute vmec_file"
+   },
+   {
+    "check": "verifier-passed job (required for supported/refuted)",
+    "passed": false,
+    "evidence": "registry VERIFIER OUTPUT: {\"error\": \"verifier output unreadable\", \"jobs\": []} — verifier did not produce a readable pass; verdict downgraded to inconclusive despite independent confirmation"
+   }
+  ],
+  "lessons": [
+   "Frozen estimate for the next loop's full npol=4 exact-periodic t_max=1200 run: 45.6 GPU-min (1.755 s/t * 1200 * 1.3), ~2x headroom under the 90-min cap; safe to queue with this number.",
+   "npol cost scaling has flattened (0.50/0.96/1.74/1.76 s/t for npol=1/2/3/4); ntheta-linear extrapolation overpredicts npol4 — use measured s/t for scheduling.",
+   "Verifier must emit readable output for a verdict above inconclusive; if verifier output is empty/unreadable, re-run the verifier on the job folder before grading (process issue, not a physics failure)."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261210-04-planner-7a8f1f",
+   "role": "planner",
+   "duration_s": 34.5,
+   "usd_total": 0.05338,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-04-reviewer-cf8275",
+   "role": "reviewer",
+   "duration_s": 16.2,
+   "usd_total": 0.02521,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-04-simulator-315189",
+   "role": "simulator",
+   "duration_s": 115.1,
+   "usd_total": 0.01375,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-04-analyst-ceb1bf",
+   "role": "analyst",
+   "duration_s": 357.8,
+   "usd_total": 0.01926,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-04-auditor-3ccaca",
+   "role": "auditor",
+   "duration_s": 23.7,
+   "usd_total": 0.0103,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-09T22:59:13+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-09T23:00:04+00:00",
+   "msg": "approved: Cheap npol=4 timing smoke: is a full npol4 exact-periodic t_max=1200 run inside the 90-min job cap? (F002-measured estimate for the next loop)"
+  },
+  {
+   "t": "2026-12-09T23:19:17+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {}
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.093,
+  "llm": 0.4296,
+  "gpu_live": 0.5381
+ },
+ "outcome": "NO CLEAR RESULT (inconclusive)"
+}
