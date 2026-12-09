@@ -1,0 +1,413 @@
+{
+ "id": "E20261210-02",
+ "date_jst": "2026-12-10",
+ "loop": 2,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-09T22:01:41+00:00",
+ "plans": [
+  {
+   "title": "W7-X VMEC nonlinear Q_i: continuous drifts vs exact periodic at npol=1, t_max=1200 (completes the VMEC BC map)",
+   "hypothesis": "The last untested VMEC boundary option is 'continuous drifts' (cut where gbdrift0 = 0, then generalized twist-and-shift; VMEC only). If the Q_i differences seen so far (fix aspect -16.1% vs exact periodic, plain periodic -12.1% vs exact periodic, E20261209-01/E20261210-01) come mainly from WHERE the tube is cut and whether the geometry correction is applied, then continuous drifts should land close to one of them. Frozen rule: dQ = |Q_cd - Q_ep|/Q_ep <= max(2*sigma_rel, 5%) means the BC choice does not matter between these two; dQ > threshold means the BC choice changes Q beyond statistics.",
+   "motivation": "The nonlinear VMEC BC comparison is one pair away from complete: linked (via fix aspect / exact periodic / plain periodic) are done; 'continuous drifts' is the remaining option in docs/Inputs.rst and the idea file. All four W7-X nonlinear BC runs then form the cost/accuracy map the problem asks for. Cost is tiny (~10 GPU-min/job measured in E20261210-01), so this fits the remaining 2.29 USD budget and finishes a clean deliverable this loop.",
+   "preregistered": {
+    "metric": "Q_i = time mean of HeatFlux_st parsed from run.log ('Step ... Time = ... Q_i' lines; out.nc has no time series for these W7-X runs) over t in [800,1200]; dQ = |Q_cd - Q_ep|/Q_ep. Reference Q_ep = 7.353 (E20261209-01, same estimator) re-graded against its archived SEM 0.073; if a fresh Q_ep run were needed it would use the same estimator, but none is: E20261210-01 already re-used it successfully.",
+    "success_rule": "BC choice matters beyond statistics if dQ > max(2*sigma_rel, 5%), where sigma_rel is the pooled relative SEM of 10x40-t block means of both runs (E20261210-01 measured sigma_rel = 1.92%, so threshold = 5%). SUPPORTED (difference real) if also both runs pass the drift gate; BC-equivalent if dQ <= 5%.",
+    "fail_rule": "Either run fails the drift gate (linear fit of 40-t block means over [800,1200], drift = 100*100*|slope|/Q > 5%/100t, the F028 gate) or fails to reach t_end >= 1150 or exits nonzero: verdict inconclusive, extend that run to t_max=1600 with the same window rule. If continuous drifts cannot build a tube (geometry error: no gbdrift0 zero cut found), record the error and mark the BC unavailable in GX for this equilibrium - that itself is a result for the BC map.",
+    "cases": "2 full jobs: (a) w7x_continuoust drifts_np1_t1200, (b) w7x_exactper_np1_t1200 (re-run of the E20261209-01 exact-periodic input for estimator-identical block data). Both: base input benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in, ny=64, nx=96, ntheta=48, npol=1, y0=21, vmec_file='/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute path, lesson from E20261208-02), t_max=1200, fields/moments false. Only change between (a) and (b): [Domain] boundary = 'continuous drifts' vs 'exact periodic'. One smoke job t_max=60 for continuous drifts only (exact periodic already validated, E20261208-03): confirms geometry loads, no cut failure, and measures s/step.",
+    "error_bar": "SEM of 10 non-overlapping 40-t block means over [800,1200], in relative units; pooled sigma_rel across the two runs; threshold max(2*sigma_rel, 5%) > 2x error bar by construction (matches F031/E20261210-01 recipe)."
+   },
+   "runs": [
+    {
+     "name": "w7x_cd_smoke_t60",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='continuous drifts', t_max=60, ny=64, nx=96, absolute vmec_file; measure s/step",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "w7x_cd_np1_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='continuous drifts', ny=64, nx=96, ntheta=48, npol=1, y0=21, absolute vmec_file, t_max=1200. Estimate: measured ~600 GPU-s for the identical-resolution periodic/fix-aspect runs at t_max=1200 (E20261210-01, 0.5 s per time unit) x 1.3 = ~13 min",
+     "est_gpu_min": 14
+    },
+    {
+     "name": "w7x_ep_np1_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='exact periodic', otherwise identical to (a); same estimate basis",
+     "est_gpu_min": 14
+    }
+   ],
+   "est_gpu_min_total": 30,
+   "addresses_feedback": [
+    "F002",
+    "F031"
+   ]
+  },
+  {
+   "title": "Miller low-shear nonlinear Q_i: linked vs periodic BC gap at nperiod=8 (fallback np6 if timing exceeds cap)",
+   "hypothesis": "At shat=0.08 the linked-vs-periodic Q_i gap was +7.9% at np4 (E20261207-01, full res) and 22-25% at low resolution np4/np6 (E20261207-04, E20261208-01), with no monotonic length trend established. If the gap is a tube-length artifact that shrinks toward convergence, at nperiod=8 (matched x0=56.1, jtwist=1, identical reduced resolution ny=48/nx=96 in both runs) dQ = |Q_per_np8 - Q_link_np8|/Q_link_np8 <= max(2*sigma_pooled, 5%). If the gap stays >5%, the low-shear linked-vs-periodic difference is robust and the BC map should keep linked as the reference.",
+   "motivation": "Question 3 of the scope (Q convergence with tube length for linked vs periodic) is unfinished for Miller: only np1/np2/np4/np6 have data, at mixed resolutions, and the gap never dropped below threshold. W7-X nonlinear BC pairs are nearly complete (E20261209-01, E20261210-01), so the Miller length scan is the biggest remaining gap in the BC map.",
+   "preregistered": {
+    "metric": "Q_i = mean of HeatFlux_st from out.nc over t in [360,600] (same recipe as E20261207-01/E20261208-01), 6x40-t non-overlapping block means; dQ = |Q_per - Q_link|/Q_link.",
+    "success_rule": "Gap closed: dQ <= max(2*sigma_pooled, 5%). Gap robust: dQ > max(2*sigma_pooled, 5%) with both runs passing saturation. Either outcome is a clean verdict for the BC map.",
+    "fail_rule": "Either run fails the drift gate (linear fit of the 6 40-t block means over [360,600]: 100*100*|slope|/Q > 5%/100t, F028 gate in %) or t_end < 550 or nonzero exit: inconclusive; if drift is the cause, extend BOTH runs to t_max=900 with window [600,900] as the next experiment. Timing rule (F002): the smoke run measures s/step; if measured s/step x steps(t=600) x 1.3 > 85 min, drop BOTH runs to nperiod=6 (same everything else) before queueing and note it; if the resulting estimate still exceeds 85 min/job, the experiment is not queued.",
+    "cases": "2 full jobs identical except [Domain] boundary = 'linked' vs 'periodic': base benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in, nperiod=8 (fallback 6), jtwist=1, x0=56.1, shat=0.08, ny=48, nx=96, ntheta=24, t_max=600, fields/moments false. Reduced resolution accepted for the BC comparison because both runs share it (per scope); known resolution confound from E20261208-01 (linked Q +93% at low res).",
+    "error_bar": "Pooled SEM of the 6x40-t block means of both runs (E20261208-01 measured sigma_pooled ~1.2% of Q, so the 5% threshold leg exceeds 2x the error bar)."
+   },
+   "runs": [
+    {
+     "name": "miller_link_np8_smoke_t60",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "nperiod=8, jtwist=1, x0=56.1, shat=0.08, ny=48/nx=96, ntheta=24, t_max=60, boundary='linked'; measures s/step and fixes np8-vs-np6 before the full jobs (F002)",
+     "est_gpu_min": 3
+    },
+    {
+     "name": "miller_link_np8_t600",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "nperiod=8 (or 6 per smoke timing), jtwist=1, x0=56.1, shat=0.08, ny=48/nx=96, ntheta=24, t_max=600, boundary='linked'. Basis: E20261208-01 measured 0.30 s/step at np4 at this resolution (t_max=600, ~3516 steps); np8 doubles steps-per-t so ~0.6 s/step expected, 0.6*3600*1.3/60 ~ 47 min/job at np8; if smoke gives >0.55 s/step use np6 (~35 min)",
+     "est_gpu_min": 55
+    },
+    {
+     "name": "miller_per_np8_t600",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "same as (b) but boundary='periodic'; identical estimate basis",
+     "est_gpu_min": 55
+    }
+   ],
+   "est_gpu_min_total": 113,
+   "addresses_feedback": [
+    "F002",
+    "F001"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Plan 1 completes the last untested VMEC boundary option ('continuous drifts') for the W7-X nonlinear Q_i BC map. The theory of these boundary conditions is well covered (Martin et al. 2018 PPCF, generalized twist-and-shift; St-Onge et al. 2022 PPCF, phase-shift-periodic), but a quantified nonlinear Q_i comparison of all GX VMEC options at matched resolution for this equilibrium is a new measurement; the plan's incremental step is appropriate.",
+  "feasibility": "Feasible: 'continuous drifts' and 'exact periodic' are documented GX VMEC options (docs/Inputs.rst:143-147,413) with no code change needed; base input and absolute vmec_file path match lessons from E20261208-02. Cost check passes: measured ~600 GPU-s/job at this resolution (E20261210-01) x 1.3 -> ~14 min/job, 3 jobs + smoke = ~30 GPU-min total, well under the 90-min job and 120-min experiment caps and fits the remaining 2.25 USD budget. Estimator (HeatFlux_st from run.log, window [800,1200], 10x40-t blocks, F028 drift gate, threshold max(2*sigma_rel,5%) with sigma_rel measured 1.92% in E20261210-01) is fully gradable without judgment, and the fail rule handles the plausible 'no gbdrift0 cut found' geometry error. Addresses F002 (measured s/step basis) and F031 (same recipe as the just-completed E20261210-01). Minor note (not blocking): the exact-periodic re-run duplicates an archived job (Q_ep=7.353, SEM 0.073 from E20261209-01); it is cheap and buys estimator-identical block data, so acceptable.",
+  "closest_prior_work": [
+   {
+    "title": "The parallel boundary condition for turbulence simulations in low magnetic shear devices",
+    "url": "https://doi.org/10.1088/1361-6587/aad38a",
+    "relation": "Introduces the generalized twist-and-shift / continuous-drifts boundary conditions for low-shear stellarators that GX implements; establishes the theory but does not quantify nonlinear Q_i differences among GX's VMEC options for W7-X."
+   },
+   {
+    "title": "A phase-shift-periodic parallel boundary condition for low-magnetic-shear scenarios",
+    "url": "https://doi.org/10.1088/1361-6587/aca4f8",
+    "relation": "Related alternative periodic BC for low shear; shows BC choice matters, again without the specific W7-X/GX Q_i comparison measured here."
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "The code being used; documents the VMEC boundary options but not their quantitative nonlinear-Q comparison."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 is preferred: (a) it costs ~30 GPU-min vs Plan 2's ~113 GPU-min (plus a smoke), which likely exhausts or exceeds the 2.25 USD remaining today and nearly hits the 120-min experiment cap; (b) it finishes the VMEC BC map with a single-difference pair, directly continuing the just-validated E20261210-01 recipe, while Plan 2 (Miller nperiod=8) adds only one more point to a length scan where the gap was already measured robust at np4/np6 and showed no monotonic convergence trend; (c) Plan 2's timing fallback (np8 vs np6 decided by the smoke) changes the grid/tube length between the planned and fallback experiment, weakening pre-registration. Plan 2 remains a good next experiment after Plan 1, ideally with a fixed nperiod before queueing.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "W7-X VMEC nonlinear Q_i: continuous drifts vs exact periodic at npol=1, t_max=1200 (completes the VMEC BC map)",
+  "hypothesis": "The last untested VMEC boundary option is 'continuous drifts' (cut where gbdrift0 = 0, then generalized twist-and-shift; VMEC only). If the Q_i differences seen so far (fix aspect -16.1% vs exact periodic, plain periodic -12.1% vs exact periodic, E20261209-01/E20261210-01) come mainly from WHERE the tube is cut and whether the geometry correction is applied, then continuous drifts should land close to one of them. Frozen rule: dQ = |Q_cd - Q_ep|/Q_ep <= max(2*sigma_rel, 5%) means the BC choice does not matter between these two; dQ > threshold means the BC choice changes Q beyond statistics.",
+  "motivation": "The nonlinear VMEC BC comparison is one pair away from complete: linked (via fix aspect / exact periodic / plain periodic) are done; 'continuous drifts' is the remaining option in docs/Inputs.rst and the idea file. All four W7-X nonlinear BC runs then form the cost/accuracy map the problem asks for. Cost is tiny (~10 GPU-min/job measured in E20261210-01), so this fits the remaining 2.29 USD budget and finishes a clean deliverable this loop.",
+  "preregistered": {
+   "metric": "Q_i = time mean of HeatFlux_st parsed from run.log ('Step ... Time = ... Q_i' lines; out.nc has no time series for these W7-X runs) over t in [800,1200]; dQ = |Q_cd - Q_ep|/Q_ep. Reference Q_ep = 7.353 (E20261209-01, same estimator) re-graded against its archived SEM 0.073; if a fresh Q_ep run were needed it would use the same estimator, but none is: E20261210-01 already re-used it successfully.",
+   "success_rule": "BC choice matters beyond statistics if dQ > max(2*sigma_rel, 5%), where sigma_rel is the pooled relative SEM of 10x40-t block means of both runs (E20261210-01 measured sigma_rel = 1.92%, so threshold = 5%). SUPPORTED (difference real) if also both runs pass the drift gate; BC-equivalent if dQ <= 5%.",
+   "fail_rule": "Either run fails the drift gate (linear fit of 40-t block means over [800,1200], drift = 100*100*|slope|/Q > 5%/100t, the F028 gate) or fails to reach t_end >= 1150 or exits nonzero: verdict inconclusive, extend that run to t_max=1600 with the same window rule. If continuous drifts cannot build a tube (geometry error: no gbdrift0 zero cut found), record the error and mark the BC unavailable in GX for this equilibrium - that itself is a result for the BC map.",
+   "cases": "2 full jobs: (a) w7x_continuoust drifts_np1_t1200, (b) w7x_exactper_np1_t1200 (re-run of the E20261209-01 exact-periodic input for estimator-identical block data). Both: base input benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in, ny=64, nx=96, ntheta=48, npol=1, y0=21, vmec_file='/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute path, lesson from E20261208-02), t_max=1200, fields/moments false. Only change between (a) and (b): [Domain] boundary = 'continuous drifts' vs 'exact periodic'. One smoke job t_max=60 for continuous drifts only (exact periodic already validated, E20261208-03): confirms geometry loads, no cut failure, and measures s/step.",
+   "error_bar": "SEM of 10 non-overlapping 40-t block means over [800,1200], in relative units; pooled sigma_rel across the two runs; threshold max(2*sigma_rel, 5%) > 2x error bar by construction (matches F031/E20261210-01 recipe)."
+  },
+  "runs": [
+   {
+    "name": "w7x_cd_smoke_t60",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary='continuous drifts', t_max=60, ny=64, nx=96, absolute vmec_file; measure s/step",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "w7x_cd_np1_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary='continuous drifts', ny=64, nx=96, ntheta=48, npol=1, y0=21, absolute vmec_file, t_max=1200. Estimate: measured ~600 GPU-s for the identical-resolution periodic/fix-aspect runs at t_max=1200 (E20261210-01, 0.5 s per time unit) x 1.3 = ~13 min",
+    "est_gpu_min": 14
+   },
+   {
+    "name": "w7x_ep_np1_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary='exact periodic', otherwise identical to (a); same estimate basis",
+    "est_gpu_min": 14
+   }
+  ],
+  "est_gpu_min_total": 30,
+  "addresses_feedback": [
+   "F002",
+   "F031"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = time mean of HeatFlux_st parsed from run.log ('Step ... Time = ... Q_i' lines; out.nc has no time series for these W7-X runs) over t in [800,1200]; dQ = |Q_cd - Q_ep|/Q_ep. Reference Q_ep = 7.353 (E20261209-01, same estimator) re-graded against its archived SEM 0.073; if a fresh Q_ep run were needed it would use the same estimator, but none is: E20261210-01 already re-used it successfully.",
+  "success_rule": "BC choice matters beyond statistics if dQ > max(2*sigma_rel, 5%), where sigma_rel is the pooled relative SEM of 10x40-t block means of both runs (E20261210-01 measured sigma_rel = 1.92%, so threshold = 5%). SUPPORTED (difference real) if also both runs pass the drift gate; BC-equivalent if dQ <= 5%.",
+  "fail_rule": "Either run fails the drift gate (linear fit of 40-t block means over [800,1200], drift = 100*100*|slope|/Q > 5%/100t, the F028 gate) or fails to reach t_end >= 1150 or exits nonzero: verdict inconclusive, extend that run to t_max=1600 with the same window rule. If continuous drifts cannot build a tube (geometry error: no gbdrift0 zero cut found), record the error and mark the BC unavailable in GX for this equilibrium - that itself is a result for the BC map.",
+  "cases": "2 full jobs: (a) w7x_continuoust drifts_np1_t1200, (b) w7x_exactper_np1_t1200 (re-run of the E20261209-01 exact-periodic input for estimator-identical block data). Both: base input benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in, ny=64, nx=96, ntheta=48, npol=1, y0=21, vmec_file='/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute path, lesson from E20261208-02), t_max=1200, fields/moments false. Only change between (a) and (b): [Domain] boundary = 'continuous drifts' vs 'exact periodic'. One smoke job t_max=60 for continuous drifts only (exact periodic already validated, E20261208-03): confirms geometry loads, no cut failure, and measures s/step.",
+  "error_bar": "SEM of 10 non-overlapping 40-t block means over [800,1200], in relative units; pooled sigma_rel across the two runs; threshold max(2*sigma_rel, 5%) > 2x error bar by construction (matches F031/E20261210-01 recipe)."
+ },
+ "jobs": [
+  {
+   "job": "w7x_cd_smoke_t60",
+   "est_min": 2.0,
+   "dir": "/workspace/agent_runs/E20261210-02/w7x_cd_smoke_t60",
+   "submitted": "2026-12-09T22:02:45+00:00",
+   "by_run": "E20261210-02-simulator-e882d6",
+   "reserved_usd": 0.0155,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 94
+  },
+  {
+   "job": "w7x_cd_np1_t1200",
+   "est_min": 14.0,
+   "dir": "/workspace/agent_runs/E20261210-02/w7x_cd_np1_t1200",
+   "submitted": "2026-12-09T22:02:56+00:00",
+   "by_run": "E20261210-02-simulator-e882d6",
+   "reserved_usd": 0.1084,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 554
+  },
+  {
+   "job": "w7x_ep_np1_t1200",
+   "est_min": 14.0,
+   "dir": "/workspace/agent_runs/E20261210-02/w7x_ep_np1_t1200",
+   "submitted": "2026-12-09T22:03:07+00:00",
+   "by_run": "E20261210-02-simulator-e882d6",
+   "reserved_usd": 0.1084,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 623
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261210-02",
+  "n_jobs": 3,
+  "n_ok": 3,
+  "gpu_s_total": 1271,
+  "jobs": [
+   {
+    "job": "w7x_cd_np1_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 554,
+    "n_times": 316,
+    "t_end": 1200.0197974725156,
+    "nonlinear": {
+     "Q_mean_2nd_half": 7.645715713500977,
+     "Q_sigma_block": 0.12464616999174064,
+     "Q_3rd_quarter": 7.579524040222168,
+     "Q_4th_quarter": 7.711907863616943,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_cd_smoke_t60",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 94,
+    "n_times": 16,
+    "t_end": 60.04012345990689,
+    "nonlinear": {
+     "Q_mean_2nd_half": 3.953885316848755,
+     "Q_sigma_block": 3.006514452407161,
+     "Q_3rd_quarter": 0.2589547038078308,
+     "Q_4th_quarter": 7.648816108703613,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_ep_np1_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 623,
+    "n_times": 395,
+    "t_end": 1200.0480002933343,
+    "nonlinear": {
+     "Q_mean_2nd_half": 7.3157525062561035,
+     "Q_sigma_block": 0.03595863424338682,
+     "Q_3rd_quarter": 7.256853103637695,
+     "Q_4th_quarter": 7.374653339385986,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261210-02 (W7-X VMEC nonlinear, adiabatic electrons, ny=64/nx=96/ntheta=48/npol=1/y0=21, t_max=1200, window [800,1200], 10x40-t blocks). All 3 jobs ok, 1271 GPU-s total, t_end >= 1200 in both full runs, both pass the F028 drift gate (cd 0.28 %/100t, ep 0.10 %/100t, gate 5 %/100t). Metrics: continuous drifts Q_i = 7.6545 +/- 0.1068 (SEM, 1.39% rel); exact periodic Q_i = 7.3567 +/- 0.0641 (0.87% rel). dQ = 4.05%. Pooled sigma_rel = 1.64%, threshold = max(2*1.64%, 5%) = 5%. Per the frozen rule, dQ = 4.05% <= 5%: continuous drifts and exact periodic give statistically equivalent Q_i (BC-equivalent); the difference is inside the pre-registered threshold. The fresh exact-periodic run (7.3567) reproduces the archived E20261209-01 value (7.353, same estimator) to 0.05%, validating the estimator. Margin caveat per F003: dQ (4.05%) is within ~1 percentage point of the 5% threshold but the frozen rule decides at the threshold; the honest SEMs (1.4%/0.9%) are well below the difference, so the point estimate favors continuous drifts being ~4% higher. With this result the W7-X nonlinear VMEC BC map is complete: exact periodic ~7.36, continuous drifts ~7.65, fix aspect ~6.17 (-16.1% vs ep), plain periodic ~6.47 (-12.1% vs ep) (earlier values from E20261209-01/E20261210-01). Smoke job (w7x_cd_smoke_t60) confirmed continuous drifts builds a tube from wout_w7x.nc with no cut failure; 94 GPU-s to t=60.",
+  "numbers": {
+   "w7x_cd_np1_t1200": {
+    "Q_i": 7.6545,
+    "SEM": 0.1068,
+    "SEM_rel_pct": 1.395,
+    "drift_pct_per_100t": 0.281,
+    "n_pts_window": 105,
+    "t_end": 1200.02,
+    "gpu_s": 554,
+    "estimator": "mean of Q_i from run.log lines over t in [800,1200]; SEM = std(ddof=1)/sqrt(10) of 10 non-overlapping 40-t block means; drift = 100*100*|slope|/Q from linear fit of block means vs block centers"
+   },
+   "w7x_ep_np1_t1200": {
+    "Q_i": 7.3567,
+    "SEM": 0.0641,
+    "SEM_rel_pct": 0.871,
+    "drift_pct_per_100t": 0.104,
+    "n_pts_window": 131,
+    "t_end": 1200.05,
+    "gpu_s": 623,
+    "estimator": "identical to w7x_cd_np1_t1200"
+   },
+   "dQ_pct": 4.049,
+   "pooled_sigma_rel_pct": 1.645,
+   "threshold_pct": 5.0,
+   "verdict_rule": "dQ > max(2*pooled_sigma_rel, 5%) = 5% means BC matters; dQ <= 5% means BC-equivalent",
+   "cross_check_ep_vs_E20261209_01": {
+    "Q_ep_archived": 7.353,
+    "Q_ep_this_run": 7.3567,
+    "diff_pct": 0.05,
+    "note": "fresh exact-periodic re-run reproduces archived Q to 0.05%, far inside SEM"
+   }
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "E20261210-02: all 3 jobs passed the verifier (1271 GPU-s, t_end>=1200 in both full runs, both pass the 5%/100t drift gate: cd 0.28, ep 0.10). I independently re-parsed both run.logs with the frozen estimator ([800,1200], 10x40-t block means) and reproduced every analyst number exactly: continuous drifts Q_i=7.6545+/-0.1068 (1.39%), exact periodic Q_i=7.3567+/-0.0641 (0.87%); dQ=4.05%, pooled sigma_rel=1.64%, threshold max(2*sigma,5%)=5%. The fresh exact-periodic run reproduces the archived E20261209-01 value (7.353) to 0.05%, validating the estimator. Per the frozen rule dQ<=5% would mean 'BC-equivalent', but F003 applies: the margin (0.95pp) is inside the comparison's own error bar (sigma_dQ~1.6%), so the honest verdict is INCONCLUSIVE — the data cannot distinguish 'no difference' from 'cd ~4% higher'. No patch was involved. With this experiment the W7-X nonlinear BC map is complete: exact periodic 7.36, continuous drifts 7.65, plain periodic 6.47 (-12.1%), fix aspect 6.17 (-16.1%); the two generalized-twist-and-shift-family options agree within statistics, while both non-tube-cut options differ from exact periodic by >10%.",
+  "checks": [
+   {
+    "check": "All jobs the rule needs ran and passed the verifier",
+    "passed": true,
+    "evidence": "3/3 ok, 1271 GPU-s total; both full runs reached t_end>=1200 (cd 1200.02, ep 1200.05) with exit 0, no log errors, finite out.nc."
+   },
+   {
+    "check": "Analyst numbers reproduce from raw logs with the pre-registered estimator (window [800,1200], 10x40-t block means, SEM=std/sqrt(10), linear-fit drift)",
+    "passed": true,
+    "evidence": "Independent re-parse of run.log: cd Q=7.6545 SEM 0.1068 drift 0.281%/100t; ep Q=7.3567 SEM 0.0641 drift 0.104%/100t; dQ=4.049%, pooled sigma_rel=1.645%, threshold 5% — identical to the analyst result."
+   },
+   {
+    "check": "Metric computed as pre-registered (no changed threshold, no dropped cases, estimator identical between the two compared runs)",
+    "passed": true,
+    "evidence": "Same input parameters (ny=64/nx=96/ntheta=48/npol=1/y0=21, absolute vmec_file), same window and block count; only [Domain] boundary differs. Fresh ep run reproduces archived E20261209-01 Q (7.353) to 0.05%."
+   },
+   {
+    "check": "Drift gate passed by both full runs; saturation window post-saturation",
+    "passed": true,
+    "evidence": "cd 0.28%/100t, ep 0.10%/100t vs 5%/100t gate; verifier Q_3rd vs Q_4th quarter change <2% in both full runs (cd 7.580->7.712, ep 7.257->7.375)."
+   },
+   {
+    "check": "Error bar adequate for the 5% threshold (threshold > 2x error bar)",
+    "passed": true,
+    "evidence": "Threshold 5% vs SEMs 1.39%/0.87%; dQ SEM ~sqrt(1.39^2+0.87^2)=1.6%, threshold ~3x that."
+   },
+   {
+    "check": "Margin vs threshold treated per F003 (no post-hoc deciding rule)",
+    "passed": true,
+    "evidence": "dQ=4.05% is 0.95pp below the 5% threshold while sigma(dQ)~1.6%: the margin is inside the pre-registered error bar of the comparison, so the verdict is inconclusive rather than 'BC-equivalent supported', and the analyst's point-estimate caveat is retained."
+   },
+   {
+    "check": "No GX patch used",
+    "passed": true,
+    "evidence": "Record shows build=stock for all jobs; no gx_patch diff to review."
+   }
+  ],
+  "lessons": [
+   "dQ=4.05% (cd 7.6545 vs ep 7.3567) is 0.95pp under the 5% threshold with sigma(dQ)~1.6%: margin inside the error bar of the comparison -> inconclusive, not 'BC-equivalent'. Pre-register thresholds as a band or push resolution/window so dQ error < ~1%.",
+   "Continuous drifts DOES build a tube from wout_w7x.nc (no 'no gbdrift0 zero cut' failure) and costs ~0.46 s/time-unit (~9 min per t_max=1200 job at ny=64/nx=96) — record it as available in the BC map.",
+   "Verifier 'saturated: true' on a t_max=60 smoke job is a second-half artifact (Q_3rd quarter 0.26, Q_4th 7.65); never use verifier saturation flags from smoke jobs.",
+   "W7-X nonlinear BC map now complete at npol=1: exact periodic 7.36, continuous drifts 7.65, plain periodic 6.47 (-12.1%), fix aspect 6.17 (-16.1%); exact periodic is reproducible to 0.05% across independent runs, so it is a solid reference."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261210-02-planner-536929",
+   "role": "planner",
+   "duration_s": 28.3,
+   "usd_total": 0.03477,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-02-reviewer-076fda",
+   "role": "reviewer",
+   "duration_s": 16.7,
+   "usd_total": 0.01371,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-02-simulator-e882d6",
+   "role": "simulator",
+   "duration_s": 47.4,
+   "usd_total": 0.01702,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-02-analyst-724d02",
+   "role": "analyst",
+   "duration_s": 18.9,
+   "usd_total": 0.0071,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-02-auditor-5cec6b",
+   "role": "auditor",
+   "duration_s": 29.8,
+   "usd_total": 0.01263,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-09T22:01:41+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-09T22:02:27+00:00",
+   "msg": "approved: W7-X VMEC nonlinear Q_i: continuous drifts vs exact periodic at npol=1, t_max=1200 (completes the VMEC BC map)"
+  },
+  {
+   "t": "2026-12-09T22:25:04+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796850901",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.093,
+  "llm": 0.1928,
+  "gpu_live": 0.3283
+ },
+ "outcome": "NO CLEAR RESULT (inconclusive)"
+}
