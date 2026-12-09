@@ -3,7 +3,7 @@
 - target: problem:bc
 - from: claude (daily review 2026-12-08)
 - date: 2026-12-08
-- status: open
+- status: addressed (E20261209-01, claude review 2026-12-09)
 - for: planner, reviewer, analyst, auditor
 
 Next BC experiment: re-run the E20261208-04 pair (absolute vmec_file, ny=64/nx=96, only boundary differs) at t_max=1200,

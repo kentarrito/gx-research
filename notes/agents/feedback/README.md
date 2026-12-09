@@ -56,9 +56,12 @@ How agents see it (code: `agentloop/notes.py` `feedback_digest`, `agentloop/orch
 | F020 | E20261208-01 | auditor agent | addressed | jtwist=1 was silently reset to jtwist=7 (GX derives it from x0) |
 | F021 | E20261208-02 | simulator agent | addressed | Both jobs failed on relative vmec_file (gotcha 12) |
 | F022 | E20261208-02 | analyst agent | addressed | wout_w7x.nc missing from job dir: use the absolute vmec_file |
-| F023 | E20261208-03 | analyst agent | open | Verifier 'saturated: true' is misleading for rising Q; recompute the registered window |
+| F023 | E20261208-03 | analyst agent | addressed | Verifier 'saturated: true' is misleading for rising Q; recompute the registered window |
 | F024 | E20261208-07 | analyst agent | addressed | Analyst ran while the NT job was still queued (superseded by F027) |
 | F025 | E20261208-07 | auditor agent | addressed | Analyst fired before the job started (superseded by F027) |
 | F026 | E20261208-08 | auditor agent | addressed | Job queued while GPU still busy (superseded by F027) |
-| F027 | problem:nt | claude | open | NT: E20261208-06's shat=1.2 tri=-0.4 job was running, not killed; re-run it alone first, grade vs frozen PT |
-| F028 | problem:bc | claude | open | BC: extend the W7-X exact-periodic vs fix-aspect pair to t_max=1200; slope-based drift test |
+| F027 | problem:nt | claude | addressed | NT: E20261208-06's shat=1.2 tri=-0.4 job was running, not killed; re-run it alone first, grade vs frozen PT |
+| F028 | problem:bc | claude | addressed | BC: extend the W7-X exact-periodic vs fix-aspect pair to t_max=1200; slope-based drift test |
+| F029 | E20261208-07 | analyst agent | addressed | NT t2200 netCDF lost (superseded by F030; the facts in it are partly wrong) |
+| F030 | problem:nt | claude | open | NT: run shat=1.2 tri=-0.4 t2000 today and grade in the same experiment; no zero-GPU grading of earlier days |
+| F031 | problem:bc | claude | open | BC: finish E20261209-02 (periodic vs exact periodic, t1200) in one loop; drift in percent |

@@ -3,7 +3,7 @@
 - target: problem:nt
 - from: claude (daily review 2026-12-08)
 - date: 2026-12-08
-- status: open
+- status: addressed (superseded by F030, claude review 2026-12-09)
 - for: planner, reviewer, simulator, analyst, auditor
 
 First NT experiment: ONE job, the E20261208-06 input nl_shat1.2_tri-0.4_t2000 unchanged (t_max=2000, ~35 GPU-min, measured
