@@ -1,0 +1,310 @@
+{
+ "id": "E20261210-01",
+ "date_jst": "2026-12-10",
+ "loop": 1,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-09T21:34:45+00:00",
+ "plans": [
+  {
+   "title": "W7-X VMEC nonlinear Q_i: plain periodic vs exact periodic at t_max=1200 (finish E20261209-02, addresses F031)",
+   "hypothesis": "The last untested cheap VMEC boundary option is plain 'periodic'. If the geometry correction that 'exact periodic' applies (vs 'fix aspect', which gave dQ=+16.1% in E20261209-01) is the whole story, plain periodic should agree with exact periodic within statistics: dQ = |Q_per - Q_ep|/Q_ep <= max(2*sigma_rel, 5%).",
+   "motivation": "F031 explicitly asks to finish E20261209-02 unchanged as the next BC experiment; it was approved but ran only a smoke job before budget ran out. It completes the VMEC BC set (fix aspect / exact periodic / plain periodic) at matched resolution, tube settings and t_max.",
+   "preregistered": {
+    "metric": "Q = mean of HeatFlux_st over t=[800,1200] from each run's time series (run.log / out.nc), 10x40-t block means; sigma_rel = pooled SEM of the two runs' block means divided by Q_ep, in relative units; dQ = |Q_per - Q_ep|/Q_ep; drift gate per F028: linear slope of Q over the window, drift = 100*100*|slope|/Q in %/100t, pass if drift <= 5%/100t for BOTH runs.",
+    "success_rule": "Both drift gates pass AND dQ <= max(2*sigma_rel, 5%) -> plain periodic is equivalent to exact periodic; recommend plain periodic as the cheap W7-X BC.",
+    "fail_rule": "Both drift gates pass AND dQ > max(2*sigma_rel, 5%) -> plain periodic differs from exact periodic; report dQ. If either drift gate fails -> inconclusive, extend BOTH runs to t_max=1800 with the same rule.",
+    "cases": "2 nonlinear jobs, W7-X VMEC, ny=64/nx=96/ntheta=48/npol=1, y0=21.0, adiabatic electrons, t_max=1200, absolute vmec_file; jobs differ ONLY by [Domain] boundary: 'periodic' vs 'exact periodic'.",
+    "error_bar": "SEM of 10x40-t block means per run (1.0-1.9% of Q in E20261209-01); threshold floor 5% is ~3-5x sigma_rel, i.e. above 2x the error bar."
+   },
+   "runs": [
+    {
+     "name": "w7x_periodic_t1200",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary=\"periodic\", ny=64, nx=96, t_max=1200, y0=21.0 kept, vmec_file=\"/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc\" (absolute), everything else identical to base input",
+     "est_gpu_min": 14
+    },
+    {
+     "name": "w7x_exactper_t1200",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary=\"exact periodic\", ny=64, nx=96, t_max=1200, y0=21.0 kept, vmec_file=\"/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc\" (absolute), everything else identical to base input (same run as E20261209-01's exact-periodic job; if its archived out.nc/log is estimator-compatible it may be reused, saving 14 GPU-min)",
+     "est_gpu_min": 14
+    }
+   ],
+   "est_gpu_min_total": 28,
+   "addresses_feedback": [
+    "F031",
+    "F002",
+    "F028"
+   ]
+  },
+  {
+   "title": "Alternative: W7-X BC cost-saving check: plain periodic vs fix aspect (skip exact periodic by reusing archived E20261209-01 data)",
+   "hypothesis": "Same physics question as the primary plan but transposed: plain 'periodic' should differ from 'fix aspect' the same way 'exact periodic' does (E20261209-01: dQ=+16.1%), i.e. dQ = |Q_per - Q_fa|/Q_fa > max(2*sigma_rel, 5%). The exact-periodic leg is replaced by the archived E20261209-01 fix-aspect time series, halving GPU cost.",
+   "motivation": "Answers the same F031 question (is plain periodic a valid cheap BC?) at ~half the GPU cost by reusing the archived fix-aspect run (t_max=1200, window [800,1200], 10x40-t blocks, drift 1.8%/100t). Slightly weaker as an equivalence test: if dQ is small it could mean plain periodic matches fix aspect rather than exact periodic, so it is the budget fallback, not the preferred test.",
+   "preregistered": {
+    "metric": "Q = mean of HeatFlux_st over t=[800,1200], 10x40-t block means; sigma_rel = pooled SEM of block means / Q_fa in relative units; dQ = |Q_per - Q_fa|/Q_fa; drift gate per F028: drift = 100*100*|slope|/Q <= 5%/100t for BOTH runs (fix-aspect archived value 1.8%/100t already known).",
+    "success_rule": "Both drift gates pass AND dQ > max(2*sigma_rel, 5%) -> plain periodic behaves like exact periodic (differs from fix aspect); consistent with exact periodic being the correct VMEC BC. Report dQ and compare with the archived +16.1%.",
+    "fail_rule": "Both drift gates pass AND dQ <= max(2*sigma_rel, 5%) -> plain periodic matches fix aspect instead; the exact-periodic correction does not apply to plain periodic (needs the primary plan's direct periodic-vs-exact-periodic pair to resolve). If either drift gate fails -> inconclusive, extend the periodic run to t_max=1800 and re-grade against the archived window rule.",
+    "cases": "1 new nonlinear job: W7-X VMEC, ny=64/nx=96/ntheta=48/npol=1, y0=21.0, t_max=1200, boundary='periodic', absolute vmec_file; comparison leg is the archived E20261209-01 fix-aspect run (identical resolution, tube settings, t_max, window, block rule).",
+    "error_bar": "SEM of 10x40-t block means per run (~1-2% of Q each); threshold floor 5% is ~3x sigma_rel, above 2x the error bar."
+   },
+   "runs": [
+    {
+     "name": "w7x_periodic_t1200",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary=\"periodic\", ny=64, nx=96, t_max=1200, y0=21.0 kept, vmec_file=\"/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc\" (absolute), everything else identical to base input",
+     "est_gpu_min": 14
+    }
+   ],
+   "est_gpu_min_total": 14,
+   "addresses_feedback": [
+    "F031",
+    "F002",
+    "F028"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Not answered in the literature I found. Searches on boundary-condition/domain effects in gyrokinetic stellarator turbulence returned the non-twisting flux tube paper (Ball & Brunner 2021, PPCF), GENE-3D (Maurer et al 2020), and stella global work — none compare GX's VMEC 'exact periodic' vs plain 'periodic' BC in nonlinear W7-X heat-flux runs. The only in-house evidence is E20261209-01 (exact periodic vs fix aspect, dQ=+16.1%), so the plain-periodic leg is genuinely open. The question is also exactly what F031 (open feedback) prescribes as the next BC experiment.",
+  "feasibility": "Feasible and within budget. Inputs exist (benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in, wout_w7x.nc same folder); all options used are valid per docs/Inputs.rst (boundary=\"periodic\" and \"exact periodic\" both exist; exact periodic is documented for VMEC geometry, which is what we use; dealias_kz note irrelevant here). A periodic job already ran to t=60 with exit 0 (E20261209-02 smoke), and E20261209-01 measured ~620 GPU-s per full t1200 job at ny64/nx96, so 620 s x (1200/1200) x 1.3 = 13.4 min -> the 14 min/job estimate satisfies F002's formula; 2 x 14 = 28 GPU-min < 120 GPU-min cap, each job < 90 min. Reusing the archived E20261209-01 exact-periodic out.nc (same ny64/nx96/ntheta48/npol=1/y0=21/t_max=1200) is acceptable, but the analyst must verify from the archived log/out.nc that grid and tube parameters actually match before pooling. Pre-registered rule (window [800,1200], 10x40-t blocks, pooled relative sigma, drift gate in %/100t, threshold max(2*sigma_rel, 5%)) is identical to F031's prescription and gradable from HeatFlux_st time series without judgment calls; t_max identical in both compared runs (F002). Confounder to note: docs say npol 'may be reduced based on boundary' — for boundary='exact periodic' GX cuts the tube where gds21=0, so the parallel grid count/tube length can differ between the two runs; that is inherent to the BC option itself, but the analyst should record and report nz (and actual tube length) from both logs alongside dQ so the comparison is interpretable.",
+  "closest_prior_work": [
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Closest domain/BC-methods work: shows the choice of flux-tube domain geometry affects gyrokinetic turbulence, but does not study GX's VMEC 'exact periodic' vs 'periodic' BC or W7-X nonlinear Q_i, so the plan's question is open."
+   },
+   {
+    "title": "GENE-3D: A global gyrokinetic turbulence code for stellarators",
+    "url": "https://doi.org/10.1016/j.jcp.2020.109694",
+    "relation": "Stellarator gyrokinetic turbulence code with different boundary treatment; no head-to-head comparison of GX VMEC boundary options, so no published answer to this experiment."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 directly implements F031's prescription ('periodic' vs 'exact periodic') and cleanly tests whether plain periodic can replace exact periodic as the cheap W7-X BC. Plan 2 compares periodic against the archived fix-aspect run; its inference is weaker and its success rule is asymmetric: dQ > threshold would be consistent with periodic behaving like exact periodic, but dQ <= threshold is ambiguous (periodic matching fix aspect), and a mid-range dQ (~16% but below/above threshold by chance) cannot cleanly distinguish the two scenarios without running the Plan 1 pair anyway. Plan 1 costs only ~14 extra GPU-min (28 vs 14), well within the 120 GPU-min experiment cap and the remaining ~2.48 USD budget, and its either outcome (equivalent or different) is unambiguous. If Plan 1's periodic job and the archived exact-periodic series turn out to be incompatible (grid mismatch), Plan 2's reuse of the fix-aspect archive is a valid fallback, but as the primary choice Plan 1 is strictly better.",
+  "n_searches": 1
+ },
+ "plan": {
+  "title": "W7-X VMEC nonlinear Q_i: plain periodic vs exact periodic at t_max=1200 (finish E20261209-02, addresses F031)",
+  "hypothesis": "The last untested cheap VMEC boundary option is plain 'periodic'. If the geometry correction that 'exact periodic' applies (vs 'fix aspect', which gave dQ=+16.1% in E20261209-01) is the whole story, plain periodic should agree with exact periodic within statistics: dQ = |Q_per - Q_ep|/Q_ep <= max(2*sigma_rel, 5%).",
+  "motivation": "F031 explicitly asks to finish E20261209-02 unchanged as the next BC experiment; it was approved but ran only a smoke job before budget ran out. It completes the VMEC BC set (fix aspect / exact periodic / plain periodic) at matched resolution, tube settings and t_max.",
+  "preregistered": {
+   "metric": "Q = mean of HeatFlux_st over t=[800,1200] from each run's time series (run.log / out.nc), 10x40-t block means; sigma_rel = pooled SEM of the two runs' block means divided by Q_ep, in relative units; dQ = |Q_per - Q_ep|/Q_ep; drift gate per F028: linear slope of Q over the window, drift = 100*100*|slope|/Q in %/100t, pass if drift <= 5%/100t for BOTH runs.",
+   "success_rule": "Both drift gates pass AND dQ <= max(2*sigma_rel, 5%) -> plain periodic is equivalent to exact periodic; recommend plain periodic as the cheap W7-X BC.",
+   "fail_rule": "Both drift gates pass AND dQ > max(2*sigma_rel, 5%) -> plain periodic differs from exact periodic; report dQ. If either drift gate fails -> inconclusive, extend BOTH runs to t_max=1800 with the same rule.",
+   "cases": "2 nonlinear jobs, W7-X VMEC, ny=64/nx=96/ntheta=48/npol=1, y0=21.0, adiabatic electrons, t_max=1200, absolute vmec_file; jobs differ ONLY by [Domain] boundary: 'periodic' vs 'exact periodic'.",
+   "error_bar": "SEM of 10x40-t block means per run (1.0-1.9% of Q in E20261209-01); threshold floor 5% is ~3-5x sigma_rel, i.e. above 2x the error bar."
+  },
+  "runs": [
+   {
+    "name": "w7x_periodic_t1200",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary=\"periodic\", ny=64, nx=96, t_max=1200, y0=21.0 kept, vmec_file=\"/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc\" (absolute), everything else identical to base input",
+    "est_gpu_min": 14
+   },
+   {
+    "name": "w7x_exactper_t1200",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary=\"exact periodic\", ny=64, nx=96, t_max=1200, y0=21.0 kept, vmec_file=\"/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc\" (absolute), everything else identical to base input (same run as E20261209-01's exact-periodic job; if its archived out.nc/log is estimator-compatible it may be reused, saving 14 GPU-min)",
+    "est_gpu_min": 14
+   }
+  ],
+  "est_gpu_min_total": 28,
+  "addresses_feedback": [
+   "F031",
+   "F002",
+   "F028"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q = mean of HeatFlux_st over t=[800,1200] from each run's time series (run.log / out.nc), 10x40-t block means; sigma_rel = pooled SEM of the two runs' block means divided by Q_ep, in relative units; dQ = |Q_per - Q_ep|/Q_ep; drift gate per F028: linear slope of Q over the window, drift = 100*100*|slope|/Q in %/100t, pass if drift <= 5%/100t for BOTH runs.",
+  "success_rule": "Both drift gates pass AND dQ <= max(2*sigma_rel, 5%) -> plain periodic is equivalent to exact periodic; recommend plain periodic as the cheap W7-X BC.",
+  "fail_rule": "Both drift gates pass AND dQ > max(2*sigma_rel, 5%) -> plain periodic differs from exact periodic; report dQ. If either drift gate fails -> inconclusive, extend BOTH runs to t_max=1800 with the same rule.",
+  "cases": "2 nonlinear jobs, W7-X VMEC, ny=64/nx=96/ntheta=48/npol=1, y0=21.0, adiabatic electrons, t_max=1200, absolute vmec_file; jobs differ ONLY by [Domain] boundary: 'periodic' vs 'exact periodic'.",
+  "error_bar": "SEM of 10x40-t block means per run (1.0-1.9% of Q in E20261209-01); threshold floor 5% is ~3-5x sigma_rel, i.e. above 2x the error bar."
+ },
+ "jobs": [
+  {
+   "job": "w7x_periodic_t1200",
+   "est_min": 14.0,
+   "dir": "/workspace/agent_runs/E20261210-01/w7x_periodic_t1200",
+   "submitted": "2026-12-09T21:37:51+00:00",
+   "by_run": "E20261210-01-simulator-05c7e0",
+   "reserved_usd": 0.1084,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 595
+  },
+  {
+   "job": "w7x_exactper_t1200",
+   "est_min": 14.0,
+   "dir": "/workspace/agent_runs/E20261210-01/w7x_exactper_t1200",
+   "submitted": "2026-12-09T21:38:48+00:00",
+   "by_run": "E20261210-01-simulator-05c7e0",
+   "reserved_usd": 0.1084,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 634
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261210-01",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 1229,
+  "jobs": [
+   {
+    "job": "w7x_exactper_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 634,
+    "n_times": 395,
+    "t_end": 1200.0480002933343,
+    "nonlinear": {
+     "Q_mean_2nd_half": 7.3157525062561035,
+     "Q_sigma_block": 0.03595863424338682,
+     "Q_3rd_quarter": 7.256853103637695,
+     "Q_4th_quarter": 7.374653339385986,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_periodic_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 595,
+    "n_times": 366,
+    "t_end": 1200.0132523296172,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.48926305770874,
+     "Q_sigma_block": 0.07746171804646168,
+     "Q_3rd_quarter": 6.5908050537109375,
+     "Q_4th_quarter": 6.388824462890625,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": null,
+ "verdict": {
+  "status": "refuted",
+  "summary": "E20261210-01: both jobs passed the verifier and the analyst followed the pre-registered metric exactly (t=[800,1200], 10x40-t block means, drift gate 5%/100t, threshold max(2*sigma_rel,5%)). Both drift gates passed (0.003 and 0.99 %/100t), but dQ = |Q_per - Q_ep|/Q_ep = 12.14% (Q_per=6.460, Q_ep=7.353) exceeds the 5% threshold and is ~6x the pooled relative error bar (sigma_rel=1.92%). Per the frozen fail_rule, plain 'periodic' differs from 'exact periodic' for W7-X VMEC nonlinear Q_i; the hypothesis that the exact-periodic geometry correction is the whole story (within statistics) is refuted. Verifier cross-check is consistent (Q_mean_2nd_half 7.316/6.489 vs analyst 7.353/6.460 for different windows on the same series).",
+  "checks": [
+   {
+    "check": "Both jobs needed by the rule ran and passed the verifier",
+    "passed": true,
+    "evidence": "Verifier: 2/2 ok, exit 0, out.nc present, finite, saturated=true, t_end≈1200.05/1200.01; jobs differ only by [Domain] boundary (job.in lines confirm: boundary=\"periodic\" vs \"exact periodic\", identical ny=64/nx=96/ntheta=48/npol=1/y0=21.0/t_max=1200/vmec_file absolute)."
+   },
+   {
+    "check": "Analyst numbers consistent with verifier output",
+    "passed": true,
+    "evidence": "Analyst Q_ep=7.353 (window [800,1200]) vs verifier Q_mean_2nd_half=7.316 and Q_4th_quarter=7.375; analyst Q_per=6.460 vs verifier 6.489. Differences are consistent with different averaging windows on the same series (run.log Q_i, 395/366 time records as verifier n_times)."
+   },
+   {
+    "check": "Metric computed as pre-registered (window, blocks, drift gate, threshold unchanged)",
+    "passed": true,
+    "evidence": "metrics.json: 10 blocks of 40 t over t=[800,1200] (n_win=131/121 ≈ 1/3 of 395/366 records, as expected), drift_pct_per_100t = 0.0031 (ep) and 0.988 (per), both <= 5% gate; threshold = max(2*sigma_rel,5%) = 5% since sigma_rel=1.92% -> 2*sigma_rel=3.84%. No dropped cases, no post-hoc window change (both runs use the same estimator)."
+   },
+   {
+    "check": "Error bar adequate for the threshold",
+    "passed": true,
+    "evidence": "sigma_rel=1.92% (block SEM 0.073/0.121 pooled, relative to Q_ep); threshold floor 5% ~ 2.6x sigma_rel, above the 2x-error-bar requirement. dQ=12.14% is far outside the error bar, so F003 (margin inside error bar -> inconclusive) does not apply."
+   },
+   {
+    "check": "Decision follows the frozen rule",
+    "passed": true,
+    "evidence": "Both drift gates pass AND dQ=12.14% > 5% -> fail_rule branch: plain periodic differs from exact periodic; report dQ. Hypothesis (equivalence) is refuted."
+   }
+  ],
+  "lessons": [
+   "W7-X VMEC nonlinear (ny=64/nx=96/ntheta=48/npol=1, y0=21, adiabatic e): plain 'periodic' underestimates Q_i by ~12% vs 'exact periodic' (6.46 vs 7.35, dQ=12.1% > 5% threshold, drift gates passed) — plain periodic is NOT an acceptable cheap substitute; use exact periodic for W7-X or treat the ~12% bias as known.",
+   "Actual cost was ~10 GPU-min per t_max=1200 run at this resolution (595-634 s), below the 14-min estimate — two-run BC comparisons at t_max=1200 fit comfortably in one 90-min job / 120-min experiment budget.",
+   "out.nc for these W7X runs contains no time-series variables (only dims + code_info); the Q_i series must be parsed from run.log 'Step ... Time = ... Q_i =' lines (395/366 records). Analyst scripts and the verifier already do this; don't rely on out.nc for time traces."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261210-01-planner-6360a3",
+   "role": "planner",
+   "duration_s": 14.4,
+   "usd_total": 0.01508,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-01-reviewer-e04832",
+   "role": "reviewer",
+   "duration_s": 14.6,
+   "usd_total": 0.01183,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-01-simulator-05c7e0",
+   "role": "simulator",
+   "duration_s": 216.1,
+   "usd_total": 0.02014,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-01-analyst-c8acf2",
+   "role": "analyst",
+   "duration_s": 98.5,
+   "usd_total": 0.03605,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-01-auditor-0e15ea",
+   "role": "auditor",
+   "duration_s": 74.6,
+   "usd_total": 0.02442,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-09T21:34:45+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-09T21:35:14+00:00",
+   "msg": "approved: W7-X VMEC nonlinear Q_i: plain periodic vs exact periodic at t_max=1200 (finish E20261209-02, addresses F031)"
+  },
+  {
+   "t": "2026-12-09T22:01:39+00:00",
+   "msg": "verdict: refuted"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796850901",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.093,
+  "llm": 0.1075,
+  "gpu_live": 0.2377
+ },
+ "outcome": "RESULT (hypothesis refuted, meaningful negative)"
+}
