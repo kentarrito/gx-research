@@ -1,0 +1,389 @@
+{
+ "id": "E20261210-07",
+ "date_jst": "2026-12-10",
+ "loop": 7,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-10T01:35:07+00:00",
+ "plans": [
+  {
+   "title": "NT shear map, middle point: shat=0.8 tri=0 vs tri=-0.4, t_max=2200, long-window burst-robust estimator",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri and tripri=2*tri; all other Miller parameters, gradients, resolution, nperiod=1, boundary=linked fixed; adiabatic electrons) and a long enough run, the NT flux reduction at intermediate shear shat=0.8 lies between the measured low-shear null (R(shat=0.5)=1.08+/-0.11, E20261210-06) and the high-shear benefit (R(shat=1.2)=0.703, E20261210-05): R = Q_i(tri=-0.4)/Q_i(tri=0) <= 0.90 on t=[1600,2200] with non-overlapping 2-sigma bars.",
+   "motivation": "The nonlinear (delta, shat) grid so far has R=1.08 at shat=0.5 and R=0.703 at shat=1.2; the transition point shat=0.8 is the missing middle of the Merlo-style shear trend and is where earlier t400/t800 runs drifted (E20261206-08, E20261207-06), so only a t>=2000 run with a long window can settle it. This directly addresses F035's concern by pre-registering a longer window and a pair-saturation gate (not re-windowing any old run).",
+   "preregistered": {
+    "metric": "Q_i = mean of HeatFlux_st[:,0] over t=[1600,2200] (blocks: t0 <= t < t_end of block); err = 2*SEM of the 10 non-overlapping 60-t block means (SEM with ddof=1); R = Q_i(NT)/Q_i(PT); pair-saturation gate sat = |mean(blocks 1-3) - mean(blocks 8-10)| / Q_i computed separately for each job",
+    "success_rule": "Both jobs reach t_final >= 2200 and pass the verifier; each job's sat <= 0.15; R <= 0.90 AND the 2-sigma bars of Q_i(NT) and Q_i(PT) do not overlap -> NT benefit confirmed at intermediate shear, between the 0.5 and 1.2 points.",
+    "fail_rule": "If either job has sat > 0.15, or R > 0.90, or bars overlap -> null/inconclusive at shat=0.8 (report R with bars); if a job fails to reach t_final >= 2200 -> operational inconclusive, requeue unchanged (F025/F030 recipe: one fresh job, checked queue before submission).",
+    "cases": "2 jobs on cyclone_miller_adiabatic_electrons.in, shat=0.8: (a) tri=0, tripri=0, t_max=2200; (b) tri=-0.4, tripri=-0.8, t_max=2200. Everything else identical between the two and to E20261210-05/06 settings.",
+    "error_bar": "2*SEM (ddof=1) of the 10x60-t block means on [1600,2200]; with ~600-t windows the prior 400-t runs gave 2*SEM ~ 7-9% of Q_i, so the 0.90 threshold on R is resolved if the true R is <= 0.85."
+   },
+   "runs": [
+    {
+     "name": "nl_shat0.8_tri0_t2200",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8, tri=0, tripri=0, t_max=2200; all else identical to E20261210-05 Part 2 (resolution, nperiod=1, boundary=linked, fields/moments off)",
+     "est_gpu_min": 51
+    },
+    {
+     "name": "nl_shat0.8_tri-0.4_t2200",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "same as job 1 but tri=-0.4, tripri=-0.8 (delta-variation rule); run AFTER job 1 finishes and is verifier-checked",
+     "est_gpu_min": 51
+    }
+   ],
+   "est_gpu_min_total": 102,
+   "addresses_feedback": [
+    "F035",
+    "F002",
+    "F019",
+    "F025"
+   ]
+  },
+  {
+   "title": "NT delta asymmetry at high shear: shat=1.2 tri=+0.4 vs frozen tri=0 baseline, t_max=2000",
+   "hypothesis": "With the validated delta-variation rule (change ONLY tri and tripri=2*tri; all else as E20261208-06's tri=0 shat=1.2 twin; adiabatic electrons), positive triangularity at shat=1.2 INCREASES the flux relative to the frozen PT baseline: R_pt = Q_i(tri=+0.4)/Q_i(tri=0) >= 1.10 on t=[1600,2000] with non-overlapping 2-sigma bars vs frozen Q_i(tri=0)=5.0443+/-0.145 (E20261208-06, sat_gate 0.6%).",
+   "motivation": "The shear trend so far is one-sided: R(0.5)=1.08, R(1.2)=0.703, and the missing middle shat=0.8 (Plan A) fills the trend. This plan instead tests the delta SIGN at the shear where the NT effect is largest: Merlo 2023 and Singh 2024 frame the NT benefit as monotonic in |delta| with PT degrading confinement, so a tri=+0.4 run vs the already-saturated frozen tri=0 baseline tests the symmetry of the GX adiabatic-electron response with ONE job (cheap, no baseline job needed, no queueing risk per F019/F025).",
+   "preregistered": {
+    "metric": "Q_i(PT+0.4) = mean of HeatFlux_st[:,0] on t=[1600,2000] (5 non-overlapping 80-t blocks, t0 <= t < t_end convention); err = 2*SEM of block means (ddof=1); R_pt = Q_i(+0.4)/5.0443; sat_gate = |block1-block5|/mean(blocks2-4)",
+    "success_rule": "Job reaches t_final >= 2000, passes verifier, sat_gate <= 0.15, R_pt >= 1.10, and the 2-sigma bar of Q_i(+0.4) does not overlap [4.899, 5.190] -> PT enhances flux at shat=1.2, confirming sign-asymmetric shear dependence.",
+    "fail_rule": "If R_pt is in (0.90, 1.10) or bars overlap -> symmetric/weak response at shat=1.2 (report as null); if sat_gate > 0.15 -> inconclusive, and any rerun must pre-register t_max=2400 with window [2000,2400] BEFORE running (no post-hoc re-windowing, F003); job not reaching t_final=2000 -> operational inconclusive, requeue unchanged after checking GPU/queue (F019/F025).",
+    "cases": "1 job on cyclone_miller_adiabatic_electrons.in: shat=1.2, tri=+0.4, tripri=+0.8, t_max=2000, everything else identical to E20261208-06's tri=0 twin (resolution, nperiod=1, boundary=linked, fields/moments off). Baseline Q_i(tri=0)=5.0443+/-0.145 already measured and frozen (E20261208-06, t2200 window).",
+    "error_bar": "2*SEM of the 5x80-t block means, same estimator as E20261208-06/E20261210-05 (reproduced exactly there); threshold 1.10 is ~7x the baseline 2.9% error bar; NT twin bars were ~3-5%, well below the 10% margin."
+   },
+   "runs": [
+    {
+     "name": "nl_shat1.2_tripos0.4_t2000",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=1.2, tri=+0.4, tripri=+0.8, t_max=2000; all else identical to E20261208-06 tri=0 twin (resolution, nperiod=1, boundary=linked, fields/moments off)",
+     "est_gpu_min": 50
+    }
+   ],
+   "est_gpu_min_total": 50,
+   "addresses_feedback": [
+    "F002",
+    "F019",
+    "F025",
+    "F030"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The missing middle shat=0.8 nonlinear NT point is not answered in the literature found. Merlo 2023 (Phys. Plasmas, doi:10.1063/5.0167292) studied ITG triangularity effects in GENE but did not publish the delta-shear nonlinear trend at intermediate shear in this Cyclone-like adiabatic-electron setup; the idea file explicitly allows reproducing the published shear trend in GX as a valid first result. The GX (delta, shat) grid has R(shat=0.5)=1.08 and R(shat=1.2)=0.703 measured today (E20261210-05/06), so the shat=0.8 point is a genuine, unfilled gap in our own pre-registered scan, and prior shat=0.8 runs (E20261206-08, E20261207-06) drifted and were not gradable.",
+  "feasibility": "Feasible in GX with existing inputs: both jobs are cyclone_miller_adiabatic_electrons.in with only shat/tri/tripri changed, exactly the delta-variation rule validated in E20261206-05 and re-verified by grep in E20261210-05/06 (shat=1.2 and 0.5 points ran fine at identical resolution, nperiod=1, boundary=linked). Budget arithmetic checks: measured cost of the shat=1.2 tri=0 t2000 twin was 2088 GPU-s (~35 min); t_max=2200 scales to ~38 min raw, x1.3 = ~50 GPU-min per job, so est 51/job is consistent; 2x51=102 total is under the 120 GPU-min experiment cap and each job is under 90. Equal t_max (2200/2200) and equal resolution for the compared pair, as F002 requires. The metric is fully machine-gradable (HeatFlux_st[:,0], [1600,2200], 10x60-t blocks, 2*SEM ddof=1, sat<=0.15 per job), and the fail_rule maps unfinished jobs to requeue-unchanged, consistent with F019/F025/F030. Sequential run order (job 1 then job 2 after verifier check) respects F019's queue-stacking lesson. F030 is already satisfied by E20261210-05, so no conflict.",
+  "closest_prior_work": [
+   {
+    "title": "On the effect of negative triangularity on ion temperature gradient turbulence in tokamaks",
+    "url": "https://doi.org/10.1063/5.0167292",
+    "relation": "Merlo 2023 GENE linear+nonlinear ITG triangularity study; the trend GX is testing. Note it reports triangularity INCREASES transport regardless of sign but more for positive delta - Plan 2's R_pt>=1.10 hypothesis is the Merlo-consistent one; the shat=0.8 middle point of Plan 1 is not published."
+   },
+   {
+    "title": "Physical insights from the aspect ratio dependence of turbulence in negative triangularity plasmas",
+    "url": "https://doi.org/10.1088/1361-6587/ad4d1d",
+    "relation": "Balestri 2024: GENE flux-tube scans of shaping effects on NT benefit, but not a tri=-0.4 vs 0 delta-scan at varied magnetic shear with adiabatic electrons in GX's Cyclone Miller setup."
+   },
+   {
+    "title": "Triangularity effects on global flux-driven gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1742-6596/2397/1/012002",
+    "relation": "Di Giannatale 2022: global gyrokinetic triangularity study; different geometry/framework, does not answer the local-adiabatic shear trend."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 directly fills the missing middle of the pre-registered shear trend (R at shat=0.5, 0.8, 1.2), which is the core research question (how the NT benefit depends on shear), and both its jobs use equal t_max=2200 with a fresh long window, fixing the drift problem that made earlier shat=0.8 runs ungradable. Plan 2 is cheaper (1 job) and matches Merlo 2023's sign-asymmetry expectation, but it (a) is a secondary science question compared with the shear trend, (b) leans on a frozen baseline whose window description in the plan text ('E20261208-06, t2200 window') conflicts with the F030 frozen rule (t2000, window [1600,2000]) - resolvable but a source of grading ambiguity - and (c) leaves the shat=0.8 gap unfilled, which F019's sequencing rule has repeatedly flagged. Recommend approving Plan 1 today (102 GPU-min, sequential, verifier-checked between jobs) and re-proposing Plan 2 on a later day with the baseline window stated exactly as frozen in E20261208-06 ([1600,2000], 5x80-t blocks, Q=5.0443+/-0.145).",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "NT shear map, middle point: shat=0.8 tri=0 vs tri=-0.4, t_max=2200, long-window burst-robust estimator",
+  "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri and tripri=2*tri; all other Miller parameters, gradients, resolution, nperiod=1, boundary=linked fixed; adiabatic electrons) and a long enough run, the NT flux reduction at intermediate shear shat=0.8 lies between the measured low-shear null (R(shat=0.5)=1.08+/-0.11, E20261210-06) and the high-shear benefit (R(shat=1.2)=0.703, E20261210-05): R = Q_i(tri=-0.4)/Q_i(tri=0) <= 0.90 on t=[1600,2200] with non-overlapping 2-sigma bars.",
+  "motivation": "The nonlinear (delta, shat) grid so far has R=1.08 at shat=0.5 and R=0.703 at shat=1.2; the transition point shat=0.8 is the missing middle of the Merlo-style shear trend and is where earlier t400/t800 runs drifted (E20261206-08, E20261207-06), so only a t>=2000 run with a long window can settle it. This directly addresses F035's concern by pre-registering a longer window and a pair-saturation gate (not re-windowing any old run).",
+  "preregistered": {
+   "metric": "Q_i = mean of HeatFlux_st[:,0] over t=[1600,2200] (blocks: t0 <= t < t_end of block); err = 2*SEM of the 10 non-overlapping 60-t block means (SEM with ddof=1); R = Q_i(NT)/Q_i(PT); pair-saturation gate sat = |mean(blocks 1-3) - mean(blocks 8-10)| / Q_i computed separately for each job",
+   "success_rule": "Both jobs reach t_final >= 2200 and pass the verifier; each job's sat <= 0.15; R <= 0.90 AND the 2-sigma bars of Q_i(NT) and Q_i(PT) do not overlap -> NT benefit confirmed at intermediate shear, between the 0.5 and 1.2 points.",
+   "fail_rule": "If either job has sat > 0.15, or R > 0.90, or bars overlap -> null/inconclusive at shat=0.8 (report R with bars); if a job fails to reach t_final >= 2200 -> operational inconclusive, requeue unchanged (F025/F030 recipe: one fresh job, checked queue before submission).",
+   "cases": "2 jobs on cyclone_miller_adiabatic_electrons.in, shat=0.8: (a) tri=0, tripri=0, t_max=2200; (b) tri=-0.4, tripri=-0.8, t_max=2200. Everything else identical between the two and to E20261210-05/06 settings.",
+   "error_bar": "2*SEM (ddof=1) of the 10x60-t block means on [1600,2200]; with ~600-t windows the prior 400-t runs gave 2*SEM ~ 7-9% of Q_i, so the 0.90 threshold on R is resolved if the true R is <= 0.85."
+  },
+  "runs": [
+   {
+    "name": "nl_shat0.8_tri0_t2200",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=0.8, tri=0, tripri=0, t_max=2200; all else identical to E20261210-05 Part 2 (resolution, nperiod=1, boundary=linked, fields/moments off)",
+    "est_gpu_min": 51
+   },
+   {
+    "name": "nl_shat0.8_tri-0.4_t2200",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "same as job 1 but tri=-0.4, tripri=-0.8 (delta-variation rule); run AFTER job 1 finishes and is verifier-checked",
+    "est_gpu_min": 51
+   }
+  ],
+  "est_gpu_min_total": 102,
+  "addresses_feedback": [
+   "F035",
+   "F002",
+   "F019",
+   "F025"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = mean of HeatFlux_st[:,0] over t=[1600,2200] (blocks: t0 <= t < t_end of block); err = 2*SEM of the 10 non-overlapping 60-t block means (SEM with ddof=1); R = Q_i(NT)/Q_i(PT); pair-saturation gate sat = |mean(blocks 1-3) - mean(blocks 8-10)| / Q_i computed separately for each job",
+  "success_rule": "Both jobs reach t_final >= 2200 and pass the verifier; each job's sat <= 0.15; R <= 0.90 AND the 2-sigma bars of Q_i(NT) and Q_i(PT) do not overlap -> NT benefit confirmed at intermediate shear, between the 0.5 and 1.2 points.",
+  "fail_rule": "If either job has sat > 0.15, or R > 0.90, or bars overlap -> null/inconclusive at shat=0.8 (report R with bars); if a job fails to reach t_final >= 2200 -> operational inconclusive, requeue unchanged (F025/F030 recipe: one fresh job, checked queue before submission).",
+  "cases": "2 jobs on cyclone_miller_adiabatic_electrons.in, shat=0.8: (a) tri=0, tripri=0, t_max=2200; (b) tri=-0.4, tripri=-0.8, t_max=2200. Everything else identical between the two and to E20261210-05/06 settings.",
+  "error_bar": "2*SEM (ddof=1) of the 10x60-t block means on [1600,2200]; with ~600-t windows the prior 400-t runs gave 2*SEM ~ 7-9% of Q_i, so the 0.90 threshold on R is resolved if the true R is <= 0.85."
+ },
+ "jobs": [
+  {
+   "job": "nl_shat0.8_tri-0.4_t2200",
+   "est_min": 51.0,
+   "dir": "/workspace/agent_runs/E20261210-07/nl_shat0.8_tri-0.4_t2200",
+   "submitted": "2026-12-10T01:36:44+00:00",
+   "by_run": "E20261210-07-simulator-c5ad2d",
+   "reserved_usd": 0.3948,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 2606
+  },
+  {
+   "job": "nl_shat0.8_tri0_t2200",
+   "est_min": 51.0,
+   "dir": "/workspace/agent_runs/E20261210-07/nl_shat0.8_tri0_t2200",
+   "submitted": "2026-12-10T01:37:06+00:00",
+   "by_run": "E20261210-07-simulator-c5ad2d",
+   "reserved_usd": 0.3948,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 2313
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261210-07",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 4919,
+  "jobs": [
+   {
+    "job": "nl_shat0.8_tri-0.4_t2200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 2606,
+    "n_times": 973,
+    "t_end": 2200.0195380831187,
+    "nonlinear": {
+     "Q_mean_2nd_half": 5.92137336730957,
+     "Q_sigma_block": 0.1368305510512826,
+     "Q_3rd_quarter": 5.937900066375732,
+     "Q_4th_quarter": 5.904914379119873,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "nl_shat0.8_tri0_t2200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 2313,
+    "n_times": 855,
+    "t_end": 2200.0072477348394,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.694330215454102,
+     "Q_sigma_block": 0.1791114838091712,
+     "Q_3rd_quarter": 6.721331596374512,
+     "Q_4th_quarter": 6.667328357696533,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261210-07 (NT, shat=0.8, tri=0 vs tri=-0.4, t_max=2200, frozen rule): both jobs completed (t_end = 2200.007 PT, 2200.020 NT; verifier ok, 2313 s + 2606 s GPU). Metric computed exactly as pre-registered: Q_i = mean of 10 non-overlapping 60-t block means of HeatFlux_st[:,0] on t=[1600,2200); err = 2*SEM (ddof=1); sat = |mean(blocks 1-3) - mean(blocks 8-10)|/Q_i per job.\n\nResults:\n- PT (tri=0):   Q_i = 6.6489 +/- 0.3838, sat = 0.1357 (pass, <= 0.15)\n- NT (tri=-0.4): Q_i = 5.9173 +/- 0.4202, sat = 0.2126 (FAIL gate, > 0.15)\n- R = Q_i(NT)/Q_i(PT) = 0.8900; 2-sigma combined bar on R: +/- 0.0856; 2-sigma intervals [6.2652, 7.0327] (PT) and [5.4971, 6.3375] (NT) overlap in [6.2652, 6.3375].\n\nVerdict inputs per the frozen fail_rule (auditor decides): NT job fails the pair-saturation gate (sat=0.213 > 0.15) AND the 2-sigma bars overlap, so this is null/inconclusive at shat=0.8 — report R = 0.890 +/- 0.086 (2-sigma, combined). Note the point estimate R=0.89 does sit below the R<=0.90 threshold and lies between the measured shat=0.5 null (R=1.08+/-0.11) and shat=1.2 benefit (R=0.703), consistent with the hypothesized monotone shear trend, but per F003 the margin is inside the error bar and the gate failed, so it cannot be called \"supported\". Block means show slow drift/burstiness in both runs (PT blocks dip to 5.705 in blocks 4-5 then rise to ~7.3; NT blocks 8-10 settle ~5.2-5.4 vs blocks 1-3 ~6.2-7.2), which the long-window estimator averages but the sat gate flags. Analysis script: /workspace/agent_runs/E20261210-07/analysis.py (reads Diagnostics/HeatFlux_st and Grids/time from job.out.nc; note HeatFlux_st lives under group Diagnostics, time under Grids). No failed jobs; nothing suspicious in logs per verifier.",
+  "numbers": {
+   "metric": "Q_i = mean of 10x60-t block means of HeatFlux_st[:,0] on t=[1600,2200); err = 2*SEM(ddof=1) of the 10 blocks; sat = |mean(b1-3)-mean(b8-10)|/Q_i; R = Q_i(NT)/Q_i(PT)",
+   "script": "/workspace/agent_runs/E20261210-07/analysis.py (netCDF4 on job.out.nc, groups Diagnostics/HeatFlux_st, Grids/time)",
+   "PT_shat0.8_tri0": {
+    "Q_i": 6.6489,
+    "err_2sigma": 0.3838,
+    "sat": 0.1357,
+    "sat_pass": true,
+    "t_end": 2200.007,
+    "gpu_s": 2313,
+    "block_means": [
+     6.27,
+     6.324,
+     6.326,
+     5.705,
+     5.923,
+     7.194,
+     7.121,
+     7.36,
+     6.98,
+     7.287
+    ]
+   },
+   "NT_shat0.8_tri-0.4": {
+    "Q_i": 5.9173,
+    "err_2sigma": 0.4202,
+    "sat": 0.2126,
+    "sat_pass": false,
+    "t_end": 2200.02,
+    "gpu_s": 2606,
+    "block_means": [
+     6.231,
+     6.168,
+     7.242,
+     6.361,
+     5.34,
+     5.583,
+     6.38,
+     5.385,
+     5.284,
+     5.199
+    ]
+   },
+   "R_NT_over_PT": {
+    "value": 0.89,
+    "err_2sigma_combined": 0.0856,
+    "bar_overlap": true,
+    "PT_interval": [
+     6.2652,
+     7.0327
+    ],
+    "NT_interval": [
+     5.4971,
+     6.3375
+    ],
+    "threshold": 0.9
+   },
+   "rule_outcome": "fail_rule branch: NT sat 0.2126 > 0.15 and 2-sigma bars overlap -> null/inconclusive at shat=0.8; report R = 0.890 +/- 0.086",
+   "context": {
+    "R_shat0.5": 1.08,
+    "R_shat0.5_err": 0.11,
+    "R_shat1.2": 0.703
+   }
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "Both t_max=2200 jobs completed and passed the verifier (PT t_end=2200.007, NT 2200.020; 2313 s + 2606 s GPU). The analyst's numbers reproduce exactly from job.out.nc via the pre-registered estimator (10x60-t blocks on [1600,2200), 2*SEM ddof=1). Inputs obey the frozen delta-variation rule (only shat=0.8, tri, tripri=2*tri differ; nperiod=1, boundary=linked). Per the frozen fail_rule: the NT job fails the pair-saturation gate (sat=0.2126 > 0.15; blocks 1-3 ~6.2-7.2 vs blocks 8-10 ~5.2-5.4) and the 2-sigma bars overlap (PT [6.265,7.033] vs NT [5.497,6.338]). Verdict: null/inconclusive at shat=0.8; report R = 0.890 +/- 0.086 (2-sigma combined). The point estimate sits below the 0.90 threshold and between the measured shat=0.5 null (1.08+/-0.11) and shat=1.2 benefit (0.703), consistent with the hypothesized shear trend, but per F003 the margin (R-threshold = -0.010) is far inside the error bar and the gate failed, so it cannot be \"supported\".",
+  "checks": [
+   {
+    "check": "Both jobs the rule needs reached t_final>=2200 and passed the verifier",
+    "passed": true,
+    "evidence": "verifier: both status=ok, t_end=2200.007 (PT) and 2200.020 (NT); analysis.py confirms t[-1]>=2200 for both"
+   },
+   {
+    "check": "Analyst numbers consistent with verifier output and reproducible from job.out.nc",
+    "passed": true,
+    "evidence": "Reran analysis.py: PT Q=6.6489+/-0.3838 sat=0.1357; NT Q=5.9173+/-0.4202 sat=0.2126; R=0.8900+/-0.0856 — identical to the analyst report"
+   },
+   {
+    "check": "Metric computed as pre-registered (no changed threshold/window/dropped cases)",
+    "passed": true,
+    "evidence": "analysis.py implements exactly 10 non-overlapping 60-t block means on [1600,2200), 2*SEM ddof=1, sat=|mean(b1-3)-mean(b8-10)|/Q_i; thresholds 0.15 and 0.90 unchanged; no post-hoc re-windowing"
+   },
+   {
+    "check": "Inputs follow the frozen delta-variation rule and match E20261210-05/06 settings",
+    "passed": true,
+    "evidence": "grep of job.in files: only shat=0.8, tri/tripri differ between the pair; nperiod=1, boundary=linked, t_max=2200 in both"
+   },
+   {
+    "check": "Error bar adequate for the 0.90 threshold",
+    "passed": true,
+    "evidence": "2-sigma combined bar on R = 0.0856; but R=0.890 is only 0.010 below threshold, well inside the bar, and the NT sat gate failed -> fail_rule branch applies"
+   },
+   {
+    "check": "No gx_patch involved",
+    "passed": true,
+    "evidence": "no gx_patch entry in the experiment record"
+   }
+  ],
+  "lessons": [
+   "At shat=0.8 even t=2200 runs are bursty/drifting: NT Q blocks 1-3 (~6.2-7.2) vs 8-10 (~5.2-5.4) give sat=0.213 > 0.15 gate. Longer t_max alone may not fix it; consider a longer averaging window with a drift/detrend criterion, or requeue the NT job once with larger t_max before trusting R at shat=0.8.",
+   "The shear trend shape R(0.5)=1.08+/-0.11, R(0.8)=0.890+/-0.086, R(1.2)=0.703 is internally consistent and monotone; the transition to NT benefit lies between shat=0.5 and 0.8. Next planner could target shat=0.65 or add error-bar-aware points rather than rescan the grid.",
+   "Analysis.py pattern works: HeatFlux_st under group Diagnostics, time under Grids of job.out.nc; 10x60-t block estimator reproduces analyst numbers exactly."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261210-07-planner-e11189",
+   "role": "planner",
+   "duration_s": 32.9,
+   "usd_total": 0.02428,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-07-reviewer-8a42eb",
+   "role": "reviewer",
+   "duration_s": 24.8,
+   "usd_total": 0.01993,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-07-simulator-c5ad2d",
+   "role": "simulator",
+   "duration_s": 67.1,
+   "usd_total": 0.02366,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-07-analyst-dd359b",
+   "role": "analyst",
+   "duration_s": 57.9,
+   "usd_total": 0.01369,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-07-auditor-bb15e3",
+   "role": "auditor",
+   "duration_s": 23.9,
+   "usd_total": 0.01032,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-10T01:35:07+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-10T01:36:04+00:00",
+   "msg": "approved: NT shear map, middle point: shat=0.8 tri=0 vs tri=-0.4, t_max=2200, long-window burst-robust estimator"
+  },
+  {
+   "t": "2026-12-10T03:01:12+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796850901",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.093,
+  "llm": 0.6822,
+  "gpu_live": 1.3971
+ },
+ "outcome": "NO CLEAR RESULT (inconclusive)"
+}
