@@ -1,0 +1,100 @@
+{
+ "date_jst": "2026-12-10",
+ "cap_usd": 5.0,
+ "spent_usd": 2.5068,
+ "reserved_usd": 0.8979,
+ "by_kind": {
+  "gpu_uncounted": 0.093,
+  "llm": 0.7572,
+  "gpu": 1.7495
+ },
+ "stop_reason": "8 loops finished",
+ "infra_errors": [
+  "reranker attempt 1: Command '['ssh', '-i', '/home/kentarrito-plasma/.ssh/id_ed25519', '-p', '22407', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'LogLevel=ERROR', 'root@38.34.175.110', 'cat /workspace/boot.rc 2>/dev/null']' timed out after 30 seconds",
+  "reranker attempt 2: instance 64994540 cannot pull its image (machine 138174 blacklisted): registry/network errors for 240 s without progress, last status loading ': Connection refused'"
+ ],
+ "problems": {
+  "bc": {
+   "loops": 4,
+   "usd": 0.8343,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "4 loops done"
+  },
+  "nt": {
+   "loops": 4,
+   "usd": 1.5387,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "4 loops done"
+  }
+ },
+ "experiments": [
+  {
+   "id": "E20261210-01",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X VMEC nonlinear Q_i: plain periodic vs exact periodic at t_max=1200 (finish E20261209-02, addresses F031)"
+  },
+  {
+   "id": "E20261210-02",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "W7-X VMEC nonlinear Q_i: continuous drifts vs exact periodic at npol=1, t_max=1200 (completes the VMEC BC map)"
+  },
+  {
+   "id": "E20261210-03",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "W7-X nonlinear Q_i npol-convergence of exact periodic: is npol=1 enough?"
+  },
+  {
+   "id": "E20261210-04",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "Cheap npol=4 timing smoke: is a full npol4 exact-periodic t_max=1200 run inside the 90-min job cap? (F002-measured estimate for the next loop)"
+  },
+  {
+   "id": "E20261210-05",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "NT step 3f-final + low-shear baseline: shat=1.2 tri=-0.4 t2000 (F030 job) followed by shat=0.5 tri=0 PT baseline, same frozen estimator"
+  },
+  {
+   "id": "E20261210-06",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "NT step 3h: low-shear nonlinear NT point \u2014 shat=0.5 tri=-0.4 vs the frozen shat=0.5 PT baseline (Merlo weak-benefit test)"
+  },
+  {
+   "id": "E20261210-07",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "NT shear map, middle point: shat=0.8 tri=0 vs tri=-0.4, t_max=2200, long-window burst-robust estimator"
+  },
+  {
+   "id": "E20261210-08",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "NT shear map, high-shear point: shat=1.6 tri=0 vs tri=-0.4, t_max=2200, frozen 10x60-block estimator"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.093,
+ "finished_at": "2026-12-10T04:32:16+00:00"
+}
