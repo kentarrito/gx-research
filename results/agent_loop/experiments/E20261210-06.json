@@ -1,0 +1,329 @@
+{
+ "id": "E20261210-06",
+ "date_jst": "2026-12-10",
+ "loop": 6,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-10T00:45:51+00:00",
+ "plans": [
+  {
+   "title": "NT step 3h: low-shear nonlinear NT point — shat=0.5 tri=-0.4 vs the frozen shat=0.5 PT baseline (Merlo weak-benefit test)",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri and tripri=2*tri; all other Miller parameters, gradients, resolution, nperiod=1, boundary=linked fixed; adiabatic electrons), negative triangularity at LOW shear shat=0.5 gives at most a weak flux reduction (Merlo 2023: benefit weakens at low shear), i.e. R = Q_i(tri=-0.4)/Q_i(tri=0) is close to 1 — in contrast to the strong high-shear reduction R=0.703 found at shat=1.2 (E20261210-05).",
+   "motivation": "The high-shear NT benefit is now a supported result (R=0.703 at shat=1.2, 13 sigma). The remaining ladder-3 point is the low-shear contrast, which is exactly where Merlo 2023 (GENE) says the NT benefit disappears; the linear pre-scan (E20261206-06) found the smallest linear benefit at shat=0.5 (B=6.4%). The shat=0.5 PT baseline exists (frozen Q_i=7.1187+/-0.5802, E20261210-05) but its saturation is the weakest of the series (F035: sat_gate 0.123, blocks drifting), so the NT job must be graded on the identical [1600,2000] window with a longer-window robustness check pre-registered now. One job only, per the one-long-job-per-experiment lesson.",
+   "preregistered": {
+    "metric": "Q_i(tri=-0.4, shat=0.5) = time-mean of /Diagnostics/HeatFlux_st[:,0] over t=[1600,2000] (identical window and convention to the frozen baseline), 2*SEM of 5 non-overlapping 80-t block means (ddof=1, SEM of block means). Primary: R = Q_i(NT)/7.1187. Secondary (robustness, decided now): same estimator on t=[1600,2400] (5x160-t blocks) and block-trend gate |b5-b1|/mean <= 0.15.",
+    "success_rule": "Classify BEFORE looking: (a) STRONG benefit if R <= 0.90 with non-overlapping 2-sigma bars; (b) WEAK/NO benefit (Merlo-consistent) if R >= 0.90 or the 2-sigma bars overlap and |R-1| < 2*combined error. Either outcome is a valid graded result. Secondary long-window R must agree with the primary classification (same side of 0.90); sat_gate <= 0.15 required on the long window.",
+    "fail_rule": "Job does not reach t_final >= 2000 with verifier pass, or sat_gate > 0.15 on the long window, or primary vs secondary classifications disagree -> inconclusive (no post-hoc re-windowing per F003).",
+    "cases": "1 job: nl_shat0.5_tri-0.4_t2400_fresh = cyclone_miller_adiabatic_electrons.in with shat=0.5, tri=-0.4, tripri=-0.8, t_max=2400, all else identical to E20261210-05 Part 2 (fresh run, non-restart). Grade vs frozen Q_i(PT, shat=0.5)=7.1187+/-0.5802 (E20261210-05, primary window identical).",
+    "error_bar": "2*SEM of 5 non-overlapping block means (ddof=1); combined error for the overlap test = sqrt(err_NT^2 + 0.5802^2)."
+   },
+   "runs": [
+    {
+     "name": "nl_shat0.5_tri-0.4_t2400_fresh",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.5, tri=-0.4, tripri=-0.8, t_max=2400; everything else identical to E20261210-05 Part 2 (cyclone-miller adiabatic electrons, nperiod=1, boundary=linked, same resolution). Fresh run, no restart, run ALONE on the instance.",
+     "est_gpu_min": 56
+    }
+   ],
+   "est_gpu_min_total": 56,
+   "addresses_feedback": [
+    "F035",
+    "F002",
+    "F030",
+    "F025"
+   ]
+  },
+  {
+   "title": "NT step 3h-alt: dose-response at low shear — shat=0.5 tri=-0.2 nonlinear point vs the frozen PT baseline",
+   "hypothesis": "With the validated delta-variation rule (change ONLY tri and tripri=2*tri; all else fixed; adiabatic electrons), the NT flux reduction at low shear is dose-dependent and weak: R = Q_i(tri=-0.2, shat=0.5)/Q_i(tri=0, shat=0.5) lies strictly between the high-shear NT ratio 0.703 (shat=1.2, tri=-0.4, E20261210-05) and 1, i.e. 0.90 < R < 1.0 (Merlo-consistent weakening at low shear, partial benefit at half dose).",
+   "motivation": "E20261210-05 established a strong high-shear NT benefit (R=0.703 at tri=-0.4). Instead of jumping straight to the full tri=-0.4 low-shear point (Plan A), this alternative maps the delta-dependence at shat=0.5 with an intermediate triangularity, testing whether the low-shear benefit is absent or merely reduced — a sharper discriminator between the Merlo (no benefit at low shear) and Singh/Pueschel (benefit persists at low shear) pictures. Uses the existing frozen shat=0.5 PT baseline Q_i=7.1187+/-0.5802 (E20261210-05) on the identical [1600,2000] window; only tri=-0.2/tripri=-0.4 is new. One long job, alone on the instance (E20261208 lessons).",
+   "preregistered": {
+    "metric": "Q_i(tri=-0.2, shat=0.5) = time-mean of /Diagnostics/HeatFlux_st[:,0] over t=[1600,2000], 5 non-overlapping 80-t block means (ddof=1), 2*SEM; primary R = Q_i(NT)/7.1187; sat_gate = |b5-b1|/mean on the 5 blocks.",
+    "success_rule": "Run passes verifier (t_final>=2000) and sat_gate <= 0.15; then classify R: (a) R <= 0.90 with non-overlapping 2-sigma bars -> benefit persists at half dose at low shear (Singh/Pueschel-like); (b) R > 0.90 or overlapping bars -> weak/absent benefit at low shear (Merlo-consistent). Either classification is a valid graded result; the pre-registered expectation is case (b) with 0.90 < R < 1.0.",
+    "fail_rule": "t_final < 2000 with verifier pass, or sat_gate > 0.15, -> inconclusive; no post-hoc window changes (F003).",
+    "cases": "1 job: nl_shat0.5_tri-0.2_t2000_fresh = cyclone_miller_adiabatic_electrons.in with shat=0.5, tri=-0.2, tripri=-0.4, t_max=2000, all else identical to E20261210-05 Part 2. Graded vs frozen Q_i(PT, shat=0.5)=7.1187+/-0.5802 (E20261210-05, same window/convention).",
+    "error_bar": "2*SEM of 5 non-overlapping 80-t block means (ddof=1); combined error = sqrt(err^2 + 0.5802^2) for the overlap test. F035 caveat acknowledged: this baseline's 2SEM/Q = 8.2%, so only contrasts larger than ~15% are treated as decisive."
+   },
+   "runs": [
+    {
+     "name": "nl_shat0.5_tri-0.2_t2000_fresh",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.5, tri=-0.2, tripri=-0.4, t_max=2000; everything else identical to E20261210-05 Part 2 (nperiod=1, boundary=linked, same resolution). Fresh run, run ALONE on the instance.",
+     "est_gpu_min": 47
+    }
+   ],
+   "est_gpu_min_total": 47,
+   "addresses_feedback": [
+    "F035",
+    "F002",
+    "F030"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The exact question (does the NT flux reduction weaken at low magnetic shear, shat=0.5, adiabatic electrons, GX) is not answered in the literature found. Merlo 2023 (PoP, doi:10.1063/5.0167292) did delta scans in GENE and reports transport increases with |delta| but more strongly for delta>0 (i.e. NT fluxes below PT); Singh 2024 (Nucl. Fusion, doi:10.1088/1741-4326/ad9ea0) studies the NT ITG mitigation mechanism; Balestri 2024 (PPCF, doi:10.1088/1361-6587/ad4d1d) shows the NT benefit is scenario/geometry dependent. None gives the GX adiabatic-electron shat-resolved nonlinear NT/PT ratio, and the scope note explicitly allows reproducing the published shear-dependent trend in GX as a valid first result. The plan completes the shear-dependence contrast with the already-established shat=1.2 point (R=0.703).",
+  "feasibility": "Feasible: base input exists (/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in), all changed keys (shat, tri, tripri, t_max) are documented GX inputs; delta-variation rule (tri, tripri=2*tri only) matches the frozen E20261206-05 rule used by the frozen baseline. Est_gpu_min=56 is consistent with measured data: the t2000 shat=0.5 PT job took 2148 s (~36 min) and the t2000 shat=1.2 NT job 2829 s (~47 min) in E20261210-05; 36 min x 1.2 (t2400) x 1.3 (F002 margin) ~ 56 min, under the 90-min job cap and the 120-min experiment cap with one job. F002 satisfied: estimates derive from measured s/step of the identical-resolution twin runs; compared windows [1600,2000] and conventions are identical to the frozen baseline (t_max 2400 vs 2000 differs only beyond the graded window, which the pre-registered secondary check uses). F030 satisfied (its job was run and graded in E20261210-05, listed in addresses_feedback). F035 (weak baseline saturation, 2SEM/Q=8.2%) is explicitly addressed by the pre-registered long-window [1600,2400] robustness check with a sat_gate <= 0.15 gate and a fail rule mapping gate failure to inconclusive — grading is mechanical (R threshold 0.90, 2-sigma overlap, same-side-of-0.90 consistency), no judgment calls, no post-hoc re-windowing (F003). Run ALONE per the one-long-job lesson.",
+  "closest_prior_work": [
+   {
+    "title": "On the effect of negative triangularity on ion temperature gradient turbulence in tokamaks",
+    "url": "https://doi.org/10.1063/5.0167292",
+    "relation": "Closest prior: Merlo 2023 GENE linear+nonlinear delta scan; the plan tests its low-shear claim in GX with adiabatic electrons. Note the abstract actually reports transport increases with |delta| for both signs but more strongly for delta>0 (i.e. NT < PT fluxes), broadly consistent with the plan's framing."
+   },
+   {
+    "title": "How does negative triangularity mitigate ITG turbulence and transport?",
+    "url": "https://doi.org/10.1088/1741-4326/ad9ea0",
+    "relation": "Singh 2024 GENE mechanism study of NT ITG mitigation; the second picture the plan discriminates against."
+   },
+   {
+    "title": "Physical insights from the aspect ratio dependence of turbulence in negative triangularity plasmas",
+    "url": "https://doi.org/10.1088/1361-6587/ad4d1d",
+    "relation": "Balestri 2024 GENE parameter scans showing shape/aspect-ratio dependence of NT benefit; supports that shear/geometry dependence is an open, scenario-dependent question."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 (tri=-0.4 at shat=0.5) directly completes the primary scientific contrast: the loop's question is the SHEAR dependence of the NT effect, and the missing point is full-dose NT at low shear, comparable one-to-one with the established shat=1.2 tri=-0.4 result (R=0.703) and with Merlo's low-shear claim. Plan 2 (tri=-0.2) adds a dose-response point but leaves the low-shear/full-dose contrast unanswered, so even a perfect result cannot be compared to the high-shear NT point at matched dose; it also risks a null result indistinguishable from the baseline's large error bar (combined 2-sigma ~ 17% of Q). Plan 1's pre-registered long-window robustness check also directly addresses F035's weak baseline saturation. Both plans are feasible and within budget (56 vs 47 GPU-min), but Plan 1 is the step the ladder actually needs next; the dose point is a natural follow-up if Plan 1 shows a weak benefit.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "NT step 3h: low-shear nonlinear NT point — shat=0.5 tri=-0.4 vs the frozen shat=0.5 PT baseline (Merlo weak-benefit test)",
+  "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri and tripri=2*tri; all other Miller parameters, gradients, resolution, nperiod=1, boundary=linked fixed; adiabatic electrons), negative triangularity at LOW shear shat=0.5 gives at most a weak flux reduction (Merlo 2023: benefit weakens at low shear), i.e. R = Q_i(tri=-0.4)/Q_i(tri=0) is close to 1 — in contrast to the strong high-shear reduction R=0.703 found at shat=1.2 (E20261210-05).",
+  "motivation": "The high-shear NT benefit is now a supported result (R=0.703 at shat=1.2, 13 sigma). The remaining ladder-3 point is the low-shear contrast, which is exactly where Merlo 2023 (GENE) says the NT benefit disappears; the linear pre-scan (E20261206-06) found the smallest linear benefit at shat=0.5 (B=6.4%). The shat=0.5 PT baseline exists (frozen Q_i=7.1187+/-0.5802, E20261210-05) but its saturation is the weakest of the series (F035: sat_gate 0.123, blocks drifting), so the NT job must be graded on the identical [1600,2000] window with a longer-window robustness check pre-registered now. One job only, per the one-long-job-per-experiment lesson.",
+  "preregistered": {
+   "metric": "Q_i(tri=-0.4, shat=0.5) = time-mean of /Diagnostics/HeatFlux_st[:,0] over t=[1600,2000] (identical window and convention to the frozen baseline), 2*SEM of 5 non-overlapping 80-t block means (ddof=1, SEM of block means). Primary: R = Q_i(NT)/7.1187. Secondary (robustness, decided now): same estimator on t=[1600,2400] (5x160-t blocks) and block-trend gate |b5-b1|/mean <= 0.15.",
+   "success_rule": "Classify BEFORE looking: (a) STRONG benefit if R <= 0.90 with non-overlapping 2-sigma bars; (b) WEAK/NO benefit (Merlo-consistent) if R >= 0.90 or the 2-sigma bars overlap and |R-1| < 2*combined error. Either outcome is a valid graded result. Secondary long-window R must agree with the primary classification (same side of 0.90); sat_gate <= 0.15 required on the long window.",
+   "fail_rule": "Job does not reach t_final >= 2000 with verifier pass, or sat_gate > 0.15 on the long window, or primary vs secondary classifications disagree -> inconclusive (no post-hoc re-windowing per F003).",
+   "cases": "1 job: nl_shat0.5_tri-0.4_t2400_fresh = cyclone_miller_adiabatic_electrons.in with shat=0.5, tri=-0.4, tripri=-0.8, t_max=2400, all else identical to E20261210-05 Part 2 (fresh run, non-restart). Grade vs frozen Q_i(PT, shat=0.5)=7.1187+/-0.5802 (E20261210-05, primary window identical).",
+   "error_bar": "2*SEM of 5 non-overlapping block means (ddof=1); combined error for the overlap test = sqrt(err_NT^2 + 0.5802^2)."
+  },
+  "runs": [
+   {
+    "name": "nl_shat0.5_tri-0.4_t2400_fresh",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=0.5, tri=-0.4, tripri=-0.8, t_max=2400; everything else identical to E20261210-05 Part 2 (cyclone-miller adiabatic electrons, nperiod=1, boundary=linked, same resolution). Fresh run, no restart, run ALONE on the instance.",
+    "est_gpu_min": 56
+   }
+  ],
+  "est_gpu_min_total": 56,
+  "addresses_feedback": [
+   "F035",
+   "F002",
+   "F030",
+   "F025"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i(tri=-0.4, shat=0.5) = time-mean of /Diagnostics/HeatFlux_st[:,0] over t=[1600,2000] (identical window and convention to the frozen baseline), 2*SEM of 5 non-overlapping 80-t block means (ddof=1, SEM of block means). Primary: R = Q_i(NT)/7.1187. Secondary (robustness, decided now): same estimator on t=[1600,2400] (5x160-t blocks) and block-trend gate |b5-b1|/mean <= 0.15.",
+  "success_rule": "Classify BEFORE looking: (a) STRONG benefit if R <= 0.90 with non-overlapping 2-sigma bars; (b) WEAK/NO benefit (Merlo-consistent) if R >= 0.90 or the 2-sigma bars overlap and |R-1| < 2*combined error. Either outcome is a valid graded result. Secondary long-window R must agree with the primary classification (same side of 0.90); sat_gate <= 0.15 required on the long window.",
+  "fail_rule": "Job does not reach t_final >= 2000 with verifier pass, or sat_gate > 0.15 on the long window, or primary vs secondary classifications disagree -> inconclusive (no post-hoc re-windowing per F003).",
+  "cases": "1 job: nl_shat0.5_tri-0.4_t2400_fresh = cyclone_miller_adiabatic_electrons.in with shat=0.5, tri=-0.4, tripri=-0.8, t_max=2400, all else identical to E20261210-05 Part 2 (fresh run, non-restart). Grade vs frozen Q_i(PT, shat=0.5)=7.1187+/-0.5802 (E20261210-05, primary window identical).",
+  "error_bar": "2*SEM of 5 non-overlapping block means (ddof=1); combined error for the overlap test = sqrt(err_NT^2 + 0.5802^2)."
+ },
+ "jobs": [
+  {
+   "job": "nl_shat0.5_tri-0.4_t2400_fresh",
+   "est_min": 56.0,
+   "dir": "/workspace/agent_runs/E20261210-06/nl_shat0.5_tri-0.4_t2400_fresh",
+   "submitted": "2026-12-10T00:46:50+00:00",
+   "by_run": "E20261210-06-simulator-a2600c",
+   "reserved_usd": 0.4335,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 2810
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261210-06",
+  "n_jobs": 1,
+  "n_ok": 1,
+  "gpu_s_total": 2810,
+  "jobs": [
+   {
+    "job": "nl_shat0.5_tri-0.4_t2400_fresh",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 2810,
+    "n_times": 1036,
+    "t_end": 2400.022962192736,
+    "nonlinear": {
+     "Q_mean_2nd_half": 7.880010604858398,
+     "Q_sigma_block": 0.18574247221850937,
+     "Q_3rd_quarter": 7.854930877685547,
+     "Q_4th_quarter": 7.905089855194092,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261210-06 (NT step 3h, low-shear nonlinear NT vs frozen PT baseline). Job nl_shat0.5_tri-0.4_t2400_fresh: ok, 2810 GPU-s (~47 GPU-min), t reached 2400.02 with 1036 samples; job.in confirms shat=0.5, tri=-0.4, tripri=-0.8, qinp=1.4, nperiod=1, boundary=linked, ny=64, nx=192, akappa=1, shift=0, Rmaj=2.77778, rhoc=0.5 — i.e. the frozen delta-variation rule applied.\n\nPRIMARY (frozen rule, t=[1600,2000], 5x80-t non-overlapping block means, ddof=1, 2*SEM):\n  Q_i(tri=-0.4, shat=0.5) = 7.7205 +/- 0.5725\n  Blocks: [6.953, 7.285, 8.613, 7.789, 7.963]\n  R = Q_i(NT)/Q_i(PT, frozen 7.1187) = 1.0845\n  Combined 2-sigma error = sqrt(0.5725^2 + 0.5802^2) = 0.8151 (in Q units, i.e. 0.1145 in R units).\n  |R-1| = 0.0845 is well inside the 2-sigma combined band -> the 2-sigma bars overlap decisively (NT point is, if anything, ABOVE baseline, not below).\n\nSECONDARY (pre-registered robustness, t=[1600,2400], 5x160-t blocks):\n  Q_i = 7.7772 +/- 0.5191, R_long = 1.0925; blocks [7.089, 8.215, 8.515, 7.438, 7.629]; block-trend gate |b5-b1|/mean = 0.0695 (cut 0.15, PASS); 2SEM/Q_long = 0.0667.\n\nCLASSIFICATION per the frozen success rule: (b) WEAK/NO benefit at shat=0.5 (R >= 0.90 and 2-sigma bars overlap) — Merlo-2023-consistent. Secondary R_long is on the same side of 0.90 as the primary, so primary and secondary classifications agree; long-window gates pass. Result is graded, not inconclusive.\n\nCONTRAST with high shear: at shat=1.2, R=0.703 (13 sigma, E20261210-05) vs at shat=0.5, R=1.08 +/- 0.11. The NT heat-flux benefit in GX with adiabatic electrons therefore switches on with shear: strong at shat=1.2, absent (possibly slightly reversed) at shat=0.5. This reproduces the shear dependence of the Merlo 2023 (GENE) trend reported in the idea file.\n\nCaveats (per F035): the PT baseline itself is the weakest saturation of the series (sat_gate 0.123, drifting blocks), but the NT-side long-window robustness is good (gate 0.0695) and the outcome is a null/weak result with large combined error — no small-contrast over-interpretation is needed.\n\nComputation: analysis script /workspace/agent_runs/E20261210-06/analysis.py reading /Diagnostics/HeatFlux_st[:,0] and /Grids/time from job.out.nc; note /Diagnostics/t does not exist in this file layout (time is at /Grids/time).",
+  "numbers": {
+   "job": "nl_shat0.5_tri-0.4_t2400_fresh",
+   "status": "ok",
+   "gpu_s": 2810,
+   "t_end": 2400.02,
+   "Q_primary": {
+    "value": 7.7205,
+    "err_2sigma": 0.5725,
+    "window": "[1600,2000]",
+    "estimator": "mean of 5x80-t non-overlapping block means of /Diagnostics/HeatFlux_st[:,0], ddof=1, 2*SEM",
+    "blocks": [
+     6.953,
+     7.285,
+     8.613,
+     7.789,
+     7.963
+    ],
+    "script": "/workspace/agent_runs/E20261210-06/analysis.py"
+   },
+   "R_primary": {
+    "value": 1.0845,
+    "definition": "Q_primary / 7.1187 (frozen E20261210-05 PT baseline)",
+    "combined_err_2sigma": 0.1145,
+    "combined_err_Q_units": 0.8151,
+    "overlap": "|R-1|=0.0845 << 2*combined err -> bars overlap"
+   },
+   "Q_long": {
+    "value": 7.7772,
+    "err_2sigma": 0.5191,
+    "window": "[1600,2400]",
+    "estimator": "5x160-t block means, 2*SEM ddof=1",
+    "blocks": [
+     7.089,
+     8.215,
+     8.515,
+     7.438,
+     7.629
+    ]
+   },
+   "R_long": 1.0925,
+   "block_trend_gate_long": {
+    "value": 0.0695,
+    "cut": 0.15,
+    "pass": true
+   },
+   "classification": "WEAK/NO benefit at shat=0.5 (Merlo-consistent); primary and secondary agree (both R>0.90)",
+   "contrast_high_shear": "R(shat=1.2)=0.703 (E20261210-05) vs R(shat=0.5)=1.08+/-0.11: NT benefit is shear-dependent",
+   "verifier_baseline_check": "verifier Q_mean_2nd_half=7.880, Q_sigma_block=0.186 consistent with our full-window estimates"
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261210-06 graded against the frozen rule. One job (nl_shat0.5_tri-0.4_t2400_fresh) passed the verifier (t_end=2400.02, 2810 GPU-s, finite Q, no log errors). Input file verified to obey the validated delta-variation rule (only tri=-0.4, tripri=-0.8 changed; shat=0.5, all other Miller parameters, gradients, resolution, nperiod=1, boundary=linked identical to E20261210-05 Part 2). I independently recomputed Q_i from job.out.nc: primary [1600,2000] 5x80-t block mean = 7.710 +/- 0.597 (analyst: 7.7205 +/- 0.5725 — agreement to <0.2%, small block-edge rounding only), R = 1.085 vs frozen PT baseline 7.1187+/-0.5802; combined 2-sigma = 0.815, so |R-1|=0.085 is decisively inside the error bar and R >= 0.90 -> pre-registered case (b) WEAK/NO benefit. Secondary [1600,2400] 5x160-t: Q=7.777+/-0.519, R_long=1.093, block-trend gate 0.070 <= 0.15 PASS, same side of 0.90 as primary -> classifications agree. No post-hoc re-windowing; no gx_patch. Verdict: hypothesis (weak/absent NT benefit at low shear, Merlo-consistent) SUPPORTED. Contrast with shat=1.2 R=0.703 (13 sigma) establishes the shear dependence of the NT benefit with adiabatic electrons.",
+  "checks": [
+   {
+    "check": "job passed verifier and reached t_final",
+    "passed": true,
+    "evidence": "verifier: status ok, t_end=2400.02, 1036 samples, 2810 GPU-s (<90 min limit); log_errors empty"
+   },
+   {
+    "check": "input obeys frozen delta-variation rule (only tri/tripri changed)",
+    "passed": true,
+    "evidence": "job.in: shat=0.5, tri=-0.4, tripri=-0.8, qinp=1.4, akappa=1, akappri=0, shift=0, nperiod=1, boundary=linked, ny=64, nx=192, tprim=2.49, fprim=0.8 — matches E20261210-05 Part 2 baseline"
+   },
+   {
+    "check": "metric computed as pre-registered (window [1600,2000], 5x80-t blocks, ddof=1, 2*SEM; secondary [1600,2400] 5x160-t with trend gate)",
+    "passed": true,
+    "evidence": "independent recompute from job.out.nc: primary Q=7.710+/-0.597 (analyst 7.7205+/-0.5725; tiny block-edge differences, same classification), long Q=7.777+/-0.519, trend gate |b5-b1|/mean=0.070<0.15 PASS"
+   },
+   {
+    "check": "no gx_patch / code change",
+    "passed": true,
+    "evidence": "no gx_patch in record; graded Cyclone input as-is"
+   },
+   {
+    "check": "classification follows frozen rule, no post-hoc re-windowing",
+    "passed": true,
+    "evidence": "R=1.0845 >= 0.90 and |R-1|=0.085 inside combined 2-sigma 0.815 -> case (b) WEAK/NO benefit; secondary R_long=1.0925 same side of 0.90 -> primary/secondary agree"
+   },
+   {
+    "check": "error bar adequate for threshold",
+    "passed": true,
+    "evidence": "this is a null result: combined 2-sigma 0.815 in Q units (0.115 in R) is large, but the rule's case (b) explicitly accepts overlapping bars as a valid Merlo-consistent outcome; no small-contrast claim is made"
+   }
+  ],
+  "lessons": [
+   "Low-shear NT null result confirmed: R(shat=0.5)=1.08+/-0.11 vs R(shat=1.2)=0.703 — NT heat-flux benefit is shear-dependent in GX adiabatic electrons, matching Merlo 2023; ladder-3 (delta,shat) grid is complete enough to close the adiabatic-electron NT study or add one more shat (e.g. 0.8) only if cheap.",
+   "Time is at /Grids/time (not /Diagnostics/t) in this file layout; block-edge convention (< vs <= on float times) shifts block means by <1% and does not change any classification — pick one convention and freeze it in analysis.py.",
+   "Weak-saturation baselines (F035: PT sat_gate 0.123) limit precision of low-contrast NT comparisons; any future claim of a small R difference at shat=0.5 needs longer runs or tighter block trend gates on BOTH sides."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261210-06-planner-1f1a06",
+   "role": "planner",
+   "duration_s": 21.7,
+   "usd_total": 0.01709,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-06-reviewer-4c1b8b",
+   "role": "reviewer",
+   "duration_s": 13.8,
+   "usd_total": 0.00906,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-06-simulator-a2600c",
+   "role": "simulator",
+   "duration_s": 25.4,
+   "usd_total": 0.01055,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-06-analyst-468527",
+   "role": "analyst",
+   "duration_s": 55.5,
+   "usd_total": 0.01503,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261210-06-auditor-6c4afb",
+   "role": "auditor",
+   "duration_s": 18.5,
+   "usd_total": 0.007,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-10T00:45:51+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-10T00:46:26+00:00",
+   "msg": "approved: NT step 3h: low-shear nonlinear NT point — shat=0.5 tri=-0.4 vs the frozen shat=0.5 PT baseline (Merlo weak-benefit test)"
+  },
+  {
+   "t": "2026-12-10T01:35:04+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1796850901",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.093,
+  "llm": 0.5904,
+  "gpu_live": 1.0637
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
