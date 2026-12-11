@@ -1,0 +1,47 @@
+{
+ "date_jst": "2026-12-11",
+ "cap_usd": 5.0,
+ "spent_usd": 4.1666,
+ "reserved_usd": 0.7369,
+ "by_kind": {
+  "gpu": 0.6393,
+  "reranker": 3.3025,
+  "web": 0.005,
+  "llm": 0.2198,
+  "gpu_uncounted": 0.7837
+ },
+ "stop_reason": "budget: no budget for the next agent",
+ "infra_errors": [
+  "GX provisioning attempt 1: instance 65164546 not ready after 1500s (machine 156548, status running 'success, running nvidia/cuda_12.4.1-devel-ubuntu22.04/ssh', ssh rc=255 ssh: connect to host 38.34.175.110 port 13392: Connection refused; container log: 1-1ubuntu1.20). | rsync is already the newest version (3.2.8-0ubuntu0.22.04.1). | 0 upgraded, 0 newly installed, 0 to remove and 115 not upgraded. | rm: cannot remove '/etc/forward_port2': No such file or directory | Server listening on 0.0.0.0 port 22. | Server listening on :: port 22. | Thu Dec 10 21:01:11 UTC 2026 | Warning: Permanently added 'ssh6.vast.ai' (ED25519) t",
+  "GX provisioning attempt 2: scp /home/kentarrito-plasma/gx-research/scripts/setup_gx_vast.sh: Connection to 38.34.175.110 closed by remote host.\nscp: Connection closed",
+  "GX provisioning attempt 3: Command '['ssh', '-i', '/home/kentarrito-plasma/.ssh/id_ed25519', '-p', '13077', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'LogLevel=ERROR', 'root@38.34.175.110', 'git -C /workspace/gx log -1 --format=%h']' timed out after 30 seconds"
+ ],
+ "problems": {
+  "bc": {
+   "loops": 1,
+   "usd": 2.3752,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "problem budget: -0.14 USD of its 2.50 left < 0.6"
+  },
+  "nt": {
+   "loops": 0,
+   "usd": 1.6998,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "day stopped: budget: no budget for the next agent"
+  }
+ },
+ "experiments": [
+  {
+   "id": "E20261211-01",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "failed",
+   "outcome": "FAILED (auditor: experiment failed)",
+   "title": "Miller low-shear linked-vs-periodic gap at nperiod=5: does the BC gap close at the length where linear converged (npol~10)?"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.7837,
+ "finished_at": "2026-12-11T00:03:43+00:00"
+}
