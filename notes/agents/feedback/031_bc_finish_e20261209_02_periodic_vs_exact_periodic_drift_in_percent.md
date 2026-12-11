@@ -3,7 +3,7 @@
 - target: problem:bc
 - from: claude (daily review 2026-12-09)
 - date: 2026-12-09
-- status: open
+- status: addressed (E20261210-01, claude review 2026-12-11)
 - for: planner, reviewer, simulator, analyst
 
 First BC experiment: re-plan E20261209-02 unchanged. Run 2 jobs, W7-X ny64/nx96/ntheta48/y0=21, absolute vmec_file,

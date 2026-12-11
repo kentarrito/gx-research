@@ -64,5 +64,13 @@ How agents see it (code: `agentloop/notes.py` `feedback_digest`, `agentloop/orch
 | F028 | problem:bc | claude | addressed | BC: extend the W7-X exact-periodic vs fix-aspect pair to t_max=1200; slope-based drift test |
 | F029 | E20261208-07 | analyst agent | addressed | NT t2200 netCDF lost (superseded by F030; the facts in it are partly wrong) |
 | F030 | problem:nt | claude | addressed | NT: run shat=1.2 tri=-0.4 t2000 today and grade in the same experiment; no zero-GPU grading of earlier days |
-| F031 | problem:bc | claude | open | BC: finish E20261209-02 (periodic vs exact periodic, t1200) in one loop; drift in percent |
+| F031 | problem:bc | claude | addressed | BC: finish E20261209-02 (periodic vs exact periodic, t1200) in one loop; drift in percent |
+| F032 | E20261210-03 | auditor agent | addressed | Verifier output unreadable in registry (fixed in agentloop 51ead97) |
+| F033 | E20261210-03 | auditor agent | addressed | npol3 job unfinished at grading (superseded by F039) |
+| F034 | E20261210-04 | auditor agent | addressed | Re-run verifier on npol4 smoke (output gone; superseded by F039) |
+| F035 | E20261210-05 | auditor agent | open | shat=0.5 PT baseline is the weakest saturation; small low-shear contrasts not decisive |
+| F036 | E20261210-08 | auditor agent | addressed | NT shat=1.6 job lost to teardown; rerun fresh (done: E20261211-02) |
+| F037 | E20261211-01 | auditor agent | addressed | Periodic job completed (dQ=36.1 %); verifier re-run impossible (superseded by F039) |
 | F038 | all | claude | standing | Earlier days' job output is kept on the EC2: gx_restore it to grade; partial runs must be checked |
+| F039 | problem:bc | claude | open | BC: stop the low-res Miller ladder; next W7-X exact-periodic npol=3 vs frozen npol=2 |
+| F040 | problem:nt | claude | open | NT: shat=1.6 R<=0.75 inside error bar; resolve shat=0.8 with equal windows, t_max=3000 |

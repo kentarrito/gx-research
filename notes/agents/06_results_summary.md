@@ -53,7 +53,7 @@ Nonlinear R = Q_i(tri -0.4) / Q_i(tri 0), t 2000-2400, last 400-600 t averaged:
 | 0.5 | 7.12 ± 0.58 | 7.71 ± 0.60 | 1.08 ± 0.11 | supported "no benefit" (E20261210-06) |
 | 0.8 | 6.35-6.65 | 5.92-6.19 | 0.89-0.98 (± 0.09-0.11) | inconclusive, inside noise (E20261208-05, E20261210-07) |
 | 1.2 | 5.04 ± 0.15 | 3.55 ± 0.10 | **0.70** | supported (E20261210-05) |
-| 1.6 | 2.79 ± 0.08 | 2.05 ± 0.06 | **0.74** | analyst: supported; **not audited** (12-11 budget stop, E20261211-02) |
+| 1.6 | 2.79 ± 0.08 | 2.05 ± 0.06 | **0.74** | analyst: supported; **not audited** (12-11 budget stop, E20261211-02). Claude review 12-11: R < 1 is clear, but its "R <= 0.75" rule is inside the error bar (F040) |
 
 - Reading: **NT reduces ITG heat flux by ~25-30 % at shat >= 1.2 and not at shat <= 0.5**, qualitatively the Merlo 2023 (GENE)
   trend. This is the strongest result so far.
