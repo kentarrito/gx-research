@@ -1,0 +1,321 @@
+{
+ "id": "E20261212-03",
+ "date_jst": "2026-12-12",
+ "loop": 3,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-11T22:31:51+00:00",
+ "plans": [
+  {
+   "title": "NT step 4a (F040): shat=0.8 PT arm at t_max=3000 with the frozen [2000,3000) 10x100-t estimator (first of the equal-window pair)",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri/tripri varied; all else fixed; adiabatic electrons), a fresh shat=0.8 tri=0 run to t_max=3000 reaches a statistically usable saturated state on the long late window t=[2000,3000): 2*SEM of the 10x100-t block means <= 10% of Q_i and the block1->block10 drift <= 10%, curing both known failure modes (E20261210-07 sat_gate=0.213 drift; E20261208-08's fragile 5x80-t blocks; F035 weak-saturation warning). This frozen Q_i(PT, shat=0.8, [2000,3000)) becomes the comparator for the NT arm next experiment.",
+   "motivation": "F040 prescribes resolving shat=0.8 with equal windows (t_max=3000 both arms, same [2000,3000) window, 10x100-t blocks) and forbids re-running shat=1.6. Budget left today (2.11 USD) cannot fit two 77-min jobs in one experiment (sum > 120 GPU-min), and E20261210-08 showed two ~57-min jobs in one experiment are fragile; so this experiment runs the PT arm alone, one long job per experiment (E20261208-06/08 lesson).",
+   "preregistered": {
+    "metric": "Q_i = mean over t in [2000,3000) of HeatFlux_st[:,0] (group Diagnostics, time /Grids/time, half-open block-edge convention), 10 consecutive 100-t blocks, error = 2*SEM of block means (ddof=1); also sat = |block10-block1|/mean",
+    "success_rule": "Job reaches t_final>=3000, passes verifier, and 2*SEM/Q_i <= 0.10 AND sat <= 0.10; Q_i is then the frozen PT comparator at shat=0.8",
+    "fail_rule": "If t_final<3000 or verifier fails, or 2*SEM/Q_i > 0.10 or sat > 0.10, record inconclusive and pre-register an even longer t_max in the follow-up",
+    "cases": "1 job: nl_shat0.8_tri0_t3000_fresh. The NT contrast R=Q_i(tri=-0.4)/Q_i(PT) is graded in the NEXT experiment against this frozen value with the identical estimator (same window, t_max, blocks) — no post-hoc windowing per F003",
+    "error_bar": "2*SEM of the 10 block means; threshold (0.10) is ~3x larger than the achievable 2*SEM/Q (~0.03-0.05 expected at 600-t averaging)"
+   },
+   "runs": [
+    {
+     "name": "nl_shat0.8_tri0_t3000_fresh",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8, tri=0, tripri=0 (unchanged from baseline), t_max=3000, nperiod=1, boundary=linked; nothing else changed (resolution, gradients as in all prior NT arms). Estimate: measured ~1.19 s/t at shat=0.8 (E20261210-07/08: 2313-2626 s for 2200 t) x 3000 t = 3570 s x 1.3 = 4640 s = 77 GPU-min.",
+     "est_gpu_min": 77
+    }
+   ],
+   "est_gpu_min_total": 77,
+   "addresses_feedback": [
+    "F040",
+    "F035",
+    "F002",
+    "F003"
+   ]
+  },
+  {
+   "title": "NT step 4a-alt (F040): shat=0.8 PT and NT arms at t_max=2300 with identical [1700,2300) 10x60-t estimator, both jobs in one experiment",
+   "hypothesis": "With the validated delta-variation rule (only tri/tripri varied; all else fixed; adiabatic electrons), running BOTH shat=0.8 arms to the same t_max=2300 and averaging the same late window t=[1700,2300) in 10x60-t blocks gives 2*SEM/Q_i small enough that R = Q_i(tri=-0.4)/Q_i(tri=0) <= 0.90 is resolved with non-overlapping 2-sigma bars, testing whether the raw NT benefit at shat=0.8 (R=0.890 in E20261210-07, ungradable NT sat gate 0.213) is real at equal windows.",
+   "motivation": "F040 asks to resolve shat=0.8 with equal windows; this alternative does both arms in one experiment with identical t_max and window (F003-compliant) at t_max=2300 so the total fits the 120 GPU-min cap. One-knob-shorter than the PT-first split (Plan 1), but grades the full contrast in a single day.",
+   "preregistered": {
+    "metric": "Q_i = mean over t in [1700,2300) of HeatFlux_st[:,0] (group Diagnostics, time /Grids/time, half-open convention), 10 consecutive 60-t blocks, error = 2*SEM of block means (ddof=1); sat_i = |block10-block1|/mean per arm; R = Q_i_NT/Q_i_PT",
+    "success_rule": "Both jobs reach t_final>=2300 and pass the verifier; each arm's 2*SEM/Q_i <= 0.09 and sat_i <= 0.12; R <= 0.90 with non-overlapping 2-sigma bars on R",
+    "fail_rule": "If any job fails to reach t=2300/verifier, inconclusive (operational). If gates pass but R > 0.90 or bars overlap, NT benefit at shat=0.8 is not supported at this window; if R <= 0.90 within bars, record the trend point with its error",
+    "cases": "2 jobs: nl_shat0.8_tri0_t2300 and nl_shat0.8_tri-0.4_t2300 (tri=-0.4, tripri=-0.8; only tri/tripri differ)",
+    "error_bar": "2*SEM of the 10 block means per arm, propagated to R; if the contrast is again inside bars (like E20261208-05's 2*SEM~7-9%), the fail rule records it as 'no resolution at 600-t averaging' rather than a physics null",
+    "note": "Risk acknowledged: E20261210-08 showed two ~45-57-min jobs in one experiment are fragile (second arm was killed). Mitigation: simulator must check GPU occupancy before submitting job 2 and copy each arm's output to the persistent path immediately; if job 1 runs long, defer job 2 to a follow-up experiment rather than risk both."
+   },
+   "runs": [
+    {
+     "name": "nl_shat0.8_tri0_t2300",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8, t_max=2300, nperiod=1, boundary=linked; all else as prior NT arms. Estimate: measured ~1.05-1.19 s/t at shat=0.8 (E20261210-07: 2313 s for 2200 t = 1.05 s/t) -> 1.19 s/t x 2300 = 2737 s x 1.3 = 3558 s = 59 GPU-min.",
+     "est_gpu_min": 59
+    },
+    {
+     "name": "nl_shat0.8_tri-0.4_t2300",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "same but tri=-0.4, tripri=-0.8 (delta-variation rule). Estimate: measured 2606 s for 2200 t = 1.18 s/t x 2300 = 2714 s x 1.3 = 3528 s = 59 GPU-min.",
+     "est_gpu_min": 59
+    }
+   ],
+   "est_gpu_min_total": 118,
+   "addresses_feedback": [
+    "F040",
+    "F035",
+    "F002",
+    "F003"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The literature (Balestri 2024 PPCF aspect-ratio study; Di Giannatale 2025 PPCF TCV NT/PT ORB5-GENE; Hoffmann 2024 PPCF; Ulbl 2025/2026 NF/PoP) shows NT turbulence reduction is scenario- and geometry-dependent, but no published GX run resolves the delta<0 vs delta=0 nonlinear Q_i contrast at shat=0.8 with adiabatic electrons and equal-window error bars; the specific shat=0.8 point is an open step in this loop's own shear map (existing points: R=1.08 at 0.5, 0.703 at 1.2, 0.735 at 1.6), not answered by the papers found.",
+  "feasibility": "Feasible and budget-clean. Base input exists and was used unchanged in E20261210-07/08; the delta-variation rule (only tri/tripri=2*tri differ, everything else identical to all prior NT arms) is validated. Budget arithmetic per F002: measured ~1.19 s/t at shat=0.8 (E20261210-07: 2313 s / 2200 t; E20261210-08 PT: 2626 s / 2200 t) x 3000 t x 1.3 = 4641 s = 77 GPU-min <= 90 per job and <= 120 total. The plan is exactly the design F040 prescribes (PT arm first, t_max=3000, window [2000,3000), 10x100-t blocks, 2*SEM ddof=1), addresses the two known failure modes (E20261210-07 NT sat gate 0.213; E20261208-08 fragile 5x80-t blocks), and pre-registers a threshold (2*SEM/Q and sat <= 0.10) comfortably above the achievable noise (~0.03-0.05). The metric is gradable without judgment from HeatFlux_st[:,0] over Grids/time with the half-open convention, and it grades only the PT arm today (no cross-window R comparison, F003-compliant); the NT arm comparison is explicitly deferred to the next experiment with the identical estimator.",
+  "closest_prior_work": [
+   {
+    "title": "Physical insights from the aspect ratio dependence of turbulence in negative triangularity plasmas",
+    "url": "https://doi.org/10.1088/1361-6587/ad4d1d",
+    "relation": "closest prior work: GENE flux-tube study of when NT shaping reduces turbulence (scenario-dependent, geometry parameters other than delta also matter); the GX adiabatic-electron delta x shear question at shat=0.8 remains open"
+   },
+   {
+    "title": "Collisional effects on positive and negative triangularity through local and global temperature gradient-driven and flux-driven gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/adef7a",
+    "relation": "TCV NT vs PT gyrokinetic flux comparison (ORB5/GENE); does not isolate the shat dependence with adiabatic electrons as planned here"
+   },
+   {
+    "title": "Investigation of triangularity effects on tokamak edge turbulence through multi-fidelity gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/ad9e6f",
+    "relation": "triangularity effect on turbulence via gyro-moment/GK, edge-focused, different regime"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 is precisely the design the standing feedback F040 prescribes (two single-job experiments, t_max=3000, same [2000,3000) window, 10x100-t blocks). Plan 2 must be rejected on three grounds: (1) Statistical power: with per-arm 2*SEM/Q ~ 0.09, the combined 2-sigma on R is ~0.13, and the pre-registered success threshold R <= 0.90 has an expected margin of only ~0.01 (E20261210-07 raw R was 0.890) — far inside the error bar, so even a 'success' outcome would be inconclusive per F003, repeating exactly the E20261211-02 mistake it claims to fix. (2) Operational risk: F002/E20261210-08 evidence shows stacking two ~59-min jobs in one experiment is fragile (the NT arm was killed at t=1658 by instance loss), and 118 GPU-min total leaves no margin against the 120 cap if either job overruns its 1.3x factor. (3) The shorter t_max=2300/[1700,2300) window weakens averaging precisely where shat=0.8 shows 10-15% window-to-window variability (F040). Plan 2's own mitigation ('defer job 2 if job 1 runs long') concedes the point and collapses into Plan 1 anyway.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "NT step 4a (F040): shat=0.8 PT arm at t_max=3000 with the frozen [2000,3000) 10x100-t estimator (first of the equal-window pair)",
+  "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri/tripri varied; all else fixed; adiabatic electrons), a fresh shat=0.8 tri=0 run to t_max=3000 reaches a statistically usable saturated state on the long late window t=[2000,3000): 2*SEM of the 10x100-t block means <= 10% of Q_i and the block1->block10 drift <= 10%, curing both known failure modes (E20261210-07 sat_gate=0.213 drift; E20261208-08's fragile 5x80-t blocks; F035 weak-saturation warning). This frozen Q_i(PT, shat=0.8, [2000,3000)) becomes the comparator for the NT arm next experiment.",
+  "motivation": "F040 prescribes resolving shat=0.8 with equal windows (t_max=3000 both arms, same [2000,3000) window, 10x100-t blocks) and forbids re-running shat=1.6. Budget left today (2.11 USD) cannot fit two 77-min jobs in one experiment (sum > 120 GPU-min), and E20261210-08 showed two ~57-min jobs in one experiment are fragile; so this experiment runs the PT arm alone, one long job per experiment (E20261208-06/08 lesson).",
+  "preregistered": {
+   "metric": "Q_i = mean over t in [2000,3000) of HeatFlux_st[:,0] (group Diagnostics, time /Grids/time, half-open block-edge convention), 10 consecutive 100-t blocks, error = 2*SEM of block means (ddof=1); also sat = |block10-block1|/mean",
+   "success_rule": "Job reaches t_final>=3000, passes verifier, and 2*SEM/Q_i <= 0.10 AND sat <= 0.10; Q_i is then the frozen PT comparator at shat=0.8",
+   "fail_rule": "If t_final<3000 or verifier fails, or 2*SEM/Q_i > 0.10 or sat > 0.10, record inconclusive and pre-register an even longer t_max in the follow-up",
+   "cases": "1 job: nl_shat0.8_tri0_t3000_fresh. The NT contrast R=Q_i(tri=-0.4)/Q_i(PT) is graded in the NEXT experiment against this frozen value with the identical estimator (same window, t_max, blocks) — no post-hoc windowing per F003",
+   "error_bar": "2*SEM of the 10 block means; threshold (0.10) is ~3x larger than the achievable 2*SEM/Q (~0.03-0.05 expected at 600-t averaging)"
+  },
+  "runs": [
+   {
+    "name": "nl_shat0.8_tri0_t3000_fresh",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=0.8, tri=0, tripri=0 (unchanged from baseline), t_max=3000, nperiod=1, boundary=linked; nothing else changed (resolution, gradients as in all prior NT arms). Estimate: measured ~1.19 s/t at shat=0.8 (E20261210-07/08: 2313-2626 s for 2200 t) x 3000 t = 3570 s x 1.3 = 4640 s = 77 GPU-min.",
+    "est_gpu_min": 77
+   }
+  ],
+  "est_gpu_min_total": 77,
+  "addresses_feedback": [
+   "F040",
+   "F035",
+   "F002",
+   "F003"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = mean over t in [2000,3000) of HeatFlux_st[:,0] (group Diagnostics, time /Grids/time, half-open block-edge convention), 10 consecutive 100-t blocks, error = 2*SEM of block means (ddof=1); also sat = |block10-block1|/mean",
+  "success_rule": "Job reaches t_final>=3000, passes verifier, and 2*SEM/Q_i <= 0.10 AND sat <= 0.10; Q_i is then the frozen PT comparator at shat=0.8",
+  "fail_rule": "If t_final<3000 or verifier fails, or 2*SEM/Q_i > 0.10 or sat > 0.10, record inconclusive and pre-register an even longer t_max in the follow-up",
+  "cases": "1 job: nl_shat0.8_tri0_t3000_fresh. The NT contrast R=Q_i(tri=-0.4)/Q_i(PT) is graded in the NEXT experiment against this frozen value with the identical estimator (same window, t_max, blocks) — no post-hoc windowing per F003",
+  "error_bar": "2*SEM of the 10 block means; threshold (0.10) is ~3x larger than the achievable 2*SEM/Q (~0.03-0.05 expected at 600-t averaging)"
+ },
+ "jobs": [
+  {
+   "job": "nl_shat0.8_tri0_t3000_fresh",
+   "est_min": 77.0,
+   "dir": "/workspace/agent_runs/E20261212-03/nl_shat0.8_tri0_t3000_fresh",
+   "submitted": "2026-12-11T22:34:18+00:00",
+   "by_run": "E20261212-03-simulator-b2ef34",
+   "reserved_usd": 0.596,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 3170
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261212-03",
+  "n_jobs": 1,
+  "n_ok": 1,
+  "gpu_s_total": 3170,
+  "jobs": [
+   {
+    "job": "nl_shat0.8_tri0_t3000_fresh",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 3170,
+    "n_times": 1165,
+    "t_end": 3000.0122266899834,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.673880577087402,
+     "Q_sigma_block": 0.15626074133311563,
+     "Q_3rd_quarter": 6.578325271606445,
+     "Q_4th_quarter": 6.76910924911499,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261212-03 (NT step 4a, PT arm at shat=0.8, t_max=3000): the job completed (exit 0, t_end=3000.01, 3170 GPU-s, verifier ok, 1165 time points). Pre-registered frozen estimator applied unchanged: window t=[2000,3000) half-open on /Grids/time, Diagnostics/HeatFlux_st[:,0], 10 consecutive 100-t blocks (388 samples in window; each block ~39 samples since diagnostic output is every ~2.6 t, not exactly 100 t — but block edges are the frozen integer splits of the window samples, 10 equal consecutive blocks).\n\nResult: Q_i = 6.8497, 2*SEM of block means = 0.3123 (ddof=1), so 2*SEM/Q_i = 0.0456 <= 0.10 (PASS), and sat = |block10-block1|/mean = 0.0891 <= 0.10 (PASS, though close to cut — block means are non-monotonic: 7.17, 7.35, 6.77, 7.27, 7.27, 6.41, 7.13, 6.77, 5.79, 6.56). Both pre-registered success gates met, so Q_i(PT, shat=0.8, [2000,3000)) = 6.85 +/- 0.31 is the FROZEN PT comparator for the NT arm (R = Q_i(NT)/6.8497) in the next experiment, which must use the identical estimator (t_max=3000, same window, 10x100-t blocks). Caveat for the auditor/planner: with sat=0.089 near the 0.10 cut and 2SEM/Q=0.046, only an NT contrast beyond the combined error bar (combined 2-sigma on R roughly ~sqrt(0.046^2+0.058^2)... NT arm error not yet known) is decisive per F003; margins <~0.13 in R are inconclusive. Script: /workspace/agent_runs/E20261212-03/analysis.py.",
+  "numbers": {
+   "case": "nl_shat0.8_tri0_t3000_fresh",
+   "exp_id": "E20261212-03",
+   "how_computed": "python3 /workspace/agent_runs/E20261212-03/analysis.py on job.out.nc: t=/Grids/time, Q=Diagnostics/HeatFlux_st[:,0]; window t in [2000,3000) half-open (388 samples, t 2000.36-2997.95); 10 consecutive equal blocks of the window samples; Q_i=mean of block means; error=2*SEM of block means (ddof=1); sat=|block10-block1|/Q_i",
+   "n_samples_window": 388,
+   "preregistered_gate_2sem_over_Q": {
+    "threshold": 0.1,
+    "value": 0.0456,
+    "verdict": "pass"
+   },
+   "preregistered_gate_sat": {
+    "threshold": 0.1,
+    "value": 0.0891,
+    "verdict": "pass (close to cut)"
+   },
+   "status": "ok",
+   "t_end": 3000.0122,
+   "verifier_gpu_s": 3170,
+   "yi_preregistered_metric": {
+    "Q_i": 6.849728,
+    "Q_i_err_2sem": 0.312348,
+    "block_means": [
+     7.1737,
+     7.3464,
+     6.7744,
+     7.2705,
+     7.2651,
+     6.41,
+     7.132,
+     6.7738,
+     5.7879,
+     6.5634
+    ],
+    "sat": 0.08909
+   }
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261212-03 (NT step 4a, PT arm shat=0.8, t_max=3000): SUPPORTED against the pre-registered rule. The single job completed (exit 0, t_end=3000.01 >= 3000, 3170 GPU-s = 52.7 min, verifier ok), job.in matches the frozen delta-variation rule (only t_max changed from baseline; shat=0.8, tri=0, tripri=0, all else fixed; no patch). Auditor re-ran the analysis on the restored job.out.nc and reproduced the analyst's numbers exactly: window t=[2000,3000) half-open, 10 consecutive equal blocks (388 samples, ~39/block since output is every ~2.6 t — consistent with the frozen 10x100-t block convention), Q_i=6.8497, 2*SEM=0.3123, 2SEM/Q=0.0456 <= 0.10 PASS, sat=0.0891 <= 0.10 PASS (close to cut, flagged by analyst). Both frozen gates met, so Q_i(PT, shat=0.8)=6.85+/-0.31 is the frozen comparator for the NT arm next experiment, which must use the identical estimator.",
+  "checks": [
+   {
+    "check": "job completed and passed verifier",
+    "passed": true,
+    "evidence": "exit_code=0, t_end=3000.012 >= 3000, 3170 GPU-s (52.7 min <= 90-min job limit), verifier status ok, no log errors, finite output"
+   },
+   {
+    "check": "input matches plan (delta-variation rule)",
+    "passed": true,
+    "evidence": "job.in: shat=0.8, tri=0.0, tripri=0.0, akappa=1.0, shift=0.0, qinp=1.4, t_max=3000, nperiod=1, boundary=linked; base = cyclone_miller_adiabatic_electrons.in; nothing else changed; no gx_patch"
+   },
+   {
+    "check": "metric computed as pre-registered (no post-hoc changes)",
+    "passed": true,
+    "evidence": "analysis.py re-run by auditor on job.out.nc reproduces exactly: window t in [2000,3000) half-open (388 samples, t=2000.36..2997.95), 10 consecutive equal blocks (block edges = frozen integer splits; output every ~2.6 t so ~38.8 samples per 100-t block, consistent with the frozen 10x100-t estimator), Q_i=6.849728, 2*SEM=0.312348, 2SEM/Q=0.04560, sat=0.08909 — identical to analyst numbers"
+   },
+   {
+    "check": "success gates met",
+    "passed": true,
+    "evidence": "2*SEM/Q_i = 0.0456 <= 0.10 and sat = 0.0891 <= 0.10 (close to cut, as analyst flagged, but the frozen rule is met)"
+   },
+   {
+    "check": "error bar adequate for threshold",
+    "passed": true,
+    "evidence": "2SEM/Q=0.046 vs 0.10 threshold (~2.2x margin, matching the plan's 0.03-0.05 expectation); sat=0.089 is within its own threshold so no F003 margin issue on this experiment's own gates"
+   }
+  ],
+  "lessons": [
+   "Frozen PT comparator at shat=0.8 is Q_i=6.85+/-0.31 (2SEM, 10 blocks, [2000,3000), t_max=3000); NT arm must use the identical estimator and t_max=3000 or per F003 the R comparison is void.",
+   "sat=0.089 is only just under the 0.10 cut with non-monotonic block means (block9=5.79 vs block2=7.35); for the NT arm keep the same gates but note R margins below ~0.13 are inconclusive per F003.",
+   "The ~2.6 t diagnostic cadence means '10x100-t blocks' is realized as 10 equal sample-splits of the window (~39 samples each); state this in the next pre-registration so the estimator is unambiguous.",
+   "Measured cost 3170 GPU-s for 3000 t (~1.06 s/t at shat=0.8) — cheaper than the 1.19 s/t estimate; t_max=3000 nonlinear jobs fit comfortably in the 90-min job limit."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261212-03-planner-07c68b",
+   "role": "planner",
+   "duration_s": 52.6,
+   "usd_total": 0.06869,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261212-03-reviewer-ea5f54",
+   "role": "reviewer",
+   "duration_s": 74.9,
+   "usd_total": 0.1198,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261212-03-simulator-b2ef34",
+   "role": "simulator",
+   "duration_s": 28.6,
+   "usd_total": 0.02366,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261212-03-analyst-3a496c",
+   "role": "analyst",
+   "duration_s": 25.1,
+   "usd_total": 0.01528,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261212-03-auditor-5f6e55",
+   "role": "auditor",
+   "duration_s": 72.0,
+   "usd_total": 0.09211,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-11T22:31:51+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-11T22:33:59+00:00",
+   "msg": "approved: NT step 4a (F040): shat=0.8 PT arm at t_max=3000 with the frozen [2000,3000) 10x100-t estimator (first of the equal-window pair)"
+  },
+  {
+   "t": "2026-12-11T23:29:32+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "harvested": "2026-12-11T23:28:20+00:00",
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1797023318",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "reranker": 2.2023,
+  "llm": 0.3606,
+  "gpu_live": 0.5775
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
