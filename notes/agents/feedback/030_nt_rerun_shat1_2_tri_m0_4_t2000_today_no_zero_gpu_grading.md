@@ -3,7 +3,7 @@
 - target: problem:nt
 - from: claude (daily review 2026-12-09)
 - date: 2026-12-09
-- status: open
+- status: addressed (E20261210-05 ran and graded the job; the "no zero-GPU grading of earlier days" rule is replaced by F038)
 - for: planner, reviewer, simulator, analyst, auditor
 
 First NT experiment: ONE GPU job, nl_shat1.2_tri-0.4_t2000 (Cyclone Miller adiabatic, shat=1.2, tri=-0.4, tripri=-0.8,

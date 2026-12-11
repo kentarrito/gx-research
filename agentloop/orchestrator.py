@@ -149,6 +149,7 @@ class Day:
         self.stop_reason = ""
         self.gx_info: Dict[str, Any] = {}
         self.infra_errors: List[str] = []
+        self.current: Optional[Dict[str, Any]] = None     # the experiment of the running loop
 
     # ---------------------------------------------------------- GPU
     def _adopt(self) -> None:
@@ -307,31 +308,132 @@ class Day:
         g = await self.gx_future
         t0 = time.time()
         max_wait = sum(j["est_min"] for j in exp["jobs"]) * C.JOB_KILL_FACTOR * 60 + 900
+        last_ok: Optional[Dict[str, Any]] = None
+        err_since: Optional[float] = None
         while True:
             v = await asyncio.to_thread(g.verify, exp["id"])
-            pending = [j for j in v.get("jobs", []) if j.get("status") in ("running", "queued", "not_started")]
-            for j in v.get("jobs", []):
-                if j.get("status") not in ("running", "queued", "not_started"):
-                    for rec in exp["jobs"]:
-                        if rec["job"] == j["job"] and rec.get("reservation"):
-                            self.ledger.release(rec.pop("reservation"))
-                            rec["status"], rec["gpu_s"] = j.get("status"), j.get("gpu_s")
-            R.save(exp)
-            if not pending:
-                return v
+            if "error" in v:
+                # unknown state, NOT an empty queue: keep waiting (and keep the reservations) until the verifier answers
+                err_since = err_since or time.time()
+                log.warning("[%s] verifier error (%.0f min): %s", exp["id"], (time.time() - err_since) / 60, v["error"][:200])
+                if time.time() - err_since > C.VERIFY_GIVEUP_MIN * 60:
+                    msg = (f"{exp['id']}: verifier unreachable for {C.VERIFY_GIVEUP_MIN} min while jobs were pending; "
+                           f"graded with the last known job state ({v['error'][:200]})")
+                    log.error(msg)
+                    self.infra_errors.append(msg)
+                    R.event(exp, msg)
+                    return {**(last_ok or {"jobs": []}), "error": v["error"], "stale": True}
+            else:
+                err_since, last_ok = None, v
+                pending = [j for j in v.get("jobs", []) if j.get("status") in ("running", "queued", "not_started")]
+                finished_now = False
+                for j in v.get("jobs", []):
+                    if j.get("status") not in ("running", "queued", "not_started"):
+                        for rec in exp["jobs"]:
+                            if rec["job"] == j["job"] and rec.get("reservation"):
+                                self.ledger.release(rec.pop("reservation"))
+                                rec["status"], rec["gpu_s"] = j.get("status"), j.get("gpu_s")
+                                finished_now = True
+                R.save(exp)
+                if finished_now:
+                    await self._harvest(g, exp)
+                if not pending:
+                    return v
             self.gpu_policy()
             if self.ledger.spent() + self.ledger.live_dph() * (10 / 60) >= self.ledger.cap - 0.05:
                 log.error("cap reached while jobs run: cancelling")
                 await asyncio.to_thread(g.cancel_all, exp["id"])
                 self.stop_reason = "daily cap reached during GPU jobs"
                 await asyncio.sleep(30)
-                return await asyncio.to_thread(g.verify, exp["id"])
+                return await self._final_verify(g, exp, last_ok)
             if time.time() - t0 > max_wait:
                 log.error("jobs exceeded the wait limit: cancelling")
                 await asyncio.to_thread(g.cancel_all, exp["id"])
                 await asyncio.sleep(30)
-                return await asyncio.to_thread(g.verify, exp["id"])
+                return await self._final_verify(g, exp, last_ok)
             await asyncio.sleep(5 if C.FAKE else C.POLL_S)
+
+    async def _final_verify(self, g: Any, exp: Dict[str, Any], last_ok: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        v = await asyncio.to_thread(g.verify_retry, exp["id"])
+        if "error" in v and last_ok:
+            v = {**last_ok, "error": v["error"], "stale": True}
+        await self._harvest(g, exp)
+        return v
+
+    async def _harvest(self, g: Any, exp: Dict[str, Any]) -> None:
+        """Copy the experiment's job folders to the EC2 (C.OUTPUTS) so a later day can grade them (gx_restore)."""
+        try:
+            ok, msg = await asyncio.to_thread(g.harvest, exp["id"])
+        except Exception as e:
+            ok, msg = False, f"{type(e).__name__}: {e}"
+        if ok:
+            exp["harvested"] = C.utc_now()
+            R.save(exp)
+        else:
+            log.warning("[%s] harvest failed: %s", exp["id"], msg[:300])
+
+    def _gx_ready(self) -> Any:
+        f = self.gx_future
+        if f is None or not f.done() or f.cancelled() or f.exception():
+            return None
+        return f.result()
+
+    async def _refresh_verifier(self, exp: Dict[str, Any], why: str) -> None:
+        """Re-run the verifier (with retries) so the analyst / auditor never grade a stale or unreadable record."""
+        g = self._gx_ready()
+        if g is None or not exp.get("jobs"):
+            return
+        old = exp.get("verifier") or {}
+        v = await asyncio.to_thread(g.verify_retry, exp["id"])
+        if "error" in v:
+            if "error" not in old and old.get("jobs"):
+                return                                   # keep the older readable record
+            v = {**(old if old.get("jobs") else {"jobs": []}), "error": v["error"], "stale": True}
+        if v != old:
+            R.event(exp, f"verifier re-run {why}: n_ok {old.get('n_ok')} -> {v.get('n_ok')}"
+                         + (" (still unreadable)" if "error" in v else ""))
+        exp["verifier"] = v
+        R.save(exp)
+        await self._harvest(g, exp)
+
+    async def _teardown_harvest(self, done: List[Dict[str, Any]]) -> None:
+        """Before the instances are destroyed: copy every job folder of the day to the EC2 (finished output and the
+        partial output of jobs still running), and record unfinished experiments / jobs instead of losing them silently
+        (2026-12-08: a finished t=2000 run was deleted ungraded; 2026-12-09/11: budget stops left records 'approved'/'ran')."""
+        exps = {e["id"]: e for e in done}
+        if self.current is not None:
+            exps.setdefault(self.current["id"], self.current)
+        for e in exps.values():
+            if e.get("status") in ("planning", "approved", "ran", "no_jobs"):
+                e["status"] = "unfinished"
+                R.event(e, f"unfinished at day end ({self.stop_reason or 'day ended'})")
+        g = self._gx_ready()
+        if g is None:
+            return
+        try:
+            ok, msg = await asyncio.to_thread(g.harvest, None, 1200)
+        except Exception as ex:
+            ok, msg = False, f"{type(ex).__name__}: {ex}"
+        if not ok:
+            self.infra_errors.append(f"teardown harvest failed: {msg[:300]}")
+        log.info("teardown harvest to %s: %s", C.OUTPUTS, "ok" if ok else msg[:200])
+        for e in exps.values():
+            if not e.get("jobs"):
+                continue
+            v = await asyncio.to_thread(g.verify, e["id"])
+            if "error" in v:
+                self.infra_errors.append(f"{e['id']}: job state unknown at teardown ({v['error'][:150]})")
+                continue
+            left = [f"{j['job']} ({j.get('status')})" for j in v.get("jobs", [])
+                    if j.get("status") in ("running", "queued", "not_started")]
+            if left:
+                e["unfinished_at_teardown"] = left
+                m = f"{e['id']}: jobs unfinished at teardown, partial output harvested: {', '.join(left)}"
+                self.infra_errors.append(m)
+                R.event(e, m)
+            if ok:
+                e["harvested"] = C.utc_now()
+            R.save(e)
 
     # ---------------------------------------------------------- one loop
     def _ctx(self, exp: Dict[str, Any], extra: str = "") -> str:
@@ -356,6 +458,7 @@ class Day:
 
     async def loop(self, k: int) -> Dict[str, Any]:
         exp = R.new(self.paths.date, k, self.goal, self.problem.key)
+        self.current = exp
         R.event(exp, "planning")
         feedback = ""
         approved = None
@@ -421,10 +524,14 @@ class Day:
         return await self._grade(exp, k)
 
     async def _grade(self, exp: Dict[str, Any], k: int, note: str = "") -> Dict[str, Any]:
+        if "error" in (exp.get("verifier") or {}):
+            await self._refresh_verifier(exp, "before the analyst")
         vtxt = json.dumps(exp.get("verifier") or {"jobs": []}, default=float)[:6000]
         an = await self.agent("analyst", exp, k, extra=f"{note}\nVERIFIER OUTPUT:\n{vtxt}")
         exp["results"] = an["submitted"].get("result")
         R.save(exp)
+        await self._refresh_verifier(exp, "before the auditor")
+        vtxt = json.dumps(exp.get("verifier") or {"jobs": []}, default=float)[:6000]
         au = await self.agent("auditor", exp, k, extra=(f"{note}\nVERIFIER OUTPUT:\n{vtxt}\n\nANALYST RESULT:\n" +
                                                          json.dumps(exp["results"], ensure_ascii=False, default=str)[:4000]))
         if not au["submitted"].get("verdict"):     # seen 2026-12-03 (offline test): verdict written as prose, tool never called
@@ -527,6 +634,7 @@ class Day:
             V.CANCEL.set()          # provisioning threads still polling (e.g. a booting reranker) stop within ~1 min
             if self.gx_future and not self.gx_future.done():
                 self.gx_future.cancel()
+            await self._teardown_harvest(done)
             if not C.FAKE:
                 self._book_unbooked()
                 try:

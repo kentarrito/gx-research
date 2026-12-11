@@ -14,6 +14,8 @@ Common setup unless stated: GX `3865a537`, one Vast RTX 3090-class GPU, adiabati
   dead GPU host (12-02). The other ~10 inconclusives are real (flux not saturated, effect inside the noise).
 - Spend: ~25 USD over 10 days (cap 5 USD/day). On days with the reranker up (12-03, 12-09, 12-11) its token-based booking
   (`RERANKER_USD_PER_MTOK=0.10`) took 3.3-3.8 USD and the day ran only 1-2 loops; real pod cost was 0.2-0.8 USD.
+  Fixed 2026-12-11: reranker booked at 0.04 USD/M, verifier ssh drops no longer end the wait, job output is harvested to the
+  EC2 and can be restored (`gx_restore`, F038). See `notes/agent_structure.md` section 8 caveats.
 
 ## 1. Build / validation (solid)
 - Linear Cyclone base case: gamma_max = 0.14312 at ky rho_i = 0.40, matches GX reference to <= 3e-4 (ky >= 0.1);

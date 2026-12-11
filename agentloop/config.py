@@ -39,7 +39,8 @@ def utc_now() -> str:
 # ---------------------------------------------------------------- money
 DAILY_CAP_USD = float(os.environ.get("AGENTLOOP_CAP_USD", "5.0"))   # per JST date: LLM + reranker + web search + GX GPU
 SAFETY_MARGIN_USD = 0.25          # kept free for teardown + the last agent's overshoot
-RERANKER_USD_PER_MTOK = 0.10      # user rule 2026-12-02: reranker billed by tokens, not by the pod's GPU time
+RERANKER_USD_PER_MTOK = 0.04      # user rule 2026-12-02: reranker billed by tokens, not by the pod's GPU time;
+                                  # 0.10 until 2026-12-11 (user: 2/5 of that; at 0.10 it took 3.3-3.8 USD on days the pod was up)
 RERANKER_CHARS_PER_TOKEN = 3.5    # token estimate for reranker inputs (no tokenizer on the EC2); conservative
 WEB_SEARCH_USD = 0.005            # Google CSE price per query beyond the free tier (counted for every query)
 
@@ -103,6 +104,8 @@ LOOP_GPU_MIN = 120                # GPU minutes an approved plan may request per
 JOB_MAX_MIN = 90                  # one job's estimate may not exceed this; 30 until 2026-12-05 (user: raised for nonlinear runs)
 JOB_KILL_FACTOR = 2.0             # a job is killed at this x its estimate
 POLL_S = 60                       # orchestrator poll of the job queue (code, not an agent)
+VERIFY_GIVEUP_MIN = 30            # verifier unreachable (ssh drop) this long while jobs run -> infra error, grade what is known
+HARVEST_MAX_MB = 300              # job files larger than this are not copied to the EC2 (restart files never are)
 HEARTBEAT_STALE_MIN = 25          # watchdog destroys gx-agent instances when the orchestrator heartbeat is older
 
 # ---------------------------------------------------------------- notes
@@ -156,3 +159,4 @@ class Paths:
 HEARTBEAT = STATE / "heartbeat"
 GX_SRC = Path(os.environ.get("AGENTLOOP_GX_SRC", REPO / ".agentloop" / "gx_src"))   # read-only GX clone for agents
 INSTANCES_FILE = STATE / "instances.json"       # untracked: ids / ip / ports of the live instances
+OUTPUTS = STATE / "outputs"                     # untracked: job folders copied off the GX instance (<exp_id>/<job>/), see gx.harvest

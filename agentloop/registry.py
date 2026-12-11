@@ -49,6 +49,16 @@ def all_entries() -> List[Dict[str, Any]]:
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(EXP_DIR.glob("E*.json"))]
 
 
+def _harvest_line(e: Dict[str, Any]) -> str:
+    d = C.OUTPUTS / e["id"]
+    if not d.is_dir():
+        return ""
+    jobs = sorted(p.name for p in d.iterdir() if p.is_dir())
+    left = e.get("unfinished_at_teardown")
+    return (f"\n  output kept on the EC2 (gx_restore {e['id']}): {', '.join(jobs)}"
+            + (f"; PARTIAL (unfinished at teardown): {', '.join(left)}" if left else "")) if jobs else ""
+
+
 def digest(max_items: int = 12, problem: str = "") -> str:
     """Short text of past experiments for the planner (newest last); with `problem`, only that problem's experiments."""
     from .problems import problem_of
@@ -62,5 +72,6 @@ def digest(max_items: int = 12, problem: str = "") -> str:
             f"  hypothesis: {str(plan.get('hypothesis', ''))[:300]}\n"
             f"  verdict: {v.get('status', '-')}: {str(v.get('summary', ''))[:400]}\n"
             f"  lessons: {'; '.join(str(x)[:200] for x in (v.get('lessons') or [])[:3])}"
-            + (f"\n  addressed feedback: {', '.join(map(str, plan['addresses_feedback']))}" if plan.get("addresses_feedback") else ""))
+            + (f"\n  addressed feedback: {', '.join(map(str, plan['addresses_feedback']))}" if plan.get("addresses_feedback") else "")
+            + _harvest_line(e))
     return "\n".join(lines) or "(no experiments yet)"

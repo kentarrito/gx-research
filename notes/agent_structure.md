@@ -198,7 +198,14 @@ Run: `bash scripts/run_agent_day.sh 2` (detached, phone push at the end; log `.a
 
 Known limits / caveats:
 - Token USD is computed from `seimei/llm_models.csv` prices (GLM-5.3 Flash 0.15 / 0.5 per 1M, cached input counted at full price):
-  an estimate, not the aiand invoice. Reranker tokens are estimated as chars / 3.5.
+  an estimate, not the aiand invoice. Reranker tokens are estimated as chars / 3.5 and booked at `RERANKER_USD_PER_MTOK`
+  (0.10 USD/M until 2026-12-11; 0.04 since, user decision, because at 0.10 the reranker took 3.3-3.8 of the 5 USD on days it was up).
+- Job output survives the daily teardown (2026-12-11): `gx.harvest` rsyncs job folders (no restart files, <= 300 MB per file)
+  to the untracked `.agentloop/outputs/<exp_id>/<job>/` when jobs finish, before grading and at teardown (partial output of
+  running jobs included; the record gets `unfinished_at_teardown`). Agents copy them back with the `gx_restore` tool (F038).
+  A verifier ssh error is "unknown", not "no job pending": `wait_jobs` keeps waiting up to `VERIFY_GIVEUP_MIN` (30), and the
+  verifier is re-run with retries before the analyst (if unreadable) and before the auditor. Experiments cut off by the day
+  end are marked `status: unfinished`. The watchdog path (orchestrator dead) still destroys without harvesting.
 - GPU USD = Vast `dph_total` x uptime from creation (includes boot + build, ~10-20 min/day). The reranker pod's GPU time is
   logged as `gpu_uncounted` (not in the cap, by the user's rule) but it does bill.
 - arXiv's API returns 403 from this EC2 (2026-12-02), hence OpenAlex.

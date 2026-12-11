@@ -76,12 +76,58 @@ class GXBackend:
         return self.exec(f"cat {VAR}/{exp_id}/AGENT_PATCH.diff 2>/dev/null", timeout=30)[1]
 
     def verify(self, exp_id: str) -> Dict[str, Any]:
-        rc, out = 0, ""
-        p = self.h.run(f"python3 /workspace/agentloop/verify_gx.py {RUNS}/{exp_id}", timeout=300)
+        """Verifier output, or {"error": ..., "jobs": []} when the instance cannot be reached or the output is unreadable.
+        Callers must treat "error" as UNKNOWN job state, never as "no job pending" (2026-12-07..11: an ssh drop read as
+        an empty queue started the analyst while jobs ran, and teardown then deleted the finished output)."""
+        try:
+            p = self.h.run(f"python3 /workspace/agentloop/verify_gx.py {RUNS}/{exp_id}", timeout=300)
+        except Exception as e:
+            return {"error": f"verifier unreachable: {type(e).__name__}: {str(e)[:300]}", "jobs": []}
         try:
             return json.loads(p.stdout.strip().splitlines()[-1])
         except Exception:
-            return {"error": f"verifier output unreadable: {p.stdout[-300:]} {p.stderr[-300:]}", "jobs": []}
+            return {"error": f"verifier output unreadable (ssh rc {p.returncode}): {p.stdout[-300:]} {p.stderr[-300:]}",
+                    "jobs": []}
+
+    def verify_retry(self, exp_id: str, waits: Tuple[int, ...] = (15, 45, 90, 180)) -> Dict[str, Any]:
+        """verify(), retried with backoff (~5.5 min in all) while it returns an error."""
+        v = self.verify(exp_id)
+        for w in waits:
+            if "error" not in v:
+                break
+            time.sleep(w)
+            v = self.verify(exp_id)
+        return v
+
+    def _rsync(self, src: str, dst: str, extra: List[str], timeout: int) -> Tuple[bool, str]:
+        ssh = shlex.join(self.h.ssh_cmd()[:-1])
+        cmd = ["rsync", "-a", "--partial", "--exclude", "*restart*", f"--max-size={C.HARVEST_MAX_MB}m", *extra, "-e", ssh, src, dst]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return False, f"rsync timed out after {timeout}s"
+        return p.returncode == 0, (p.stderr or p.stdout or "").strip()[-400:]
+
+    def harvest(self, exp_id: Optional[str] = None, timeout: int = 600) -> Tuple[bool, str]:
+        """Copy job folders (job.in, run.log, markers, *.out.nc; no restart files, nothing over HARVEST_MAX_MB) from the
+        instance to the EC2 (C.OUTPUTS/<exp_id>/<job>/, untracked), so output survives the daily teardown. Incremental."""
+        user_host = self.h.ssh_cmd()[-1]
+        if exp_id:
+            dst = C.OUTPUTS / exp_id
+            src = f"{user_host}:{RUNS}/{exp_id}/"
+        else:
+            dst = C.OUTPUTS
+            src = f"{user_host}:{RUNS}/"
+        dst.mkdir(parents=True, exist_ok=True)
+        return self._rsync(src, f"{dst}/", [], timeout)
+
+    def restore(self, exp_id: str, timeout: int = 600) -> Tuple[bool, str]:
+        """Copy a harvested experiment back to /workspace/agent_runs/<exp_id>/ on this instance (existing files are kept)."""
+        src = C.OUTPUTS / exp_id
+        if not src.is_dir():
+            return False, f"nothing harvested for {exp_id}"
+        return self._rsync(f"{src}/", f"{self.h.ssh_cmd()[-1]}:{RUNS}/{exp_id}/",
+                           ["--ignore-existing", f"--rsync-path=mkdir -p {RUNS}/{exp_id} && rsync"], timeout)
 
     def cancel_all(self, exp_id: Optional[str] = None) -> None:
         pat = f"{RUNS}/{exp_id}" if exp_id else RUNS
@@ -134,6 +180,16 @@ class FakeGX:
         jobs = list(self.jobs.get(exp_id, {}).values())
         return {"exp_dir": exp_id, "n_jobs": len(jobs), "n_ok": len(jobs), "gpu_s_total": sum(j["gpu_s"] for j in jobs),
                 "jobs": jobs}
+
+    def verify_retry(self, exp_id: str, waits: Tuple[int, ...] = ()) -> Dict[str, Any]:
+        return self.verify(exp_id)
+
+    def harvest(self, exp_id: Optional[str] = None, timeout: int = 600) -> Tuple[bool, str]:
+        return True, "(fake harvest)"
+
+    def restore(self, exp_id: str, timeout: int = 600) -> Tuple[bool, str]:
+        src = C.OUTPUTS / exp_id
+        return (src.is_dir(), "(fake restore)" if src.is_dir() else f"nothing harvested for {exp_id}")
 
     def cancel_all(self, exp_id: Optional[str] = None) -> None:
         pass

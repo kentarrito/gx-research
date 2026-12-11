@@ -500,6 +500,46 @@ class GxJobsTool(BaseTool):
         return clip(json.dumps(v, default=float), 5000)
 
 
+_EXP_RE = re.compile(r"^E\d{8}-\d{2}$")
+
+
+def harvested_jobs(exp_id: str) -> List[str]:
+    d = C.OUTPUTS / exp_id
+    return sorted(p.name for p in d.iterdir() if p.is_dir()) if d.is_dir() else []
+
+
+class GxRestoreTool(BaseTool):
+    name = "gx_restore"
+    description = ("Copy an EARLIER experiment's job folders back onto today's GPU instance, at "
+                   "/workspace/agent_runs/<exp_id>/<job>/, so you can grade them with gx_exec (no GPU time). Job folders "
+                   "are copied to the EC2 whenever jobs finish and at every day's teardown (job.in, run.log, exit_code, "
+                   "*.out.nc; no restart files). Jobs that were still running at teardown have PARTIAL output: check "
+                   "t_end and the done/exit_code files before using them. With exp_id empty: list what is available.")
+    parameters = {"type": "object", "properties": {
+        "exp_id": {"type": "string", "description": "e.g. E20261210-08; empty = list the harvested experiments"}},
+        "required": []}
+
+    async def __call__(self, shared_ctx, messages, exp_id: str = "", **kw) -> str:
+        r = rt()
+        exp_id = (exp_id or "").strip()
+        if not exp_id:
+            ids = sorted(p.name for p in C.OUTPUTS.glob("E*") if p.is_dir()) if C.OUTPUTS.is_dir() else []
+            return "\n".join(f"{i}: {', '.join(harvested_jobs(i))}" for i in ids[-30:]) or "(nothing harvested yet)"
+        if not _EXP_RE.match(exp_id):
+            return err("exp_id must look like E20261210-08")
+        if not harvested_jobs(exp_id):
+            return err(f"nothing harvested for {exp_id} (gx_restore with empty exp_id lists what exists)")
+        try:
+            g = await r.gx()
+        except Exception as e:
+            return err(f"GPU instance not available: {e}")
+        ok, msg = await asyncio.to_thread(g.restore, exp_id)
+        if not ok:
+            return err(f"restore failed: {msg}")
+        return (f"restored {exp_id} to /workspace/agent_runs/{exp_id}/ (jobs: {', '.join(harvested_jobs(exp_id))}); "
+                "existing files on the instance were kept")
+
+
 # ------------------------------------------------------------------------------------------------ role outputs
 PLAN_SPEC = (
     '{"title": str, "hypothesis": str, "motivation": str (why this is the next step given past experiments), '
@@ -659,7 +699,7 @@ class SubmitVerdictTool(BaseTool):
 
 CUSTOM_TOOLS = [ListNotesTool, ReadRepoTool, WriteNoteTool, ReadRegistryTool, ReadFeedbackTool, WriteFeedbackTool,
                 CountingWebSearchTool, LiteratureSearchTool, ReadGxTool, GrepGxTool, GxExecTool, GxSubmitTool, GxPatchTool,
-                GxBuildTool, GxJobsTool, SubmitPlanTool, SubmitReviewTool, SaveResultTool, SubmitVerdictTool]
+                GxBuildTool, GxJobsTool, GxRestoreTool, SubmitPlanTool, SubmitReviewTool, SaveResultTool, SubmitVerdictTool]
 
 _FB = ["read_feedback", "write_feedback"]        # every role (user 2026-12-05)
 
@@ -670,8 +710,8 @@ ROLE_TOOLS = {
     "reviewer": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "literature_search", "web_search", "write_note",
                  *_FB, "submit_review"],
     "simulator": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "gx_submit", "gx_patch",
-                  "gx_build", "gx_jobs", "write_note", *_FB],
-    "analyst": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "gx_jobs", "write_note", *_FB,
+                  "gx_build", "gx_jobs", "gx_restore", "write_note", *_FB],
+    "analyst": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "gx_jobs", "gx_restore", "write_note", *_FB,
                 "save_result"],
-    "auditor": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "write_note", *_FB, "submit_verdict"],
+    "auditor": ["think", "list_notes", "read_repo", "read_registry", "read_gx", "grep_gx", "gx_exec", "gx_restore", "write_note", *_FB, "submit_verdict"],
 }

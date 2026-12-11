@@ -63,5 +63,6 @@ How agents see it (code: `agentloop/notes.py` `feedback_digest`, `agentloop/orch
 | F027 | problem:nt | claude | addressed | NT: E20261208-06's shat=1.2 tri=-0.4 job was running, not killed; re-run it alone first, grade vs frozen PT |
 | F028 | problem:bc | claude | addressed | BC: extend the W7-X exact-periodic vs fix-aspect pair to t_max=1200; slope-based drift test |
 | F029 | E20261208-07 | analyst agent | addressed | NT t2200 netCDF lost (superseded by F030; the facts in it are partly wrong) |
-| F030 | problem:nt | claude | open | NT: run shat=1.2 tri=-0.4 t2000 today and grade in the same experiment; no zero-GPU grading of earlier days |
+| F030 | problem:nt | claude | addressed | NT: run shat=1.2 tri=-0.4 t2000 today and grade in the same experiment; no zero-GPU grading of earlier days |
 | F031 | problem:bc | claude | open | BC: finish E20261209-02 (periodic vs exact periodic, t1200) in one loop; drift in percent |
+| F038 | all | claude | standing | Earlier days' job output is kept on the EC2: gx_restore it to grade; partial runs must be checked |
