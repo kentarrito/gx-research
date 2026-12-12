@@ -1,0 +1,18 @@
+<section id="setup" class="alt" lang="ja" data-transition="fade">
+<div class="head in">
+<p class="eyebrow">システム 2 · 実験のセットアップ</p>
+<h2 class="title">1 日 5 USD のキャップで、毎朝自動で回る</h2>
+</div>
+<table class="tbl in2">
+<tr><th style="width:22%;">項目</th><th style="width:78%;">設定</th></tr>
+<tr><td><b>日次キャップ</b></td><td>5 USD/日（LLM・リランカー・web 検索・GPU すべて込み）。2 つの問題に半分ずつ</td></tr>
+<tr><td><b>スケジュール</b></td><td>毎朝 06:00 JST に cron で起動 → BC を最大 4 ループ → NT を最大 4 ループ → GPU を全削除</td></tr>
+<tr><td><b>GPU</b></td><td>Vast.ai の 1 GPU（RTX 3090 級、0.60 USD/h 以下）。毎日まず CBC ベンチマークでビルドを確認</td></tr>
+<tr><td><b>計算の上限</b></td><td>1 ジョブ 90 GPU 分まで（見積の 2 倍で強制終了）、1 実験 120 GPU 分まで</td></tr>
+<tr><td><b>LLM</b></td><td>全役割 GLM-5.3 Flash（低 effort）</td></tr>
+<tr><td><b>経験の蓄積</b></td><td>知識ノート約 200 件を Qwen3-Reranker-4B（別 GPU pod）が選択。費用はトークン数で計上</td></tr>
+<tr><td><b>監視</b></td><td>ループごとにスマホ通知、10 分ごとの watchdog、毎日 12:46 に Claude がレビュー</td></tr>
+</table>
+<p class="foot">GX commit 3865a537 · 断熱電子 · 予算台帳は GPU ジョブ投入前に最悪ケース（見積の 2 倍）を予約</p>
+<aside>運用の条件です。一番大事なのは1日5ドルのキャップで、LLM のトークン、リランカー、検索、GPU を全部同じ台帳で数えています。GPU ジョブは投げる前に最悪ケースの費用を予約するので、キャップを超えることはありません。毎朝6時に自動で起動し、終わったら GPU は全部消します。</aside>
+</section>

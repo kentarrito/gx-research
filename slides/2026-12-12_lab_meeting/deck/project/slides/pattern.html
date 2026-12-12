@@ -1,0 +1,17 @@
+<section id="pattern" class="dark" lang="ja" data-transition="fade">
+<div class="head in">
+<p class="eyebrow">背景 2 · 共通の型を核融合へ</p>
+<h2 class="title">生成 → 機械で検証 → 経験を蓄積、のループを GX でも回す</h2>
+</div>
+<table class="tbl in2" style="color:#C9D1DE; font-size:26px;">
+<tr><th style="width:16%; color:#F3F1EA;">要素</th><th style="width:40%; color:#F3F1EA;">数学（AlphaEvolve など）</th><th style="width:44%; color:#F0A35E;">今回（GX プラズマ乱流）</th></tr>
+<tr><td>生成</td><td>LLM がプログラム・証明を書く</td><td>LLM が実験計画と GX 入力ファイルを書く</td></tr>
+<tr><td>検証</td><td>自動採点（目的関数・Lean）</td><td>事前登録した判定基準 ＋ 決定論的 verifier ＋ 監査役</td></tr>
+<tr><td>ループ</td><td>数千〜数百万回</td><td>1日最大 8 ループ（予算 5 USD/日）</td></tr>
+<tr><td>蓄積</td><td>プログラム DB・補題</td><td>実験レジストリ・知識ノート（リランカーで選択）</td></tr>
+<tr><td>難しさ</td><td>評価は秒単位・厳密</td><td>評価は GPU で数十分・統計ノイズあり</td></tr>
+</table>
+<p class="lead in3">Tao の注意：AlphaEvolve は採点コードの穴（退化解・甘い採点）を突くのが非常に上手い。<span class="em">検証の設計が成果の質を決める。</span></p>
+<p class="foot">ジャイロ運動論コードを端から端まで回す LLM エージェントは、調べた範囲（2026-12-02）では公開例なし</p>
+<aside>数学の成功例に共通するのは、LLM が候補を出し、機械が採点し、良いものを蓄えて次に活かすというループです。これをジャイロ運動論シミュレーションに持ち込みます。違いは評価のコストとノイズで、1回の評価が GPU 数十分、しかも乱流の時間平均には統計誤差があります。Tao が指摘したように、AI は採点の穴を突くので、検証の設計が一番大事だと考えて作りました。</aside>
+</section>

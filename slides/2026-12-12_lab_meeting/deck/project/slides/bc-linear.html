@@ -1,0 +1,15 @@
+<section id="bc-linear" lang="ja" data-transition="fade">
+<div class="head in">
+<p class="eyebrow">結果 2 · 問題 BC（線形、W7-X）</p>
+<h2 class="title">線形では「exact periodic だけが違う」</h2>
+</div>
+<div class="row in2">
+<img class="fig" src="/_blob/c0aaebbb095f109a4ea8539fc5e7ff8b" alt="W7-X の線形成長率 γ(ky)、4 種類の境界条件、npol=10" style="width:926px;height:540px;">
+<div class="col" style="width:690px;">
+<p class="find"><b>チューブ長：</b>linked は npol = 10 で収束（npol 8 では 3〜4.5 % ずれる）。差が出るのは帯域端 ky 0.3〜0.9 だけ。</p>
+<p class="find"><b>境界条件：</b>npol 10 で periodic・fix aspect は linked と 0.6 % 以内で一致。<b>exact periodic は ky 0.4 で +37 %</b>（長さを伸ばしても縮まらない）。</p>
+<p class="find"><b>低シア Miller（ŝ = 0.08）：</b>どの境界条件も 10⁻⁴ で一致。</p>
+</div>
+</div>
+<aside>境界条件の問題の線形の結果です。W7-X では linked 境界条件は磁力線を10周回分とると収束します。その長さでは periodic と fix aspect は linked と一致しますが、exact periodic だけは ky 0.4 で成長率が37%高く、長さを伸ばしても差が縮まらないので、数値誤差ではなく境界条件そのものの違いです。</aside>
+</section>

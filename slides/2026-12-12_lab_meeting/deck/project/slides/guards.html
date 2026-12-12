@@ -1,0 +1,13 @@
+<section id="guards" lang="ja" data-transition="fade">
+<div class="head in">
+<p class="eyebrow">システム 3 · 検証の設計</p>
+<h2 class="title">「採点の穴」を塞ぐ 3 つの仕組み</h2>
+</div>
+<div class="cards in2">
+<div class="card"><p class="k">1 · 事前登録</p><h3>判定基準を先に凍結</h3><p class="v">計画の承認時に、指標・平均をとる時間窓・誤差・閾値を固定。差が誤差の内側なら、閾値を満たしても inconclusive。</p></div>
+<div class="card o"><p class="k">2 · 決定論的 verifier</p><h3>GX の「嘘」を機械で検出</h3><p class="v">GX は出力が無くても正常終了し、成長率診断は安定モードで誤った値を出す。出力・NaN・飽和・ビルドをスクリプトで確認。</p></div>
+<div class="card t"><p class="k">3 · 監査役の再計算</p><h3>生データから独立に再計算</h3><p class="v">分析役の数字を netCDF とログから計算し直す。分率と絶対値の取り違え、窓のずれを実際に何度も検出。</p></div>
+</div>
+<p class="find in3"><b>例：</b>ŝ=0.8 の NT 比 R = 0.854 ± 0.06 は成功条件を満たしたが、事前登録した「閾値との余裕 0.13」の条項により判定は inconclusive にとどめた。</p>
+<aside>数学の例と違い、こちらは評価にノイズがあるので、後から都合のいい窓を選ぶと何でも言えてしまいます。そこで3つの柵を置きました。事前登録、決定論的な verifier、監査役の独立な再計算です。下の例のように、エージェントは自分で決めた条項に従って、良さそうな結果でも保留にしています。</aside>
+</section>

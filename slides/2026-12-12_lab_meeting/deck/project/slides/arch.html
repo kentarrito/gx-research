@@ -1,0 +1,33 @@
+<section id="arch" lang="ja" data-transition="fade">
+<div class="head in">
+<p class="eyebrow">システム 1 · アーキテクチャ</p>
+<h2 class="title">役割を分けた 5 つのエージェントと、LLM を使わない検証コード</h2>
+</div>
+<div class="col in2" style="gap:12px;">
+<div class="row" style="gap:16px; align-items:center;">
+<div class="step" style="width:344px;"><p class="nm">① 計画役</p><p class="ds">案を 2 つ作り、指標と判定基準を事前登録</p></div>
+<x-shape kind="arrow-right" style="background:#5B6577; width:48px; height:24px;"></x-shape>
+<div class="step" style="width:344px;"><p class="nm">② 審査役</p><p class="ds">文献検索・新規性・GPU コストで承認／却下</p></div>
+<x-shape kind="arrow-right" style="background:#5B6577; width:48px; height:24px;"></x-shape>
+<div class="step" style="width:344px;"><p class="nm">③ シミュレーション役</p><p class="ds">GX 入力を書いて GPU に投入</p></div>
+<x-shape kind="arrow-right" style="background:#5B6577; width:48px; height:24px;"></x-shape>
+<div class="step code" style="width:344px;"><p class="nm">GX on GPU</p><p class="ds">Vast.ai RTX 3090 級、ジョブは 1 本ずつ</p></div>
+</div>
+<div class="row" style="justify-content:space-between; padding:0 148px;">
+<x-shape kind="arrow-up" style="background:#5B6577; width:24px; height:48px;"></x-shape>
+<x-shape kind="arrow-down" style="background:#5B6577; width:24px; height:48px;"></x-shape>
+</div>
+<div class="row" style="gap:16px; align-items:center;">
+<div class="step mem" style="width:344px;"><p class="nm">記憶</p><p class="ds">実験レジストリ・知識ノート・フィードバック</p></div>
+<x-shape kind="arrow-left" style="background:#5B6577; width:48px; height:24px;"></x-shape>
+<div class="step" style="width:344px;"><p class="nm">⑤ 監査役</p><p class="ds">生データから再計算し、判定を下す</p></div>
+<x-shape kind="arrow-left" style="background:#5B6577; width:48px; height:24px;"></x-shape>
+<div class="step" style="width:344px;"><p class="nm">④ 分析役</p><p class="ds">事前登録どおりに指標を計算</p></div>
+<x-shape kind="arrow-left" style="background:#5B6577; width:48px; height:24px;"></x-shape>
+<div class="step code" style="width:344px;"><p class="nm">verifier（コード）</p><p class="ds">出力の有無・NaN・飽和を機械的に確認</p></div>
+</div>
+</div>
+<p class="txt in3">知識ノートは <b>Qwen3-Reranker-4B</b> が各エージェントの文脈に合わせて選んで挿入。人の介入は、毎日の <b>Claude レビュー</b>が書くフィードバック項目（次の日の全エージェントに注入）だけ。</p>
+<p class="foot">実装：gx-research/agentloop（オーケストレーター・台帳・verifier は LLM なしのコード）</p>
+<aside>1回のループはこの順に回ります。計画役が案を2つ出し、審査役が文献とコストで選びます。承認された時点で判定基準は凍結されます。シミュレーション役が GX の入力を書いて GPU に投げ、終わったら verifier という普通のスクリプトが出力を機械的にチェックします。分析役が事前登録どおりに数値を出し、監査役が生データから再計算して判定します。結果はレジストリに入り、次の計画役が読みます。経験の蓄積は、このレジストリと知識ノートです。</aside>
+</section>
