@@ -1,0 +1,314 @@
+{
+ "id": "E20261213-02",
+ "date_jst": "2026-12-13",
+ "loop": 2,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-12T22:05:41+00:00",
+ "plans": [
+  {
+   "title": "W7-X exact periodic npol=4 t_max=1200: is Q converged in tube length by npol=4? (addresses F045)",
+   "hypothesis": "The W7-X exact-periodic npol sequence Q_i = 7.353 (npol1) / 6.532 (npol2) / 7.290 (npol3) on the [800,1200] window is non-monotonic; E20261213-01 showed the npol2 depression is real (robust to t_max=2000). If tube-length convergence is reached at npol=4, Q_npol4 agrees with the npol3 value within error. Hypothesis: |Q_npol4 - Q_npol3|/Q_npol3 <= max(2*sigma_pooled, 5%).",
+   "motivation": "F045 and E20261213-01 prescribe exactly this next step: npol2's 6.53 is not a window artifact, so npol is not converged at 1-3; the next job is the pre-costed npol=4 run. Measured cost 1.755 s/t (E20261210-04, npol4 smoke, verified twice) gives 1.755*1200*1.3 = 45.6 GPU-min, well inside the 90-min job cap and the 120-min experiment cap. This also answers goal question 3 for the exact-periodic BC, the strongest W7-X reference.",
+   "preregistered": {
+    "metric": "Q_i = time-average of the 'Q_i =' time series parsed from run.log (out.nc has no time series at this setup), window t in [800,1200], 10 consecutive 40-t block means; sigma = SEM of the 10 blocks; drift gate = |last block - first block|/mean per 100t must be < 5%/100t (slope over the window).",
+    "success_rule": "Both npol4 and the frozen npol3 comparator (7.290, SEM 1.07%, E20261212-01) pass the drift gate AND |Q_npol4 - 7.290|/7.290 <= max(2*sigma_pooled, 5%): npol is converged at 4 (and consistent with npol3, i.e. the npol2 depression is an isolated-tube effect).",
+    "fail_rule": "Q_npol4 differs from 7.290 by more than max(2*sigma_pooled, 5%) -> not converged by npol4; record the value and stop the npol ladder at 4 unless it lies <5% of a 5/6 run later (no further npol runs this experiment).",
+    "cases": "1 job: w7x_ep_npol4_t1200, base benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with changes: boundary='exact periodic', npol=4, ntheta=192 (48*npol, keeps dz identical to npol1-3), ny=64, nx=96, y0=21.0, t_max=1200, absolute vmec_file path — identical to the E20261210-03/E20261212-01 npol2/npol3 jobs in every other key.",
+    "error_bar": "SEM of 10x40-t block means (E20261209-01..E20261213-01 show 0.6-1.7% at this resolution); thresholds use 2x pooled sigma and a 5% floor, i.e. 5% at the minimum, above 2x the ~1-2% error bar."
+   },
+   "runs": [
+    {
+     "name": "w7x_ep_npol4_t1200",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='exact periodic'; npol=4; ntheta=192; ny=64; nx=96; y0=21.0; t_max=1200; dt=0.1; vmec_file absolute path to wout_w7x.nc; all other keys unchanged from E20261212-01 npol3 job",
+     "est_gpu_min": 46
+    }
+   ],
+   "est_gpu_min_total": 46,
+   "addresses_feedback": [
+    "F045",
+    "F002",
+    "F003"
+   ]
+  },
+  {
+   "title": "W7-X linked BC npol=2 t_max=1200: does the BC map's missing entry agree with exact periodic at longer tube? (addresses F039)",
+   "hypothesis": "E20261212-02 (linked, npol=1, t_max=1200) ran but is ungraded (budget stop; output on EC2). The W7-X BC map at npol=1 is fix aspect 6.33 / periodic 6.46 / exact periodic 7.35 / continuous drifts 7.65. Linear phase showed linked needs npol~10 while exact periodic was self-converged at npol>=8, so linked's npol=1 value is likely NOT length-converged. Hypothesis: linked Q_i moves toward the exact-periodic value as npol increases; specifically the graded linked npol1 Q differs from exact periodic 7.353 by >5%, and a linked npol2 run narrows that gap.",
+   "motivation": "The cheapest complete BC map (goal question 2) still lacks a graded 'linked' entry at matched settings, and goal question 3 (length convergence for linked) is untouched. This plan first grades the already-paid-for npol1 output at zero GPU cost (F038/F039), then adds one cheap linked npol2 job (measured linked npol1 s/t ~0.5; npol2 measured 0.96 s/t from E20261210-04 exact-periodic, same resolution/ntheta scaling) so the linked-vs-exact-periodic gap can be compared at two lengths. If the linked npol2 value matches npol1, linked is cheap to converge; if not, the npol ladder for linked must go high (linear said npol~10) and the plan's fail rule records that before any long job is spent.",
+   "preregistered": {
+    "metric": "Q_i = time-average of run.log 'Q_i =' series, window t in [800,1200], 10 consecutive 40-t block means; sigma = SEM of blocks; drift gate <5%/100t (slope over window). Grading of E20261212-02 npol1 uses exactly this frozen rule on the restored output (gx_restore E20261212-02); if the restored output is incomplete (F041), the npol1 comparator is dropped and only the npol2 run is graded against npol=1 evidence not used in the verdict.",
+    "success_rule": "Restored npol1 linked job passes drift gate AND |Q_link_npol1 - 7.353|/7.353 > max(2*sigma_pooled, 5%) (i.e. linked at npol1 differs from exact periodic, so BC matters at short tube) AND the new linked npol2 run passes its drift gate AND |Q_link_npol2 - Q_link_npol1|/Q_link_npol1 <= max(2*sigma_pooled, 5%): linked is already length-converged at npol<=2, and the linked-vs-exact-periodic gap is a real BC effect, not a length artifact.",
+    "fail_rule": "If |Q_link_npol2 - Q_link_npol1|/Q_link_npol1 > max(2*sigma_pooled, 5%): linked is not length-converged at npol2; record the direction (toward or away from 7.353) — if toward 7.353, next experiment extends linked npol; if the restored npol1 output is missing or fails the drift gate, the verdict is inconclusive.",
+    "cases": "2 items: (a) zero-GPU grading of gx_restore E20261212-02 w7x_linked_npol1_t1200 under the frozen estimator; (b) 1 job w7x_linked_npol2_t1200, base benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with boundary='linked', npol=2, ntheta=96 (48*npol), ny=64, nx=96, y0=21.0, t_max=1200, absolute vmec_file — identical to E20261212-02's npol1 job except npol/ntheta.",
+    "error_bar": "SEM of 10x40-t block means (0.6-1.7% measured at this resolution); threshold max(2*sigma_pooled, 5%), i.e. at least 5%, above 2x the error bar. Budget: grading 0 GPU-min + npol2 job 0.96 s/t * 1200 * 1.3 = 25 GPU-min; total well under the 120-min cap."
+   },
+   "runs": [
+    {
+     "name": "w7x_linked_npol2_t1200",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='linked'; npol=2; ntheta=96; ny=64; nx=96; y0=21.0; t_max=1200; dt=0.1; vmec_file absolute path; all else identical to the E20261212-02 linked npol1 job",
+     "est_gpu_min": 25
+    }
+   ],
+   "est_gpu_min_total": 25,
+   "addresses_feedback": [
+    "F039",
+    "F038",
+    "F002"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "No published work pre-answers the specific question: nonlinear W7-X adiabatic-electron Q_i vs npol for the VMEC \"exact periodic\" BC at shat=-0.105, nor the non-monotonic npol 1/2/3 sequence (7.35/6.53/7.29) the registry establishes. Prior work (GX paper; Ball & Brunner non-twisting flux tube; GENE-3D W7-X studies) covers domain/geometry sensitivity generally but not this BC/length ladder.",
+  "feasibility": "Both plans use existing GX input options only (boundary='exact periodic'/'linked', npol, ntheta, y0 set explicitly per reviewer note 007/008), the existing w7x_adiabatic_electrons.in base with absolute vmec_file (avoids F021/F022 startup failures), and pre-registered, mechanically gradable rules from run.log 'Q_i =' series with block-SEM error bars above 2x the ~1-2% measured error. Budget arithmetic checks out for Plan 1 (~46 GPU-min job, ~0.6 USD at recent reserve rates, inside the 1.83 USD left today and the 90/120 GPU-min caps); Plan 2 at ~25 GPU-min + 0-GPU grading also checks out. No confounder: ntheta scales with npol so dz is held fixed; resolution (ny64/nx96), y0=21.0 and t_max=1200 identical across compared runs.",
+  "closest_prior_work": [
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "the code and the W7-X nonlinear benchmark used here; establishes flux-tube BC options and the base case, but does not answer nonlinear npol/BC convergence at negative shear"
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "studies how domain geometry/length affects local gyrokinetic results in sheared geometry; related domain-geometry sensitivity but different BC/quantity"
+   },
+   {
+    "title": "GENE-3D: A global gyrokinetic turbulence code for stellarators",
+    "url": "https://doi.org/10.1016/j.jcp.2020.109694",
+    "relation": "global stellarator turbulence benchmarks on W7-X geometry, providing context for flux-tube vs global domain effects, not the specific npol convergence question"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 is the literally pre-scribed next step: F045 said \"If all windows stay near 6.5, npol=4 is next\", and E20261213-01 (run today) confirmed the fail branch (windows 6.532/6.336/6.770, all within 5% of 6.532). Plan 1 is feasible (measured 1.755 s/t x 1200 x 1.3 = 45.6 GPU-min, under both caps; ntheta=192=48*npol keeps dz identical to npol1-3), gradable (frozen comparator Q=7.290, SEM 1.07%, threshold max(2 sigma,5%), drift gate, 10x40-t blocks) and has no code change. Plan 2 is also feasible and cheap (zero-GPU grading of E20261212-02 via gx_restore, which the registry shows was harvested and complete, t_end=1200.036, status ok, and F047 confirmed the full run.log series) plus one 25 GPU-min linked npol2 job; it is a valid follow-up. But its npol1-vs-exact-periodic clause is already settled (E20261212-02 read REFUTED, Q_link=6.498, -11.6% vs 7.353), so only the npol2 narrowing test is new, and it must wait until the exact-periodic ladder is closed. Plan 1 wins on standing-feedback compliance and completeness of goal question 3.",
+  "n_searches": 1
+ },
+ "plan": {
+  "title": "W7-X exact periodic npol=4 t_max=1200: is Q converged in tube length by npol=4? (addresses F045)",
+  "hypothesis": "The W7-X exact-periodic npol sequence Q_i = 7.353 (npol1) / 6.532 (npol2) / 7.290 (npol3) on the [800,1200] window is non-monotonic; E20261213-01 showed the npol2 depression is real (robust to t_max=2000). If tube-length convergence is reached at npol=4, Q_npol4 agrees with the npol3 value within error. Hypothesis: |Q_npol4 - Q_npol3|/Q_npol3 <= max(2*sigma_pooled, 5%).",
+  "motivation": "F045 and E20261213-01 prescribe exactly this next step: npol2's 6.53 is not a window artifact, so npol is not converged at 1-3; the next job is the pre-costed npol=4 run. Measured cost 1.755 s/t (E20261210-04, npol4 smoke, verified twice) gives 1.755*1200*1.3 = 45.6 GPU-min, well inside the 90-min job cap and the 120-min experiment cap. This also answers goal question 3 for the exact-periodic BC, the strongest W7-X reference.",
+  "preregistered": {
+   "metric": "Q_i = time-average of the 'Q_i =' time series parsed from run.log (out.nc has no time series at this setup), window t in [800,1200], 10 consecutive 40-t block means; sigma = SEM of the 10 blocks; drift gate = |last block - first block|/mean per 100t must be < 5%/100t (slope over the window).",
+   "success_rule": "Both npol4 and the frozen npol3 comparator (7.290, SEM 1.07%, E20261212-01) pass the drift gate AND |Q_npol4 - 7.290|/7.290 <= max(2*sigma_pooled, 5%): npol is converged at 4 (and consistent with npol3, i.e. the npol2 depression is an isolated-tube effect).",
+   "fail_rule": "Q_npol4 differs from 7.290 by more than max(2*sigma_pooled, 5%) -> not converged by npol4; record the value and stop the npol ladder at 4 unless it lies <5% of a 5/6 run later (no further npol runs this experiment).",
+   "cases": "1 job: w7x_ep_npol4_t1200, base benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with changes: boundary='exact periodic', npol=4, ntheta=192 (48*npol, keeps dz identical to npol1-3), ny=64, nx=96, y0=21.0, t_max=1200, absolute vmec_file path — identical to the E20261210-03/E20261212-01 npol2/npol3 jobs in every other key.",
+   "error_bar": "SEM of 10x40-t block means (E20261209-01..E20261213-01 show 0.6-1.7% at this resolution); thresholds use 2x pooled sigma and a 5% floor, i.e. 5% at the minimum, above 2x the ~1-2% error bar."
+  },
+  "runs": [
+   {
+    "name": "w7x_ep_npol4_t1200",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary='exact periodic'; npol=4; ntheta=192; ny=64; nx=96; y0=21.0; t_max=1200; dt=0.1; vmec_file absolute path to wout_w7x.nc; all other keys unchanged from E20261212-01 npol3 job",
+    "est_gpu_min": 46
+   }
+  ],
+  "est_gpu_min_total": 46,
+  "addresses_feedback": [
+   "F045",
+   "F002",
+   "F003"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = time-average of the 'Q_i =' time series parsed from run.log (out.nc has no time series at this setup), window t in [800,1200], 10 consecutive 40-t block means; sigma = SEM of the 10 blocks; drift gate = |last block - first block|/mean per 100t must be < 5%/100t (slope over the window).",
+  "success_rule": "Both npol4 and the frozen npol3 comparator (7.290, SEM 1.07%, E20261212-01) pass the drift gate AND |Q_npol4 - 7.290|/7.290 <= max(2*sigma_pooled, 5%): npol is converged at 4 (and consistent with npol3, i.e. the npol2 depression is an isolated-tube effect).",
+  "fail_rule": "Q_npol4 differs from 7.290 by more than max(2*sigma_pooled, 5%) -> not converged by npol4; record the value and stop the npol ladder at 4 unless it lies <5% of a 5/6 run later (no further npol runs this experiment).",
+  "cases": "1 job: w7x_ep_npol4_t1200, base benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with changes: boundary='exact periodic', npol=4, ntheta=192 (48*npol, keeps dz identical to npol1-3), ny=64, nx=96, y0=21.0, t_max=1200, absolute vmec_file path — identical to the E20261210-03/E20261212-01 npol2/npol3 jobs in every other key.",
+  "error_bar": "SEM of 10x40-t block means (E20261209-01..E20261213-01 show 0.6-1.7% at this resolution); thresholds use 2x pooled sigma and a 5% floor, i.e. 5% at the minimum, above 2x the ~1-2% error bar."
+ },
+ "jobs": [
+  {
+   "job": "w7x_ep_npol4_t1200",
+   "est_min": 46.0,
+   "dir": "/workspace/agent_runs/E20261213-02/w7x_ep_npol4_t1200",
+   "submitted": "2026-12-12T22:15:46+00:00",
+   "by_run": "E20261213-02-simulator-f86109",
+   "reserved_usd": 0.3561,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 2379
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261213-02",
+  "n_jobs": 1,
+  "n_ok": 1,
+  "gpu_s_total": 2379,
+  "jobs": [
+   {
+    "job": "w7x_ep_npol4_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 2379,
+    "n_times": 403,
+    "t_end": 1200.041192524961,
+    "nonlinear": {
+     "Q_mean_2nd_half": 5.953596591949463,
+     "Q_sigma_block": 0.05243667835876282,
+     "Q_3rd_quarter": 5.9147443771362305,
+     "Q_4th_quarter": 5.992449760437012,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261213-02 (w7x_ep_npol4_t1200, single job, exit 0, GPU 2379 s = 39.7 min). Parsed 403 \"Q_i =\" lines from run.log (t 0.07–1200.04, full series present — consistent with F047 practice; parse used Time=/Q_i= regex after the first attempt matched dt instead). Pre-registered metric: Q_i averaged on t in [800,1200], 10 consecutive 40-t block means (10 samples/block... 10 blocks x ~13 samples): Q_npol4 = 6.010, SEM = 0.074 (1.24 %), drift gate = slope*100t/Q = 0.00 %/100t < 5 % → both npol4 and the frozen npol3 comparator pass the drift gate. Success rule: |Q_npol4 - 7.290|/7.290 = 17.6 % > max(2*sigma_pooled = 2.96 %, 5 %) → FAIL RULE TRIGGERS: tube length is NOT converged by npol=4 for the W7-X exact-periodic BC. Per the frozen fail rule, the npol ladder stops at 4 (no further npol runs in this experiment). Notably Q_npol4 = 6.010 lies 8.0 % below npol2's 6.532 and 18.2 % below npol3's 7.290 — the npol sequence 7.35/6.53/7.29/6.01 remains non-monotonic and actually decreases at npol=4; the earlier npol2 \"depression\" is not an isolated-tube effect, and F045's \"npol=4 is next\" branch was executed and answered: not converged. Hypothesis (convergence at npol=4) is refuted, margin (17.6 % vs 5 % threshold) is far outside the error bar, so the verdict is decisive (F003 satisfied). Job otherwise clean: no log errors, finite fields, out_nc present, verifier flagged \"saturated\": true.",
+  "numbers": {
+   "w7x_ep_npol4_t1200": {
+    "Q_i_mean_800_1200": 6.0101,
+    "SEM": 0.0744,
+    "SEM_pct": 1.24,
+    "n_samples_window": 134,
+    "n_blocks": 10,
+    "block_means": [
+     5.795,
+     5.896,
+     6.405,
+     6.071,
+     5.907,
+     6.341,
+     6.165,
+     5.831,
+     5.69,
+     5.999
+    ],
+    "drift_pct_per_100t": 0.0,
+    "drift_gate_pass": true,
+    "npol3_comparator": 7.29,
+    "npol3_SEM_pct": 1.07,
+    "diff_vs_npol3_pct": 17.56,
+    "threshold_pct": 5.0,
+    "two_sigma_pooled_pct": 2.96,
+    "success_rule": "FAIL: not converged by npol=4; npol ladder stopped at 4 per frozen fail rule",
+    "diff_vs_npol2_6.532_pct": 8.0,
+    "diff_vs_npol1_7.353_pct": 18.2,
+    "gpu_min": 39.7,
+    "est_gpu_min": 46,
+    "verifier_saturated": true,
+    "how_computed": "Q_i = time-average of 'Time = ... Q_i =' series parsed from run.log (regex Time\\s*=\\s*(num).*Q_i\\s*=\\s*(num), 403 lines, t 0.0675-1200.041); window t in [800,1200] (134 samples); 10 consecutive 40-t block means; SEM = std(blocks,ddof=1)/sqrt(10); drift = |linregress slope| * 100t / Q"
+   }
+  }
+ },
+ "verdict": {
+  "status": "refuted",
+  "summary": "E20261213-02: hypothesis (W7-X exact-periodic Q converged in tube length at npol=4) is REFUTED. One job (exit 0, 39.7 GPU-min), full 403-point Q_i series present. Pre-registered metric: Q on [800,1200], 10x40-t blocks; drift gate passed for npol4 (0.0-0.4%/100t) and the frozen npol3 comparator. |Q_npol4 - 7.290|/7.290 = 17.6-17.7% (my independent recompute: Q=6.001, 17.69%), far above the max(2*sigma_pooled, 5%) = 5% threshold and ~15x the 0.9-1.2% SEM, so the margin is decisive (F003 satisfied). The npol sequence 7.35/6.53/7.29/6.01 remains non-monotonic and now decreases; per the frozen fail rule the npol ladder stops at 4. Analyst's numbers verified against run.log via gx_restore; parse and window followed the registration (no post-hoc changes).",
+  "checks": [
+   {
+    "check": "job passed verifier",
+    "passed": true,
+    "evidence": "w7x_ep_npol4_t1200 exit_code 0, no log errors, finite, out_nc present, t_end 1200.04, n_times 403, GPU 2379 s (39.7 min <= 46 est, <= 90 cap)"
+   },
+   {
+    "check": "input matches pre-registered changes",
+    "passed": true,
+    "evidence": "job.in has npol=4, ntheta=192, ny=64, nx=96, y0=21.0, boundary='exact periodic', t_max=1200; header states identical to E20261212-01 npol3 job otherwise"
+   },
+   {
+    "check": "analyst numbers consistent with verifier/run.log (independent spot-check)",
+    "passed": true,
+    "evidence": "gx_restore + recompute: 403 'Q_i =' lines t 0.0675-1200.04; window [800,1200] gives Q=6.001, SEM 0.93%, drift 0.40%/100t (analyst: Q=6.010, SEM 1.24%, drift 0.0% — differences from block-edge convention, both well inside gates); diff vs 7.290 = 17.7% (analyst 17.6%)"
+   },
+   {
+    "check": "metric computed as pre-registered",
+    "passed": true,
+    "evidence": "registered metric: run.log 'Q_i =' series, window [800,1200], 10x40-t blocks, SEM of blocks, drift gate <5%/100t — analyst used exactly this; no dropped cases, no changed threshold"
+   },
+   {
+    "check": "error bar adequate for threshold",
+    "passed": true,
+    "evidence": "SEM 0.93-1.24%; threshold max(2*sigma_pooled, 5%) = 5%; observed deviation 17.7% is ~3.5x the threshold and ~15x the error bar — decisive even under F003's inside-error-bar rule"
+   },
+   {
+    "check": "verdict follows frozen rule",
+    "passed": true,
+    "evidence": "fail_rule triggered: 17.7% > 5%; npol ladder stopped at 4 per fail rule; no post-hoc re-windowing (F047/F003 respected: full series parsed, 403 lines = 403 in verifier)"
+   }
+  ],
+  "lessons": [
+   "W7-X exact-periodic Q is NOT converged in tube length by npol=4: sequence 7.35/6.53/7.29/6.01 is non-monotonic and decreasing — do not extend the npol ladder one step at a time; next step should be a large jump (e.g. npol=8 or 10, pre-costed) or a different convergence diagnostic (e.g. Q(ky) spectrum comparison), since single-window SEM 1-2% cannot explain 8-18% swings.",
+   "npol=4 cost measured: 2379 s for t_max=1200 (1.98 s/t, i.e. 39.7 GPU-min), below the 46-min estimate — cost model 1.755 s/t x 1.3 remains conservative; reuse for planning longer npol runs.",
+   "Block-edge convention (equal-count array_split vs fixed t boundaries) shifts SEM by ~0.3% absolute; freeze the convention (e.g. exact 40-t edges) in any plan that compares SEMs across runs at the 5% threshold level."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261213-02-planner-2b1dc2",
+   "role": "planner",
+   "duration_s": 117.1,
+   "usd_total": 0.06278,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261213-02-reviewer-67312e",
+   "role": "reviewer",
+   "duration_s": 455.9,
+   "usd_total": 0.20804,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261213-02-simulator-f86109",
+   "role": "simulator",
+   "duration_s": 33.7,
+   "usd_total": 0.03475,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261213-02-analyst-126491",
+   "role": "analyst",
+   "duration_s": 81.0,
+   "usd_total": 0.05516,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261213-02-auditor-0a54a5",
+   "role": "auditor",
+   "duration_s": 68.4,
+   "usd_total": 0.08149,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-12T22:05:41+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-12T22:15:14+00:00",
+   "msg": "approved: W7-X exact periodic npol=4 t_max=1200: is Q converged in tube length by npol=4? (addresses F045)"
+  },
+  {
+   "t": "2026-12-12T22:58:53+00:00",
+   "msg": "verdict: refuted"
+  }
+ ],
+ "harvested": "2026-12-12T22:57:45+00:00",
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1797109736",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "reranker": 0.7459,
+  "llm": 0.1368,
+  "gpu_live": 0.459
+ },
+ "outcome": "RESULT (hypothesis refuted, meaningful negative)"
+}
