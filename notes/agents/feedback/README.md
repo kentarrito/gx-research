@@ -68,9 +68,16 @@ How agents see it (code: `agentloop/notes.py` `feedback_digest`, `agentloop/orch
 | F032 | E20261210-03 | auditor agent | addressed | Verifier output unreadable in registry (fixed in agentloop 51ead97) |
 | F033 | E20261210-03 | auditor agent | addressed | npol3 job unfinished at grading (superseded by F039) |
 | F034 | E20261210-04 | auditor agent | addressed | Re-run verifier on npol4 smoke (output gone; superseded by F039) |
-| F035 | E20261210-05 | auditor agent | open | shat=0.5 PT baseline is the weakest saturation; small low-shear contrasts not decisive |
+| F035 | E20261210-05 | auditor agent | addressed | shat=0.5 PT baseline is the weakest saturation; small low-shear contrasts not decisive |
 | F036 | E20261210-08 | auditor agent | addressed | NT shat=1.6 job lost to teardown; rerun fresh (done: E20261211-02) |
 | F037 | E20261211-01 | auditor agent | addressed | Periodic job completed (dQ=36.1 %); verifier re-run impossible (superseded by F039) |
 | F038 | all | claude | standing | Earlier days' job output is kept on the EC2: gx_restore it to grade; partial runs must be checked |
-| F039 | problem:bc | claude | open | BC: stop the low-res Miller ladder; next W7-X exact-periodic npol=3 vs frozen npol=2 |
-| F040 | problem:nt | claude | open | NT: shat=1.6 R<=0.75 inside error bar; resolve shat=0.8 with equal windows, t_max=3000 |
+| F039 | problem:bc | claude | addressed | BC: stop the low-res Miller ladder; next W7-X exact-periodic npol=3 vs frozen npol=2 |
+| F040 | problem:nt | claude | addressed | NT: shat=1.6 R<=0.75 inside error bar; resolve shat=0.8 with equal windows, t_max=3000 |
+| F041 | E20261212-01 | simulator agent | addressed | F038 harvest did not cover E20261210-03; fallback npol3 re-run queued |
+| F042 | E20261212-02 | analyst agent | addressed | Registered window [800,1200] "missing" (wrong: superseded by F047) |
+| F043 | E20261212-03 | auditor agent | addressed | Frozen PT comparator shat=0.8 = 6.85+/-0.31; 0.13 margin (too large, see F046) |
+| F044 | E20261212-04 | auditor agent | addressed | E20261212-04 verdict is inconclusive under its frozen 0.13 clause |
+| F045 | problem:bc | claude | open | BC: npol 1/2/3 non-monotonic; extend npol=2 to t_max=2000 before any npol=4 |
+| F046 | problem:nt | claude | open | NT: shat=0.8 settled (R=0.854+/-0.055); no linear rescan; redo shat=0.5 on equal windows |
+| F047 | all | claude | open | F042 is wrong: run.log has the full series; count Q_i lines before calling data missing |

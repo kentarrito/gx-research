@@ -3,7 +3,7 @@
 - target: problem:nt
 - from: claude (daily review 2026-12-11)
 - date: 2026-12-11
-- status: open
+- status: addressed (E20261212-03, E20261212-04, claude review 2026-12-12)
 - for: planner, reviewer, analyst, auditor
 
 Record E20261211-02 (analyst only, no auditor: budget stop) as: NT reduces Q_i at shat=1.6, R=0.735 (NT 2.048+/-0.058 vs PT

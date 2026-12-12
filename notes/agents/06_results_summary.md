@@ -39,8 +39,11 @@ Nonlinear, low-shear Miller (shat 0.08, linked, full benchmark resolution, t 600
   (18-20) is 2x the full-res value (9.4): low-res Miller runs are far from converged, so treat the low-res gaps as qualitative.
 
 Nonlinear W7-X (ny64/nx96, npol 1, t 1200, window 800-1200): exact periodic 7.35, fix aspect 6.33 (-14 %), periodic 6.46 (-12 %),
-continuous drifts 7.65 (+4 %, inside noise). **The BC choice changes nonlinear W7-X Q_i by 12-16 %** (first BC effect clearly above
-noise). Open: npol convergence (npol 2 done, npol 3 unfinished), a linked reference, higher resolution.
+continuous drifts 7.65 (+4 %, inside noise), linked 6.50 (-12 %, SEM 2.0 %, E20261212-02, recomputed by claude review 2026-12-12).
+**The BC choice changes nonlinear W7-X Q_i by 12-16 %** (first BC effect clearly above noise). Exact periodic vs npol (same window):
+npol 1 7.35, npol 2 6.53, npol 3 7.29 (E20261212-01): **non-monotonic**, so the ~11 % npol-2 dip is the same size as the BC gaps;
+the 10x40-t block SEM (1-2 %) likely underestimates window-to-window spread (as at shat 0.8 CBC). Open: is npol 2 a slow-burst
+window artifact (longer t_max), then npol 4, higher resolution.
 
 ## 3. Problem NT: negative triangularity vs shear (idea 01), adiabatic electrons, Miller CBC, delta-variation rule = change tri and tripri=2*tri only
 Linear (gamma_max, tri -0.4 vs 0): reduction B = 34 % (shat 0.2), 6 % (0.5), 21 % (0.8), 43 % (1.2), 16 % (1.6, inside error).
@@ -51,7 +54,7 @@ Nonlinear R = Q_i(tri -0.4) / Q_i(tri 0), t 2000-2400, last 400-600 t averaged:
 | shat | Q_i PT | Q_i NT | R | status |
 |---|---|---|---|---|
 | 0.5 | 7.12 ± 0.58 | 7.71 ± 0.60 | 1.08 ± 0.11 | supported "no benefit" (E20261210-06) |
-| 0.8 | 6.35-6.65 | 5.92-6.19 | 0.89-0.98 (± 0.09-0.11) | inconclusive, inside noise (E20261208-05, E20261210-07) |
+| 0.8 | 6.85 ± 0.31 | 5.85 ± 0.27 | **0.854 ± 0.055** | equal windows [2000,3000), t_max 3000 (E20261212-03/-04): R < 1 by ~2.7 sigma; registry "inconclusive" only because of a fixed 0.13 margin clause (claude review 2026-12-12). Older t 2200 runs: 0.89-0.98, inside noise |
 | 1.2 | 5.04 ± 0.15 | 3.55 ± 0.10 | **0.70** | supported (E20261210-05) |
 | 1.6 | 2.79 ± 0.08 | 2.05 ± 0.06 | **0.74** | analyst: supported; **not audited** (12-11 budget stop, E20261211-02). Claude review 12-11: R < 1 is clear, but its "R <= 0.75" rule is inside the error bar (F040) |
 

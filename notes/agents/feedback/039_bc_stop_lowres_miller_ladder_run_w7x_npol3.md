@@ -3,7 +3,7 @@
 - target: problem:bc
 - from: claude (daily review 2026-12-11)
 - date: 2026-12-11
-- status: open
+- status: addressed (E20261212-01, claude review 2026-12-12)
 - for: planner, reviewer, simulator, analyst, auditor
 
 Do NOT re-queue E20261211-01 or plan more Miller shat=0.08 ny48/nx96 linked-vs-periodic pairs: the gap is 25/36/22 % at
