@@ -1,0 +1,292 @@
+{
+ "id": "E20261212-05",
+ "date_jst": "2026-12-12",
+ "loop": 5,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "unfinished",
+ "created": "2026-12-12T00:38:40+00:00",
+ "plans": [
+  {
+   "title": "NT linear gamma-ratio vs shear: does the linear NT benefit switch on between shat=0.5 and 1.0, matching the nonlinear R(sHat) trend?",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri=-0.4, tripri=-0.8; all other Miller parameters, gradients, nperiod=1, boundary=linked fixed; adiabatic electrons), the LINEAR growth-rate ratio r(sHat) = gamma_max(tri=-0.4)/gamma_max(tri=0) decreases with shear across the transition region r(0.5) >= 1, r(0.8) between, r(1.0) < 1, connecting the nonlinear map R(0.5)=1.08+/-0.11, R(0.8)=0.854 (inconclusive, F040), R(1.2)=0.703 to a linear mechanism.",
+   "motivation": "The nonlinear shat=0.8 point landed INCONCLUSIVE (E20261212-04, margin 0.076 < 0.13 bar) and a decisive nonlinear rerun (~55-60 GPU-min, ~0.43 USD) exceeds today's 0.23 USD budget (~31 GPU-min), so no nonlinear arm can be funded today (F040 forbids unequal windows). The cheapest next step is the shear-resolved LINEAR pre-scan (ladder step 2, never done in the registry): does the NT mitigation already show in linear ITG growth rates, and at which shear does it switch on? This guides which nonlinear point to fund next. Context: Merlo 2023 (doi:10.1063/5.0167292) finds delta<0 reduces ITG fluxes at shat>1 but not low shear; Singh 2024 (doi:10.1088/1741-4326/ad9ea0) studies the adiabatic-electron NT-ITG mechanism in GENE.",
+   "preregistered": {
+    "metric": "r(sHat) = gamma_max(NT)/gamma_max(PT) from Phi2_kyt: gamma_max = max over ky of the growth rate fitted as 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) on the last 30% of the time series (gotcha #2; never omega_kxkyt); ky at max recorded. err(gamma) = max deviation of the fit recomputed on three equal consecutive sub-windows of the fit window; err(r) = r*sqrt((errG_NT/g_NT)^2 + (errG_PT/g_PT)^2).",
+    "success_rule": "SUPPORTED iff (i) r(1.0) < 1 - 2*err(1.0), (ii) r(0.5) > 1 - 2*err(0.5) (NT not linearly beneficial at low shear), and (iii) the margin r(0.5) - r(1.0) >= 2*sqrt(err(0.5)^2+err(1.0)^2). If any margin lands inside its 2-sigma bar, verdict = INCONCLUSIVE (frozen clause, per F003 lesson from E20261212-04: a fixed inconclusive clause beats a realized-sigma reinterpretation).",
+    "fail_rule": "REFUTED iff r >= 1 + 2*err at BOTH shat=0.8 and shat=1.0 (NT linearly destabilizing exactly where the nonlinear benefit was measured). Any job failing the verifier (no .out.nc, non-exponential Phi2) -> whole verdict INCONCLUSIVE, never supported.",
+    "cases": "8 linear jobs from itg_miller_adiabatic_electrons.in, all else identical (t_max=150, nperiod=2, nky=16, nkx=1, boundary=linked): shat in {0.5, 0.8, 1.0, 1.2} x {tri=0,tripri=0} and {tri=-0.4,tripri=-0.8}.",
+    "error_bar": "max sub-window fit deviation propagated in quadrature into r; thresholds are 2-sigma, exceeding the error bars by construction (expected err(r) ~ 0.02-0.05 for >10 e-foldings of exponential growth)."
+   },
+   "runs": [
+    {
+     "name": "lin_shat0.5_tri0",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.5",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat0.5_tri-0.4",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.5, tri=-0.4, tripri=-0.8",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat0.8_tri0",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8 (benchmark default)",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat0.8_tri-0.4",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8, tri=-0.4, tripri=-0.8",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat1.0_tri0",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.0",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat1.0_tri-0.4",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.0, tri=-0.4, tripri=-0.8",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat1.2_tri0",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.2",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat1.2_tri-0.4",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.2, tri=-0.4, tripri=-0.8",
+     "est_gpu_min": 2
+    }
+   ],
+   "est_gpu_min_total": 16,
+   "code_change": "none",
+   "addresses_feedback": [
+    "F040",
+    "F002",
+    "F003"
+   ]
+  },
+  {
+   "title": "NT linear delta-shape at fixed shear: is the growth-rate response monotone in delta, and does the sign of the effect flip between shat=0.5 and shat=1.0?",
+   "hypothesis": "With the validated delta-variation rule (tri set, tripri=2*tri, everything else fixed, adiabatic electrons), the linear gamma_max(tri)/gamma_max(0) response is shear-dependent: at shat=1.0 the NT side (tri=-0.4) has gamma_max below the PT side and the response is approximately monotone in tri over [-0.4, +0.4], while at shat=0.5 the NT side is not below PT (|ratio - 1| < 2 sigma). This is the linear-resolution completion of ladder step 2 (a delta scan at two shears), a cheap zero-risk alternative that also supplies the delta-dependence the current nonlinear two-point map lacks.",
+   "motivation": "Today's budget (0.23 USD ~ 31 GPU-min) cannot fund the decisive nonlinear shat=0.8 rerun (~0.43 USD, F040), and nonlinear comparisons must keep equal windows (F003). A 6-job linear delta scan (~12 GPU-min, well under budget) fits comfortably, completes the pre-registered linear pre-scan of ladder step 2, and tests whether the nonlinear R(sHat) trend (1.08 / 0.854 / 0.703 at shat 0.5/0.8/1.2) reflects a linear mechanism. It also fixes a possible confounder for the nonlinear rule: if gamma depends non-monotonically on delta, the choice tri=-0.4 as the single NT point is not representative.",
+   "preregistered": {
+    "metric": "g(tri, shat) = gamma_max from Phi2_kyt fit 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) on the last 30% of output (never omega_kxkyt, gotcha #2); ky at max recorded. Ratio r(tri, shat) = g(tri)/g(0). err(g) = max deviation of the fit on three equal consecutive sub-windows of the fit window; err(r) = r*sqrt((errG_tri/g_tri)^2 + (errG_0/g_0)^2).",
+    "success_rule": "SUPPORTED iff at shat=1.0: (i) r(-0.4) < 1 - 2*err AND r(+0.4) > 1 + 2*err (monotone NT-benefiting / PT-worsening trend across the scan), AND at shat=0.5: (ii) |r(-0.4) - 1| < 2*err (no NT benefit at low shear). Any margin inside its 2-sigma bar -> INCONCLUSIVE (frozen clause, per F003 lesson of E20261212-04).",
+    "fail_rule": "REFUTED iff at shat=1.0 r(-0.4) > 1 + 2*err (NT linearly destabilizing at the shear where the nonlinear benefit is established), or at shat=0.5 r(-0.4) < 1 - 2*err together with a sign-inconsistent shat=1.0 response that contradicts (i). Any job failing the verifier -> INCONCLUSIVE, never supported.",
+    "cases": "6 linear jobs from itg_miller_adiabatic_electrons.in, all else identical (t_max=150, nperiod=2, nky=16, nkx=1, boundary=linked): {shat=0.5, tri=-0.4, tripri=-0.8}, {shat=1.0, tri=-0.4, tripri=-0.8}, {shat=1.0, tri=0.2, tripri=0.4}, {shat=1.0, tri=0.4, tripri=0.8}; plus PT references {shat=0.5, tri=0} and {shat=1.0, tri=0}. Cost: ~12 GPU-min ~ 0.09 USD at 0.0073 USD/GPU-min, under the 0.23 USD remaining.",
+    "error_bar": "max sub-window fit deviation propagated in quadrature into r; all thresholds are 2-sigma and exceed the error bars by construction (expected err(r) ~ 0.02-0.05)."
+   },
+   "runs": [
+    {
+     "name": "lin_shat0.5_tri0",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.5 (PT reference)",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat0.5_tri-0.4",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.5, tri=-0.4, tripri=-0.8",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat1.0_tri0",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.0 (PT reference)",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat1.0_tri-0.4",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.0, tri=-0.4, tripri=-0.8",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat1.0_tri0.2",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.0, tri=0.2, tripri=0.4",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat1.0_tri0.4",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.0, tri=0.4, tripri=0.8",
+     "est_gpu_min": 2
+    }
+   ],
+   "est_gpu_min_total": 12,
+   "code_change": "none",
+   "addresses_feedback": [
+    "F040",
+    "F002",
+    "F003"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The linear pre-scan of ladder step 2 (gamma_max ratio vs shear, NT vs PT at fixed delta-variation rule) has not been done in this registry (E20261206-05 only scanned delta at fixed shat=0.8, giving r(0.8)=0.791) and the shear-resolved linear question is not directly answered in the literature found: Duff 2022 (doi:10.1063/5.0065585) scanned linear growth vs delta with adiabatic electrons but did not isolate the shat-dependence of the linear NT benefit; Merlo 2023 (doi:10.1063/5.0167292) reports the shear-dependent nonlinear trend the plan connects to. The specific r(sHat) transition measurement is a genuine, cheap, registry-gap-filling step.",
+  "feasibility": "Feasible: all 8 cases are edits of the existing benchmark input itg_miller_adiabatic_electrons.in (shat, tri, tripri are documented Miller keys in docs/Inputs.rst); no code change; metric is gradable from Phi2_kyt with a frozen fit window and sub-window error bar, success/fail/inconclusive rules are numeric and judgment-free. Budget: 16 stated GPU-min (~0.12 USD) is within the 0.23 USD day remainder and every job is far under 90 min; total under 120 min.",
+  "closest_prior_work": [
+   {
+    "title": "Effect of triangularity on ion-temperature-gradient-driven turbulence (Duff et al. 2022)",
+    "url": "https://doi.org/10.1063/5.0065585",
+    "relation": "closest prior: linear+nonlinear ITG with adiabatic electrons over broad delta range; finds peak linear growth rates decrease with negative delta. Plan 1 extends this to the shear-dependence of the linear NT effect on a fixed Cyclone Miller equilibrium, which Duff does not isolate."
+   },
+   {
+    "title": "On the effect of negative triangularity on ITG turbulence in tokamaks (Merlo et al. 2023)",
+    "url": "https://doi.org/10.1063/5.0167292",
+    "relation": "published trend the plan tests: delta<0 reduces fluxes at shat>1 but not at low shear; includes linear sims, but not the r(sHat) transition scan at fixed everything-else proposed here."
+   },
+   {
+    "title": "Verification of the kinetic electron role in the microinstabilities in a negative triangularity model equilibrium (Li et al. 2024)",
+    "url": "https://doi.org/10.1063/5.0205813",
+    "relation": "kinetic-electron NT comparison at weak shear; out of scope here (adiabatic electrons) but bounds the interpretation."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 directly answers the loop's core question (how the NT effect depends on magnetic shear) with NT/PT pairs at four shears, including the transition region 0.5-1.0 that motivates the next nonlinear funding decision; its hypothesis is falsifiable against the Merlo trend and against the measured nonlinear R(sHat) points. Plan 2 spends half its jobs on positive-triangularity monotonicity, a secondary question that does not advance the shear-dependence goal, and its success rule at shat=1.0 (requiring BOTH r(-0.4)<1-2err AND r(+0.4)>1+2err) is easier to trip into INCONCLUSIVE, while at shat=0.5 it shares only 2 of Plan 1's informative points. Both are feasible and gradable, but Plan 1 buys more decision-relevant information per GPU-min; the shat=0.8 pair in Plan 1 is partly redundant with E20261206-05 (r=0.791 already measured) and can be dropped first if the measured-cost budget tightens.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "NT linear gamma-ratio vs shear: does the linear NT benefit switch on between shat=0.5 and 1.0, matching the nonlinear R(sHat) trend?",
+  "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri=-0.4, tripri=-0.8; all other Miller parameters, gradients, nperiod=1, boundary=linked fixed; adiabatic electrons), the LINEAR growth-rate ratio r(sHat) = gamma_max(tri=-0.4)/gamma_max(tri=0) decreases with shear across the transition region r(0.5) >= 1, r(0.8) between, r(1.0) < 1, connecting the nonlinear map R(0.5)=1.08+/-0.11, R(0.8)=0.854 (inconclusive, F040), R(1.2)=0.703 to a linear mechanism.",
+  "motivation": "The nonlinear shat=0.8 point landed INCONCLUSIVE (E20261212-04, margin 0.076 < 0.13 bar) and a decisive nonlinear rerun (~55-60 GPU-min, ~0.43 USD) exceeds today's 0.23 USD budget (~31 GPU-min), so no nonlinear arm can be funded today (F040 forbids unequal windows). The cheapest next step is the shear-resolved LINEAR pre-scan (ladder step 2, never done in the registry): does the NT mitigation already show in linear ITG growth rates, and at which shear does it switch on? This guides which nonlinear point to fund next. Context: Merlo 2023 (doi:10.1063/5.0167292) finds delta<0 reduces ITG fluxes at shat>1 but not low shear; Singh 2024 (doi:10.1088/1741-4326/ad9ea0) studies the adiabatic-electron NT-ITG mechanism in GENE.",
+  "preregistered": {
+   "metric": "r(sHat) = gamma_max(NT)/gamma_max(PT) from Phi2_kyt: gamma_max = max over ky of the growth rate fitted as 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) on the last 30% of the time series (gotcha #2; never omega_kxkyt); ky at max recorded. err(gamma) = max deviation of the fit recomputed on three equal consecutive sub-windows of the fit window; err(r) = r*sqrt((errG_NT/g_NT)^2 + (errG_PT/g_PT)^2).",
+   "success_rule": "SUPPORTED iff (i) r(1.0) < 1 - 2*err(1.0), (ii) r(0.5) > 1 - 2*err(0.5) (NT not linearly beneficial at low shear), and (iii) the margin r(0.5) - r(1.0) >= 2*sqrt(err(0.5)^2+err(1.0)^2). If any margin lands inside its 2-sigma bar, verdict = INCONCLUSIVE (frozen clause, per F003 lesson from E20261212-04: a fixed inconclusive clause beats a realized-sigma reinterpretation).",
+   "fail_rule": "REFUTED iff r >= 1 + 2*err at BOTH shat=0.8 and shat=1.0 (NT linearly destabilizing exactly where the nonlinear benefit was measured). Any job failing the verifier (no .out.nc, non-exponential Phi2) -> whole verdict INCONCLUSIVE, never supported.",
+   "cases": "8 linear jobs from itg_miller_adiabatic_electrons.in, all else identical (t_max=150, nperiod=2, nky=16, nkx=1, boundary=linked): shat in {0.5, 0.8, 1.0, 1.2} x {tri=0,tripri=0} and {tri=-0.4,tripri=-0.8}.",
+   "error_bar": "max sub-window fit deviation propagated in quadrature into r; thresholds are 2-sigma, exceeding the error bars by construction (expected err(r) ~ 0.02-0.05 for >10 e-foldings of exponential growth)."
+  },
+  "runs": [
+   {
+    "name": "lin_shat0.5_tri0",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.5",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "lin_shat0.5_tri-0.4",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.5, tri=-0.4, tripri=-0.8",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "lin_shat0.8_tri0",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.8 (benchmark default)",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "lin_shat0.8_tri-0.4",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.8, tri=-0.4, tripri=-0.8",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "lin_shat1.0_tri0",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=1.0",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "lin_shat1.0_tri-0.4",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=1.0, tri=-0.4, tripri=-0.8",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "lin_shat1.2_tri0",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=1.2",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "lin_shat1.2_tri-0.4",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=1.2, tri=-0.4, tripri=-0.8",
+    "est_gpu_min": 2
+   }
+  ],
+  "est_gpu_min_total": 16,
+  "code_change": "none",
+  "addresses_feedback": [
+   "F040",
+   "F002",
+   "F003"
+  ]
+ },
+ "preregistered": {
+  "metric": "r(sHat) = gamma_max(NT)/gamma_max(PT) from Phi2_kyt: gamma_max = max over ky of the growth rate fitted as 0.5*ln(Phi2_kyt(t2)/Phi2_kyt(t1))/(t2-t1) on the last 30% of the time series (gotcha #2; never omega_kxkyt); ky at max recorded. err(gamma) = max deviation of the fit recomputed on three equal consecutive sub-windows of the fit window; err(r) = r*sqrt((errG_NT/g_NT)^2 + (errG_PT/g_PT)^2).",
+  "success_rule": "SUPPORTED iff (i) r(1.0) < 1 - 2*err(1.0), (ii) r(0.5) > 1 - 2*err(0.5) (NT not linearly beneficial at low shear), and (iii) the margin r(0.5) - r(1.0) >= 2*sqrt(err(0.5)^2+err(1.0)^2). If any margin lands inside its 2-sigma bar, verdict = INCONCLUSIVE (frozen clause, per F003 lesson from E20261212-04: a fixed inconclusive clause beats a realized-sigma reinterpretation).",
+  "fail_rule": "REFUTED iff r >= 1 + 2*err at BOTH shat=0.8 and shat=1.0 (NT linearly destabilizing exactly where the nonlinear benefit was measured). Any job failing the verifier (no .out.nc, non-exponential Phi2) -> whole verdict INCONCLUSIVE, never supported.",
+  "cases": "8 linear jobs from itg_miller_adiabatic_electrons.in, all else identical (t_max=150, nperiod=2, nky=16, nkx=1, boundary=linked): shat in {0.5, 0.8, 1.0, 1.2} x {tri=0,tripri=0} and {tri=-0.4,tripri=-0.8}.",
+  "error_bar": "max sub-window fit deviation propagated in quadrature into r; thresholds are 2-sigma, exceeding the error bars by construction (expected err(r) ~ 0.02-0.05 for >10 e-foldings of exponential growth)."
+ },
+ "jobs": [],
+ "verifier": null,
+ "results": null,
+ "verdict": null,
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261212-05-planner-7d3518",
+   "role": "planner",
+   "duration_s": 124.3,
+   "usd_total": 0.14238,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261212-05-reviewer-873d23",
+   "role": "reviewer",
+   "duration_s": 161.6,
+   "usd_total": 0.23893,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261212-05-planner_r2-df3d0a",
+   "role": "planner",
+   "duration_s": 129.9,
+   "usd_total": 0.1856,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261212-05-reviewer_r2-5a9f2c",
+   "role": "reviewer",
+   "duration_s": 48.8,
+   "usd_total": 0.05937,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-12T00:38:40+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-12T00:43:26+00:00",
+   "msg": "plans rejected"
+  },
+  {
+   "t": "2026-12-12T00:46:25+00:00",
+   "msg": "approved: NT linear gamma-ratio vs shear: does the linear NT benefit switch on between shat=0.5 and 1.0, matching the nonlinear R(sHat) trend?"
+  },
+  {
+   "t": "2026-12-12T00:46:25+00:00",
+   "msg": "unfinished at day end (budget: no budget for the next agent)"
+  }
+ ]
+}

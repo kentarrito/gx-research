@@ -1,0 +1,58 @@
+{
+ "date_jst": "2026-12-12",
+ "cap_usd": 5.0,
+ "spent_usd": 4.7428,
+ "reserved_usd": 0,
+ "by_kind": {
+  "reranker": 3.3151,
+  "llm": 0.5511,
+  "gpu": 0.8766,
+  "gpu_uncounted": 0.9174
+ },
+ "stop_reason": "budget: no budget for the next agent",
+ "infra_errors": [],
+ "problems": {
+  "bc": {
+   "loops": 1,
+   "usd": 2.5046,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "problem budget: no budget for the next agent"
+  },
+  "nt": {
+   "loops": 2,
+   "usd": 2.1436,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "day stopped: budget: no budget for the next agent"
+  }
+ },
+ "experiments": [
+  {
+   "id": "E20261212-01",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "BC E-step: grade the already-run W7-X exact-periodic npol=3 t_max=1200 output from the EC2 (gx_restore), re-run only if incomplete"
+  },
+  {
+   "id": "E20261212-03",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "NT step 4a (F040): shat=0.8 PT arm at t_max=3000 with the frozen [2000,3000) 10x100-t estimator (first of the equal-window pair)"
+  },
+  {
+   "id": "E20261212-04",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "NT step 4b: shat=0.8 NT arm at t_max=3000 with the frozen [2000,3000) 10x100-t estimator (second of the equal-window pair)"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.9174,
+ "finished_at": "2026-12-12T00:46:48+00:00"
+}
