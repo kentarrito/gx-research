@@ -1,0 +1,306 @@
+{
+ "id": "E20261214-01",
+ "date_jst": "2026-12-14",
+ "loop": 1,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-13T21:31:58+00:00",
+ "plans": [
+  {
+   "title": "W7-X exact periodic npol=5 t_max=1200: parity vs downward-length trend in the Q_i(npol) sequence (addresses F049)",
+   "hypothesis": "The W7-X exact-periodic nonlinear Q_i sequence at npol=1/2/3/4 is 7.353/6.532/7.290/6.001 ([800,1200] window, 10x40-t blocks), alternating odd/even. If the alternation is a npol-parity effect (exact-periodic Q depends on parity, not length), Q_npol5 will sit near the odd values (>=6.93, within 5% of 7.290) and stay above the even branch (>=6.30). If it is a genuine downward length trend, Q_npol5 <= 6.30. Nothing else separates these hypotheses at npol<=5 (npol=6 predicts ~6 under both).",
+   "motivation": "F049 (open) explicitly requests this single npol=5 job as the next BC experiment. E20261213-02 refuted convergence at npol=4 and showed the non-monotonic, parity-like sequence; npol=5 is the cheapest decisive discriminator and the first point beyond the established ladder.",
+   "preregistered": {
+    "metric": "Time-averaged Q_i parsed from run.log 'Step ... Time = ... Q_i' lines, mean over the exact fixed window t in [800.0, 1200.0], using 10 equal 40-t blocks (fixed t edges, frozen convention); report Q5 +/- SEM of the 10 block means and a window sensitivity (Q on [400,800] as a secondary check, not part of the rule).",
+    "success_rule": "PARITY: Q5 >= 6.93 (within 5% of npol3 value 7.290) AND Q5 > 6.30 (above the even branch). Requires the drift gate |slope of Q| <= 5%/100t over [800,1200] to pass; if the drift gate fails the verdict is inconclusive.",
+    "fail_rule": "DOWNWARD TREND: Q5 <= 6.30 (extends the even-branch decrease 6.53 -> 6.01 -> ...). If 6.30 < Q5 < 6.93, or the drift gate fails, or the job does not reach t_end >= 1195 with exit_code 0, the verdict is INCONCLUSIVE (no physics claim).",
+    "cases": "1 job: W7-X VMEC (wout_w7x.nc), boundary = exact periodic, npol=5, ntheta=240 (48*npol), t_max=1200, ny=64, nx=96, y0=21, dt=0.1, nwrite=50 — identical to E20261213-02's npol4 job.in except npol/ntheta. Reduced-resolution BC comparison: same resolution as all E20261210-03..E20261213-02 comparators, so the frozen ladder is directly comparable.",
+    "error_bar": "SEM of 10 fixed-edge 40-t block means in [800,1200]. Reference SEMs on this problem: 0.6-1.7% (npol2 t2000), ~1% (npol4). Thresholds (5% gaps) are >= 3x the typical SEM. E20261213-01 showed single-window Q swings of -3.0% to +3.6%, so gaps below ~7% are treated as non-decisive context, not verdicts."
+   },
+   "runs": [
+    {
+     "name": "w7x_ep_npol5_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary = 'exact periodic'; npol=5; ntheta=240; ny=64; nx=96; y0=21; dt=0.1; t_max=1200; nwrite=50; all other keys identical to E20261213-02 npol4 job.in",
+     "est_gpu_min": 65
+    }
+   ],
+   "est_gpu_min_total": 65,
+   "addresses_feedback": [
+    "F049",
+    "F002"
+   ]
+  },
+  {
+   "title": "W7-X exact periodic parity test with staggered lengths: npol=5 t_max=1200 + npol=6 t_max=800 (addresses F049)",
+   "hypothesis": "If W7-X exact-periodic Q_i alternates with npol parity (odd 7.35/7.29 vs even 6.53/6.00), then Q_npol5 >= 6.93 while a shorter-window Q_npol6 stays <= 6.93; a monotone downward trend predicts both <= 6.53. The npol6 job is graded on its own [560,800] window (equal statistical weight: 240 t of data, 6x40-t blocks), so unequal t_max does not bias the comparison; the npol5 job keeps the frozen [800,1200] window for comparability with the ladder.",
+   "motivation": "F049 requests npol=5 next and notes npol=6 alone 'cannot tell these apart' — but a npol5+npol6 PAIR can: parity predicts a large odd-even jump, a monotone decrease predicts a small one. The validator rejected the t_max=1200 pair (143 GPU-min); staggering t_max (1200/800) brings it to ~117 GPU-min while each job keeps a full 240-t analysis window.",
+   "preregistered": {
+    "metric": "Q5: run.log Q_i mean over [800,1200], 10 fixed-edge 40-t blocks (frozen convention). Q6: same parsing, mean over [560,800], 6 fixed-edge 40-t blocks. SEM of block means per run; drift gate |slope| <= 5%/100t on each graded window; window sensitivity Q[400,560] for the npol6 run reported, not part of the rule.",
+    "success_rule": "PARITY: Q5 >= 6.93 AND Q6 <= 6.93 AND |Q5-Q6|/Q6 >= 10% (odd-even jump at least as large as the observed even-branch drop 6.53->6.00 plus margin). DOWNWARD TREND: both Q5 and Q6 in [5.70, 6.53] AND |Q5-Q6|/Q6 <= 9%.",
+    "fail_rule": "Neither pattern (6.53 < Q5 < 6.93, or Q6 > 6.53 with Q5 < 6.93, etc.), a drift-gate failure, or either job not reaching t_end >= 1195 (npol5) / 795 (npol6) with exit_code 0 -> INCONCLUSIVE; fallback is F049's single-job npol=5 interpretation with its original thresholds.",
+    "cases": "2 jobs, W7-X VMEC wout_w7x.nc, boundary='exact periodic', ny=64, nx=96, y0=21, dt=0.1, nwrite=50, otherwise identical to E20261213-02's npol4 job.in except npol/ntheta/t_max: (a) npol=5, ntheta=240, t_max=1200; (b) npol=6, ntheta=288, t_max=800. Same spatial resolution as the frozen npol1-4 ladder (reduced-resolution BC comparison).",
+    "error_bar": "SEM of fixed-edge 40-t block means (reference SEMs on this problem 0.6-1.7%). Thresholds 9-10% are >= 5x the SEM and above the +/-3.5% single-window swing measured in E20261213-01. Note: the npol6 window [560,800] is earlier in time than [800,1200]; E20261213-01 showed window shifts up to ~4%, which is below the 9-10% thresholds but is flagged as an added uncertainty absorbed into the 10% margin."
+   },
+   "runs": [
+    {
+     "name": "w7x_ep_npol5_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='exact periodic'; npol=5; ntheta=240; t_max=1200; ny=64; nx=96; y0=21; dt=0.1; nwrite=50; otherwise identical to E20261213-02 npol4 job.in",
+     "est_gpu_min": 65
+    },
+    {
+     "name": "w7x_ep_npol6_t800",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='exact periodic'; npol=6; ntheta=288; t_max=800; ny=64; nx=96; y0=21; dt=0.1; nwrite=50; otherwise identical to E20261213-02 npol4 job.in",
+     "est_gpu_min": 52
+    }
+   ],
+   "est_gpu_min_total": 117,
+   "addresses_feedback": [
+    "F049",
+    "F002"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The npol-parity vs downward-length-trend discrimination for W7-X exact-periodic nonlinear Q_i is not answered in the literature I found. Closest prior work is domain-length convergence of flux-tube gyrokinetics (Ball & Brunner 2021 non-twisting flux tube; Roberg-Clark et al. 2022 W7-X critical-gradient/heat-flux work; GX paper 2024), none of which studies exact-periodic BC Q_i(npol) parity in a low-shear stellarator. The question arises directly from our own frozen linear/nonlinear ladder (E20261202-03..E20261213-02), so it is a genuine open measurement, and F049 explicitly requests this job.",
+  "feasibility": "Feasible: 'exact periodic' and npol are documented GX options for VMEC geometry (docs/Inputs.rst); job mirrors E20261213-02 npol4 except npol/ntheta, same resolution/t_max as the frozen ladder. Budget arithmetic checks out with measured s/t (npol3 1.5, npol4 1.98 s/t; 2.5 s/t x 1200 x 1.3 = 65 GPU-min < 90-min job cap and < 120-min experiment cap; single job, no t_max/resolution mismatch). The rule is gradable from run.log Q_i lines with the frozen [800,1200]/10x40-t block convention and a drift gate, and thresholds (6.93/6.30) sit >=3x the measured SEM. Est 2.41 USD budget also allows the run.",
+  "closest_prior_work": [
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "studies flux-tube domain length/shape convergence of gyrokinetic turbulence (tokamak, linked/non-twisting BCs), not the exact-periodic npol-parity question in a stellarator"
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "documents the GX boundary options and W7-X nonlinear benchmark used here; does not address exact-periodic npol convergence/parity"
+   },
+   {
+    "title": "Coarse-grained gyrokinetics for the critical ion temperature gradient in stellarators",
+    "url": "https://doi.org/10.1103/physrevresearch.4.l032028",
+    "relation": "W7-X ITG turbulence heat-flux levels; no BC/flux-tube-length parity study"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 is one 65 GPU-min job that is exactly what F049 requests and is decisive on its own: npol=5 separates parity (Q>=6.93) from downward trend (Q<=6.30) with a graded, non-overlapping rule. Plan 2 spends an extra ~52 GPU-min on npol=6, whose added information is weak: the 10% odd-even jump threshold for Q6 is not calibrated by any npol6 data (both npol5 and npol6 are new points), and the npol6 window [560,800] is at a different time position than the ladder's [800,1200] — the plan itself flags up to ~4% window shifts, so a 9-10% threshold could be eroded by a confounder the metric cannot separate (window position vs npol). Plan 2 also risks both jobs being partially run under the same 120-min cap if timings run long, which would make the whole experiment inconclusive, whereas Plan 1's failure mode is a single clean inconclusive. Approve Plan 1; the npol5 result should motivate any follow-up (e.g. npol6 with matched window length) in a later experiment.",
+  "n_searches": 1
+ },
+ "plan": {
+  "title": "W7-X exact periodic npol=5 t_max=1200: parity vs downward-length trend in the Q_i(npol) sequence (addresses F049)",
+  "hypothesis": "The W7-X exact-periodic nonlinear Q_i sequence at npol=1/2/3/4 is 7.353/6.532/7.290/6.001 ([800,1200] window, 10x40-t blocks), alternating odd/even. If the alternation is a npol-parity effect (exact-periodic Q depends on parity, not length), Q_npol5 will sit near the odd values (>=6.93, within 5% of 7.290) and stay above the even branch (>=6.30). If it is a genuine downward length trend, Q_npol5 <= 6.30. Nothing else separates these hypotheses at npol<=5 (npol=6 predicts ~6 under both).",
+  "motivation": "F049 (open) explicitly requests this single npol=5 job as the next BC experiment. E20261213-02 refuted convergence at npol=4 and showed the non-monotonic, parity-like sequence; npol=5 is the cheapest decisive discriminator and the first point beyond the established ladder.",
+  "preregistered": {
+   "metric": "Time-averaged Q_i parsed from run.log 'Step ... Time = ... Q_i' lines, mean over the exact fixed window t in [800.0, 1200.0], using 10 equal 40-t blocks (fixed t edges, frozen convention); report Q5 +/- SEM of the 10 block means and a window sensitivity (Q on [400,800] as a secondary check, not part of the rule).",
+   "success_rule": "PARITY: Q5 >= 6.93 (within 5% of npol3 value 7.290) AND Q5 > 6.30 (above the even branch). Requires the drift gate |slope of Q| <= 5%/100t over [800,1200] to pass; if the drift gate fails the verdict is inconclusive.",
+   "fail_rule": "DOWNWARD TREND: Q5 <= 6.30 (extends the even-branch decrease 6.53 -> 6.01 -> ...). If 6.30 < Q5 < 6.93, or the drift gate fails, or the job does not reach t_end >= 1195 with exit_code 0, the verdict is INCONCLUSIVE (no physics claim).",
+   "cases": "1 job: W7-X VMEC (wout_w7x.nc), boundary = exact periodic, npol=5, ntheta=240 (48*npol), t_max=1200, ny=64, nx=96, y0=21, dt=0.1, nwrite=50 — identical to E20261213-02's npol4 job.in except npol/ntheta. Reduced-resolution BC comparison: same resolution as all E20261210-03..E20261213-02 comparators, so the frozen ladder is directly comparable.",
+   "error_bar": "SEM of 10 fixed-edge 40-t block means in [800,1200]. Reference SEMs on this problem: 0.6-1.7% (npol2 t2000), ~1% (npol4). Thresholds (5% gaps) are >= 3x the typical SEM. E20261213-01 showed single-window Q swings of -3.0% to +3.6%, so gaps below ~7% are treated as non-decisive context, not verdicts."
+  },
+  "runs": [
+   {
+    "name": "w7x_ep_npol5_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary = 'exact periodic'; npol=5; ntheta=240; ny=64; nx=96; y0=21; dt=0.1; t_max=1200; nwrite=50; all other keys identical to E20261213-02 npol4 job.in",
+    "est_gpu_min": 65
+   }
+  ],
+  "est_gpu_min_total": 65,
+  "addresses_feedback": [
+   "F049",
+   "F002"
+  ]
+ },
+ "preregistered": {
+  "metric": "Time-averaged Q_i parsed from run.log 'Step ... Time = ... Q_i' lines, mean over the exact fixed window t in [800.0, 1200.0], using 10 equal 40-t blocks (fixed t edges, frozen convention); report Q5 +/- SEM of the 10 block means and a window sensitivity (Q on [400,800] as a secondary check, not part of the rule).",
+  "success_rule": "PARITY: Q5 >= 6.93 (within 5% of npol3 value 7.290) AND Q5 > 6.30 (above the even branch). Requires the drift gate |slope of Q| <= 5%/100t over [800,1200] to pass; if the drift gate fails the verdict is inconclusive.",
+  "fail_rule": "DOWNWARD TREND: Q5 <= 6.30 (extends the even-branch decrease 6.53 -> 6.01 -> ...). If 6.30 < Q5 < 6.93, or the drift gate fails, or the job does not reach t_end >= 1195 with exit_code 0, the verdict is INCONCLUSIVE (no physics claim).",
+  "cases": "1 job: W7-X VMEC (wout_w7x.nc), boundary = exact periodic, npol=5, ntheta=240 (48*npol), t_max=1200, ny=64, nx=96, y0=21, dt=0.1, nwrite=50 — identical to E20261213-02's npol4 job.in except npol/ntheta. Reduced-resolution BC comparison: same resolution as all E20261210-03..E20261213-02 comparators, so the frozen ladder is directly comparable.",
+  "error_bar": "SEM of 10 fixed-edge 40-t block means in [800,1200]. Reference SEMs on this problem: 0.6-1.7% (npol2 t2000), ~1% (npol4). Thresholds (5% gaps) are >= 3x the typical SEM. E20261213-01 showed single-window Q swings of -3.0% to +3.6%, so gaps below ~7% are treated as non-decisive context, not verdicts."
+ },
+ "jobs": [
+  {
+   "job": "w7x_ep_npol5_t1200",
+   "est_min": 65.0,
+   "dir": "/workspace/agent_runs/E20261214-01/w7x_ep_npol5_t1200",
+   "submitted": "2026-12-13T21:43:41+00:00",
+   "by_run": "E20261214-01-simulator-ac3c37",
+   "reserved_usd": 0.4743,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 3204
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261214-01",
+  "n_jobs": 1,
+  "n_ok": 1,
+  "gpu_s_total": 3204,
+  "jobs": [
+   {
+    "job": "w7x_ep_npol5_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 3204,
+    "n_times": 444,
+    "t_end": 1200.0335116162569,
+    "nonlinear": {
+     "Q_mean_2nd_half": 5.797721862792969,
+     "Q_sigma_block": 0.03279667197790723,
+     "Q_3rd_quarter": 5.764394283294678,
+     "Q_4th_quarter": 5.831048488616943,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261214-01 (W7-X exact periodic, npol=5, ntheta=240, t_max=1200). Job w7x_ep_npol5_t1200: ok (exit_code 0, t_end=1200.03, 444 Q_i writes, no log errors, 3204 GPU-s = 53.4 GPU-min). Metric per frozen rule: Q5 = mean of 10 fixed-edge 40-t block means over t in [800.0, 1200.0] from run.log 'Step ... Time = ... Q_i' lines = 5.822 +/- 0.043 (SEM, 0.73%). Block means: 5.920, 5.558, 5.883, 5.806, 5.828, 5.648, 5.960, 5.773, 5.988, 5.860. Drift gate PASSES (linear slope over [800,1200] = 0.58%/100t, limit 5%/100t). Window sensitivity (secondary, not part of rule): Q[400,800] = 5.748, consistent within the ~3% single-window swing seen in E20261213-01. VERDICT: the pre-registered FAIL rule fired — Q5 = 5.82 <= 6.30 (extends the even-branch decrease 6.53 -> 6.01 -> ...). Since the margin to the 6.30 threshold (0.48, ~11x SEM) is far outside the error bar and the drift gate passed, this is decisive, not inconclusive: the npol=5 point does NOT sit near the odd-parity values (>=6.93); it continues the downward length trend. The parity hypothesis for the W7-X exact-periodic Q_i(npol) sequence 7.35/6.53/7.29/6.00 is refuted; the sequence is a genuine (non-monotonic overall, but npol=5 continues below the even branch) downward trend with tube length, not a parity effect. Note: npol=5 (5.82) is now the LOWEST point of the whole sequence, below even npol=4 (6.00).",
+  "numbers": {
+   "job": "w7x_ep_npol5_t1200",
+   "status": "ok",
+   "exit_code": 0,
+   "t_end": 1200.0335,
+   "n_Q_writes": 444,
+   "gpu_s": 3204,
+   "n_in_window_800_1200": 147,
+   "Q5_block_mean": 5.8224,
+   "SEM": 0.0427,
+   "SEM_pct": 0.73,
+   "block_means_40t": [
+    5.9204,
+    5.5579,
+    5.8833,
+    5.8059,
+    5.8278,
+    5.6482,
+    5.9596,
+    5.7729,
+    5.9881,
+    5.8597
+   ],
+   "drift_slope_pct_per_100t": 0.584,
+   "drift_gate": "pass (<=5%/100t)",
+   "window_sensitivity_Q_400_800": 5.7479,
+   "verdict_rule": "FAIL rule fired: Q5=5.82 <= 6.30 -> downward length trend; parity hypothesis refuted (decisive, margin ~11x SEM, drift gate passed)",
+   "how_computed": "regex parse of run.log 'Time = ... Q_i = ...' lines; window t in [800.0,1200.0]; 10 equal 40-t blocks with fixed edges (800+40b, 800+40(b+1), b=0..9); Q5 = mean of block means, SEM = std(ddof=1)/sqrt(10); slope = np.polyfit linear fit normalized to mean Q; script: heredoc python3 on /workspace/agent_runs/E20261214-01/w7x_ep_npol5_t1200/run.log"
+  }
+ },
+ "verdict": {
+  "status": "refuted",
+  "summary": "E20261214-01 (W7-X exact periodic npol=5, t_max=1200): pre-registered FAIL rule fired. Job passed the verifier (exit 0, t_end=1200.03, 53.4 GPU-min). Independent re-parse of the restored run.log reproduces the analyst exactly: Q5 = 5.822 +/- 0.043 (10 fixed-edge 40-t blocks in [800,1200], SEM 0.73%), drift gate passed (0.58%/100t). Q5 = 5.82 <= 6.30 -> downward length trend; the parity hypothesis (Q5 >= 6.93 near odd values) is refuted, decisively (margin ~11x SEM). npol=5 is the lowest point of the sequence 7.35/6.53/7.29/6.00/5.82.",
+  "checks": [
+   {
+    "check": "job needed by rule passed verifier",
+    "passed": true,
+    "evidence": "1/1 ok, exit_code 0, t_end=1200.03 (>=1195), 444 Q_i writes, no log errors, 3204 GPU-s (53.4 min)"
+   },
+   {
+    "check": "analyst numbers reproduce from run.log",
+    "passed": true,
+    "evidence": "independent re-parse on restored run.log gives identical Q5=5.8224, SEM=0.0427 (0.73%), same 10 block means, slope 0.584%/100t, Q[400,800]=5.7479"
+   },
+   {
+    "check": "config matches pre-registered case",
+    "passed": true,
+    "evidence": "job.in: boundary='exact periodic', npol=5, ntheta=240, ny=64, nx=96, y0=21, dt=0.1, t_max=1200, nwrite=50"
+   },
+   {
+    "check": "metric computed as pre-registered (window, 10x40-t blocks, drift gate)",
+    "passed": true,
+    "evidence": "frozen window [800,1200], 10 fixed-edge blocks; drift gate 0.584%/100t <= 5%/100t passes; no thresholds changed, no dropped cases"
+   },
+   {
+    "check": "error bar adequate for threshold",
+    "passed": true,
+    "evidence": "margin to 6.30 threshold = 0.478 ~ 11x SEM (0.73%); also well above the ~7% non-decisive-gap note; F003 margin rule satisfied"
+   }
+  ],
+  "lessons": [
+   "W7-X exact-periodic Q_i(npol) ladder now 7.35/6.53/7.29/6.00/5.82 (npol 1-5): parity hypothesis refuted; npol=5 is the lowest point, so Q does not converge by npol<=5 and the odd/even alternation is not a clean parity effect — next discriminator should be npol=8-10 (linked-style long tube) or a different explanation (e.g. ntheta/z-grid scaling) rather than npol=6.",
+   "Cost datapoint: npol=5 t_max=1200 at ny=64/nx=96 cost 53.4 GPU-min (0.144 s/step, ~2.5 s/t); under the 90-min single-job cap with margin.",
+   "The [400,800] sensitivity (5.748) sits only ~1.3% below the [800,1200] value, smaller than the ~3% single-window swings seen on npol2 — window choice did not drive the verdict."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261214-01-planner-6b47fe",
+   "role": "planner",
+   "duration_s": 129.6,
+   "usd_total": 0.0821,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-01-reviewer-df3ddb",
+   "role": "reviewer",
+   "duration_s": 49.1,
+   "usd_total": 0.02891,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-01-simulator-ac3c37",
+   "role": "simulator",
+   "duration_s": 536.1,
+   "usd_total": 0.1436,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-01-analyst-3b45e2",
+   "role": "analyst",
+   "duration_s": 21.7,
+   "usd_total": 0.01739,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-01-auditor-71cb7d",
+   "role": "auditor",
+   "duration_s": 72.0,
+   "usd_total": 0.08327,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-13T21:31:58+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-13T21:34:57+00:00",
+   "msg": "approved: W7-X exact periodic npol=5 t_max=1200: parity vs downward-length trend in the Q_i(npol) sequence (addresses F049)"
+  },
+  {
+   "t": "2026-12-13T22:41:51+00:00",
+   "msg": "verdict: refuted"
+  }
+ ],
+ "harvested": "2026-12-13T22:40:39+00:00",
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.21888888888888886,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1797196549",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "reranker": 0.3047,
+  "llm": 0.0505,
+  "gpu_live": 0.3703
+ },
+ "outcome": "RESULT (hypothesis refuted, meaningful negative)"
+}
