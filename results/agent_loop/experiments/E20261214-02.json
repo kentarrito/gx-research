@@ -1,0 +1,387 @@
+{
+ "id": "E20261214-02",
+ "date_jst": "2026-12-14",
+ "loop": 2,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-13T22:41:53+00:00",
+ "plans": [
+  {
+   "title": "W7-X exact periodic npol=6 t_max=1200: is the Q_i(npol) ladder converging near Q5=5.82 or non-monotonic?",
+   "hypothesis": "The W7-X exact-periodic nonlinear Q_i ladder is 7.353/6.532/7.290/6.001/5.822 for npol=1..5 ([800,1200] window, 10 fixed-edge 40-t blocks), still decreasing at npol=5 with parity refuted (E20261214-01). If exact periodic is converging in tube length, npol=6 will land within 5% of Q5: 5.53 <= Q6 <= 6.11. If instead the ladder is noise-dominated/non-monotonic, Q6 will exceed 6.30 (>5% above npol4's 6.00).",
+   "motivation": "E20261214-01 (F049) left the ep ladder un-converged at npol=5 with Q still falling. One more rung decides between 'ep converges to ~5.8, i.e. ~10% below every other BC at matched npol=1 (fix aspect 6.334, periodic 6.460, linked ~6.41, ep 7.353, cd 7.655)' and 'the npol=5 point is not representative'. This directly serves goal questions 2-4 for the VMEC BCs. No input option or shorter run can answer this: parity is refuted so npol=6 is the discriminating next rung, and cost (measured s/t scaling) still fits the 90-min job cap.",
+   "preregistered": {
+    "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200] from run.log 'Step ... Time = ... Q_i' lines (out.nc has no time series for these runs), 10 fixed-edge 40-t blocks, block-average SEM; drift gate slope < 5%/100 t must pass for the run to be gradeable. Window sensitivity reported on [400,800].",
+    "success_rule": "Drift gate passes AND 5.53 <= Q6 <= 6.11 (within 5% of Q5 = 5.822, E20261214-01) -> exact-periodic Q converged by npol~5-6 near 5.8, i.e. converged ~10% below the npol=1 values of the other BCs.",
+    "fail_rule": "Q6 > 6.30 (>5% above npol4 = 6.001) -> non-monotonic ladder, npol=5 not representative; do not extend the ladder one rung at a time any further.",
+    "cases": "ONE job: w7x_ep_npol6_t1200. Base input /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with exactly the E20261213-02/E20261214-01 npol5 job.in settings: ny=64, nx=96, nhermite=8, nlaguerre=4, y0=21, dt=0.1, t_max=1200, nwrite=50, fluxes=true, geo_option=vmec, wout_w7x.nc, alpha=0, s=0.64; changes: boundary='exact periodic', npol=6, ntheta=288 (48*npol, dz fixed).",
+    "error_bar": "Block-average SEM of the 10x40-t blocks (npol5 gave 0.73%, npol2-4 0.6-1.7%); threshold 5% is ~7x the SEM and above the ~3% single-window swings seen on npol2, so the rule is decidable without judgment calls."
+   },
+   "runs": [
+    {
+     "name": "w7x_ep_npol6_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='exact periodic', npol=6, ntheta=288, ny=64, nx=96, y0=21, dt=0.1, t_max=1200, nwrite=50, fluxes=true",
+     "est_gpu_min": 82
+    }
+   ],
+   "est_gpu_min_total": 82,
+   "code_change": "none",
+   "addresses_feedback": [
+    "F049",
+    "F002"
+   ]
+  },
+  {
+   "title": "W7-X continuous drifts npol=2 and npol=3 t_max=1200: is the physical twist-and-shift BC converged in tube length at npol<=3?",
+   "hypothesis": "Continuous drifts (cut at gbdrift0=0 + generalized twist-and-shift) is the physically closest VMEC analog of the default linked BC. Its npol=1 value is Q_cd1 = 7.6545 (SEM 1.39%, E20261210-02). Linear W7-X linked needed npol~10, but if cd's nonlinear Q is already converged by npol=2-3, cd is an accurate, cheap BC. Rule: Q_cd2 and Q_cd3 agree with each other within max(2*sigma_pooled, 5%) -> cd converged by npol=2; if Q_cd2 and Q_cd3 agree with each other but both differ from 7.6545 by >5%, cd converges to a new value at longer tube; if Q_cd2 and Q_cd3 differ by >5%, cd is not converged by npol=3 (like ep).",
+   "motivation": "The exact-periodic ladder is expensive and non-converged through npol=5 (7.35/6.53/7.29/6.00/5.82), so 'which BC is accurate at lowest cost' cannot be settled on the ep branch. The cheap branch (fix aspect 6.334, periodic 6.460, linked ~6.41 at npol=1, cd 7.655 at npol=1) has length-convergence data for NO BC yet. Continuous drifts is the natural first choice: it is a true twist-and-shift BC, npol=1 reference exists from a clean 40-t-block series (unlike the sparse-log linked npol=1 job E20261212-02, F042), and at npol=2/3 it costs only ~0.96/1.5 s/t (measured, E20261210-03 npol2/npol3 ep runs at the same resolution), so two rungs fit in one experiment.",
+   "preregistered": {
+    "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200] from run.log 'Step ... Time = ... Q_i' lines, 10 fixed-edge 40-t blocks, block-average SEM; drift gate slope < 5%/100 t per run. Window sensitivity reported on [400,800]. sigma_pooled = sqrt(sem2^2+sem3^2+sem1^2) with sem1 = 0.105 (E20261210-02).",
+    "success_rule": "Both jobs pass the drift gate AND |Q_cd2 - Q_cd3| <= max(2*sigma_pooled, 5%). Then: cd converged in tube length by npol=2-3 at Q ~ Q_cd2/3; additionally state whether that common value differs from 7.6545 by more than 5% (converged-at-longer-tube vs npol=1-accurate).",
+    "fail_rule": "|Q_cd2 - Q_cd3| > max(2*sigma_pooled, 5%) -> cd not converged by npol=3; the cheap-branch convergence question stays open and no further npol=1 BC comparisons should be graded as 'converged'.",
+    "cases": "TWO jobs at IDENTICAL resolution and t_max (both t_max=1200, ny=64, nx=96, nhermite=8, nlaguerre=4, y0=21, dt=0.1, nwrite=50, fluxes=true, geo_option=vmec, wout_w7x.nc, alpha=0, s=0.64, boundary='continuous drifts'), differing only in npol/ntheta: (a) npol=2, ntheta=96; (b) npol=3, ntheta=144.",
+    "error_bar": "Block-average SEMs: cd npol=1 measured 1.39%; expect 1-2% for npol2/3. Threshold max(2*sigma_pooled, 5%) is above 2x the error bar as required."
+   },
+   "runs": [
+    {
+     "name": "w7x_cd_npol2_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='continuous drifts', npol=2, ntheta=96, ny=64, nx=96, y0=21, dt=0.1, t_max=1200, nwrite=50, fluxes=true",
+     "est_gpu_min": 25
+    },
+    {
+     "name": "w7x_cd_npol3_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='continuous drifts', npol=3, ntheta=144, ny=64, nx=96, y0=21, dt=0.1, t_max=1200, nwrite=50, fluxes=true",
+     "est_gpu_min": 40
+    }
+   ],
+   "est_gpu_min_total": 65,
+   "code_change": "none",
+   "addresses_feedback": [
+    "F002",
+    "F042"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 2,
+  "decision": "approve",
+  "novelty": "The specific question — nonlinear Q_i tube-length convergence of the 'continuous drifts' (cut at gbdrift0=0 + generalized twist-and-shift) VMEC BC in GX at W7-X low shear — is not answered in the literature. Closest work: Martin et al 2018 (parallel BC for low-shear devices, https://doi.org/10.1088/1361-6587/aad38a) establishes the generalized twist-and-shift formulation but no nonlinear heat-flux convergence data for this BC; Faber et al 2018 (https://doi.org/10.1017/s0022377818001022) shows multi-turn domains matter at low shear but for HSX linear/kinetic-electron physics; Ball & Brunner 2021 non-twisting flux tube (https://doi.org/10.1088/1361-6587/abf8f4) is a different domain/BC. Registry E20261212-01/E20261214-01 cover only the exact-periodic branch.",
+  "feasibility": "Feasible in GX with no code change: 'continuous drifts' is a documented [Domain] boundary option (docs/Inputs.rst:147), geo_option=vmec with wout_w7x.nc is the existing benchmark input. Budget arithmetic checks out with measured s/t: npol2 0.96 s/t*1200*1.3 = ~25 min, npol3 1.5 s/t*1200*1.3 = ~39 min, total 65 <= 120 GPU-min cap, each job < 90. ntheta = 48*npol keeps dz fixed so grid points per unit length are identical between the two runs and against the npol=1 reference; identical resolution, t_max, y0, dt. Rules partition ALL outcomes (|Q2-Q3| <= max(2*sigma_pooled,5%) vs >), unlike Plan 1, so the verdict is always gradeable. Pre-registered window [800,1200], 10x40-t block SEM, drift gate, and window sensitivity on [400,800] follow the established recipe from E20261210-02/03 and E20261214-01.",
+  "closest_prior_work": [
+   {
+    "title": "The parallel boundary condition for turbulence simulations in low magnetic shear devices",
+    "url": "https://doi.org/10.1088/1361-6587/aad38a",
+    "relation": "defines the generalized twist-and-shift / low-shear parallel-BC problem that 'continuous drifts' implements; does not measure nonlinear Q_i length convergence in GX"
+   },
+   {
+    "title": "Stellarator microinstabilities and turbulence at low magnetic shear",
+    "url": "https://doi.org/10.1017/s0022377818001022",
+    "relation": "shows multi-turn flux-tube domains can be required at low magnetic shear; no quantitative npol-convergence of nonlinear heat flux for specific GX VMEC BCs"
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "alternative flux-tube domain/BC with convergence studies, but for the non-twisting tube, not GX's exact-periodic/continuous-drifts VMEC BCs"
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "the code and benchmark used; does not answer the BC/length convergence question"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 2 beats Plan 1 on four grounds. (1) Decision value: Plan 2's success/fail rules cover every outcome, while Plan 1 leaves a dead zone 6.11 < Q6 <= 6.30 that yields no information after 82 GPU-min — and given the ladder's 7.35/6.53/7.29/6.00/5.82 scatter with ~3% single-window swings, that dead zone is a realistic outcome. (2) Goal relevance: Plan 2 gives the first length-convergence data for any BC on the cheap branch and directly tests the physically motivated twist-and-shift BC (goal questions 2-3), whereas Plan 1 keeps extending the exact-periodic ladder that E20261214-01 already showed is non-monotonic and expensive (its own lesson said not to extend rung by rung). (3) Cost: 65 vs 82 GPU-min and two independent rungs instead of one. (4) Cleaner inference: Plan 2 compares two fresh runs at identical settings against a clean 40-t-block npol=1 reference, while Plan 1's threshold rests on a single npol=5 point (SEM 0.73% but ~3% window sensitivity). Plan 1 is scientifically reasonable and could be run later if cd converges, but Plan 2 is the better next step; its 'addresses_feedback' list should include F049/F042 by id.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "W7-X continuous drifts npol=2 and npol=3 t_max=1200: is the physical twist-and-shift BC converged in tube length at npol<=3?",
+  "hypothesis": "Continuous drifts (cut at gbdrift0=0 + generalized twist-and-shift) is the physically closest VMEC analog of the default linked BC. Its npol=1 value is Q_cd1 = 7.6545 (SEM 1.39%, E20261210-02). Linear W7-X linked needed npol~10, but if cd's nonlinear Q is already converged by npol=2-3, cd is an accurate, cheap BC. Rule: Q_cd2 and Q_cd3 agree with each other within max(2*sigma_pooled, 5%) -> cd converged by npol=2; if Q_cd2 and Q_cd3 agree with each other but both differ from 7.6545 by >5%, cd converges to a new value at longer tube; if Q_cd2 and Q_cd3 differ by >5%, cd is not converged by npol=3 (like ep).",
+  "motivation": "The exact-periodic ladder is expensive and non-converged through npol=5 (7.35/6.53/7.29/6.00/5.82), so 'which BC is accurate at lowest cost' cannot be settled on the ep branch. The cheap branch (fix aspect 6.334, periodic 6.460, linked ~6.41 at npol=1, cd 7.655 at npol=1) has length-convergence data for NO BC yet. Continuous drifts is the natural first choice: it is a true twist-and-shift BC, npol=1 reference exists from a clean 40-t-block series (unlike the sparse-log linked npol=1 job E20261212-02, F042), and at npol=2/3 it costs only ~0.96/1.5 s/t (measured, E20261210-03 npol2/npol3 ep runs at the same resolution), so two rungs fit in one experiment.",
+  "preregistered": {
+   "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200] from run.log 'Step ... Time = ... Q_i' lines, 10 fixed-edge 40-t blocks, block-average SEM; drift gate slope < 5%/100 t per run. Window sensitivity reported on [400,800]. sigma_pooled = sqrt(sem2^2+sem3^2+sem1^2) with sem1 = 0.105 (E20261210-02).",
+   "success_rule": "Both jobs pass the drift gate AND |Q_cd2 - Q_cd3| <= max(2*sigma_pooled, 5%). Then: cd converged in tube length by npol=2-3 at Q ~ Q_cd2/3; additionally state whether that common value differs from 7.6545 by more than 5% (converged-at-longer-tube vs npol=1-accurate).",
+   "fail_rule": "|Q_cd2 - Q_cd3| > max(2*sigma_pooled, 5%) -> cd not converged by npol=3; the cheap-branch convergence question stays open and no further npol=1 BC comparisons should be graded as 'converged'.",
+   "cases": "TWO jobs at IDENTICAL resolution and t_max (both t_max=1200, ny=64, nx=96, nhermite=8, nlaguerre=4, y0=21, dt=0.1, nwrite=50, fluxes=true, geo_option=vmec, wout_w7x.nc, alpha=0, s=0.64, boundary='continuous drifts'), differing only in npol/ntheta: (a) npol=2, ntheta=96; (b) npol=3, ntheta=144.",
+   "error_bar": "Block-average SEMs: cd npol=1 measured 1.39%; expect 1-2% for npol2/3. Threshold max(2*sigma_pooled, 5%) is above 2x the error bar as required."
+  },
+  "runs": [
+   {
+    "name": "w7x_cd_npol2_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary='continuous drifts', npol=2, ntheta=96, ny=64, nx=96, y0=21, dt=0.1, t_max=1200, nwrite=50, fluxes=true",
+    "est_gpu_min": 25
+   },
+   {
+    "name": "w7x_cd_npol3_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary='continuous drifts', npol=3, ntheta=144, ny=64, nx=96, y0=21, dt=0.1, t_max=1200, nwrite=50, fluxes=true",
+    "est_gpu_min": 40
+   }
+  ],
+  "est_gpu_min_total": 65,
+  "code_change": "none",
+  "addresses_feedback": [
+   "F002",
+   "F042"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200] from run.log 'Step ... Time = ... Q_i' lines, 10 fixed-edge 40-t blocks, block-average SEM; drift gate slope < 5%/100 t per run. Window sensitivity reported on [400,800]. sigma_pooled = sqrt(sem2^2+sem3^2+sem1^2) with sem1 = 0.105 (E20261210-02).",
+  "success_rule": "Both jobs pass the drift gate AND |Q_cd2 - Q_cd3| <= max(2*sigma_pooled, 5%). Then: cd converged in tube length by npol=2-3 at Q ~ Q_cd2/3; additionally state whether that common value differs from 7.6545 by more than 5% (converged-at-longer-tube vs npol=1-accurate).",
+  "fail_rule": "|Q_cd2 - Q_cd3| > max(2*sigma_pooled, 5%) -> cd not converged by npol=3; the cheap-branch convergence question stays open and no further npol=1 BC comparisons should be graded as 'converged'.",
+  "cases": "TWO jobs at IDENTICAL resolution and t_max (both t_max=1200, ny=64, nx=96, nhermite=8, nlaguerre=4, y0=21, dt=0.1, nwrite=50, fluxes=true, geo_option=vmec, wout_w7x.nc, alpha=0, s=0.64, boundary='continuous drifts'), differing only in npol/ntheta: (a) npol=2, ntheta=96; (b) npol=3, ntheta=144.",
+  "error_bar": "Block-average SEMs: cd npol=1 measured 1.39%; expect 1-2% for npol2/3. Threshold max(2*sigma_pooled, 5%) is above 2x the error bar as required."
+ },
+ "jobs": [
+  {
+   "job": "w7x_cd_npol2_t1200",
+   "est_min": 25.0,
+   "dir": "/workspace/agent_runs/E20261214-02/w7x_cd_npol2_t1200",
+   "submitted": "2026-12-13T22:49:38+00:00",
+   "by_run": "E20261214-02-simulator-dc76c6",
+   "reserved_usd": 0.1824,
+   "build": "stock",
+   "status": "failed",
+   "gpu_s": 2
+  },
+  {
+   "job": "w7x_cd_npol3_t1200",
+   "est_min": 40.0,
+   "dir": "/workspace/agent_runs/E20261214-02/w7x_cd_npol3_t1200",
+   "submitted": "2026-12-13T22:49:53+00:00",
+   "by_run": "E20261214-02-simulator-dc76c6",
+   "reserved_usd": 0.2919,
+   "build": "stock",
+   "status": "failed",
+   "gpu_s": 3
+  },
+  {
+   "job": "w7x_cd_npol2_smoke",
+   "est_min": 15.0,
+   "dir": "/workspace/agent_runs/E20261214-02/w7x_cd_npol2_smoke",
+   "submitted": "2026-12-13T22:54:13+00:00",
+   "by_run": "E20261214-02-simulator_fix-29781f",
+   "reserved_usd": 0.1094,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 60
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261214-02",
+  "n_jobs": 3,
+  "n_ok": 1,
+  "gpu_s_total": 65,
+  "jobs": [
+   {
+    "job": "w7x_cd_npol2_smoke",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 60,
+    "n_times": 15,
+    "t_end": 50.06396998798781,
+    "nonlinear": {
+     "Q_mean_2nd_half": 1.6451380252838135,
+     "Q_sigma_block": 1.2489270340829202,
+     "Q_3rd_quarter": 0.07829511910676956,
+     "Q_4th_quarter": 3.2119810581207275,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_cd_npol2_t1200",
+    "checks": {
+     "log_errors": [
+      "FileNotFoundError: [Errno 2] No such file or directory: 'wout_w7x.nc'",
+      "Error: No such file or directory. See file: src/geometry.cu, line 448"
+     ],
+     "out_nc": false
+    },
+    "problems": [
+     "no *.out.nc (GX can exit 0 without output; see run.log)"
+    ],
+    "exit_code": 2,
+    "gpu_s": 2,
+    "status": "failed"
+   },
+   {
+    "job": "w7x_cd_npol3_t1200",
+    "checks": {
+     "log_errors": [
+      "FileNotFoundError: [Errno 2] No such file or directory: 'wout_w7x.nc'",
+      "Error: No such file or directory. See file: src/geometry.cu, line 448"
+     ],
+     "out_nc": false
+    },
+    "problems": [
+     "no *.out.nc (GX can exit 0 without output; see run.log)"
+    ],
+    "exit_code": 2,
+    "gpu_s": 3,
+    "status": "failed"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261214-02 is INCONCLUSIVE on the pre-registered rule: no metric can be computed because BOTH pre-registered jobs (w7x_cd_npol2_t1200, w7x_cd_npol3_t1200) failed at t=0 with exit code 2: FileNotFoundError for 'wout_w7x.nc' (relative vmec_file path; job.in line \"vmec_file = wout_w7x.nc\"; geometry never generated -> no .out.nc, ~2-3 s GPU each). The rule required Q_cd2 and Q_cd3 on [800,1200]; neither exists, so neither the success nor the fail rule can fire.\n\nWhat did run: the simulator's unplanned smoke job w7x_cd_npol2_smoke (identical npol=2/ntheta=96 resolution but t_max=50, capped at 60 s GPU) completed OK. It used the FIX: absolute path vmec_file=/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc (job.in header explicitly documents the failure it avoids). This smoke run is diagnostic only, not the pre-registered metric: at t_end=50 it is still strongly transient (Q at final write = 6.32, growing; Q_mean second half 1.65, 3rd/4th quarter 0.08/3.21). No [800,1200] window, no 40-t block SEM, no drift gate -> not gradable under the frozen rule.\n\nCost estimates from the smoke job: 676 steps in 60 s -> ~0.09 s/step at npol=2 (includes ~? geometry/setup inside the 60 s cap, so true s/step is likely lower), i.e. t_max=1200 at nwrite=50 would be ~1300 steps ~ 120 s GPU, far below the 25 GPU-min estimate — but confirm with a real uncapped run.\n\nRequired next step (same experiment re-run, cheap): resubmit w7x_cd_npol2_t1200 and w7x_cd_npol3_t1200 with vmec_file = /workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc (absolute), everything else identical to the plan. The fix is verified working by the smoke job. Recommendation to planner: also record this path fix in shared notes (previous days' w7x jobs must have used absolute paths or run from the benchmark dir).",
+  "numbers": {
+   "experiment": "E20261214-02",
+   "jobs": [
+    {
+     "job": "w7x_cd_npol2_smoke",
+     "status": "ok",
+     "role": "smoke (60 s GPU cap)",
+     "t_end": 50.06,
+     "n_write_steps": 15,
+     "Q_mean_second_half": 1.645,
+     "Q_last_value": 6.323,
+     "s_per_step": "~0.1 (60 s / 676 steps; capped run, not steady-state)",
+     "note": "only job that ran; passed verifier checks (out_nc, finite)"
+    },
+    {
+     "job": "w7x_cd_npol2_t1200",
+     "status": "failed",
+     "exit_code": 2,
+     "gpu_s": 2,
+     "error": "FileNotFoundError: wout_w7x.nc relative path; killed at geometry stage, no output"
+    },
+    {
+     "job": "w7x_cd_npol3_t1200",
+     "status": "failed",
+     "exit_code": 2,
+     "gpu_s": 3,
+     "error": "same FileNotFoundError, no output"
+    }
+   ],
+   "pre_registered_metric": {
+    "Q_cd2": null,
+    "Q_cd3": null,
+    "reason": "both t_max=1200 jobs failed before t=0; metric not computable"
+   },
+   "rule_fired": "neither success nor fail rule; both cases missing -> inconclusive (F003/F051: no metric, no verdict)"
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "E20261214-02 is inconclusive on the pre-registered rule. Both pre-registered jobs (w7x_cd_npol2_t1200, w7x_cd_npol3_t1200) failed at t=0 with exit code 2: relative vmec_file 'wout_w7x.nc' not found in the job cwd (pyvmec FileNotFoundError, then GX src/geometry.cu:448); no .out.nc, so Q_cd2 and Q_cd3 do not exist and neither the success nor the fail rule can fire. The analyst's reading is correct and consistent with the verifier output (spot-checked restored run.log/job.in: line 37 has the relative path; the unplanned smoke job with the absolute path ran fine, 676 steps in 60 s, ~0.066 s/step). The smoke run is correctly not used as the metric (t=50, strongly transient). Required next step: resubmit both jobs with absolute vmec_file, everything else identical.",
+  "checks": [
+   {
+    "check": "Pre-registered jobs ran and passed verifier",
+    "passed": false,
+    "evidence": "Both w7x_cd_npol2_t1200 and w7x_cd_npol3_t1200 exited code 2 after 2-3 s GPU: FileNotFoundError for relative vmec_file 'wout_w7x.nc' (gx_geo_vmec.py:465, then src/geometry.cu:448); no .out.nc. Spot-checked restored run.log and job.in (line 37: vmec_file = wout_w7x.nc, relative)."
+   },
+   {
+    "check": "Metric computed as pre-registered",
+    "passed": true,
+    "evidence": "Not applicable to grade - the analyst correctly refused to compute any metric: no [800,1200] window data exists; the unplanned smoke job (t_end=50, still transient, Q_mean_2nd_half 1.65 vs Q_last 6.32) was correctly treated as diagnostic only."
+   },
+   {
+    "check": "Verdict follows pre-registered rule and F003/F051",
+    "passed": true,
+    "evidence": "Neither success rule (needs Q_cd2 vs Q_cd3 with drift gate) nor fail rule (|Q_cd2-Q_cd3| > threshold) can fire without any Q; inconclusive is correct. Simulator's smoke-job fix (absolute path) is verified working."
+   },
+   {
+    "check": "No gx_patch involved",
+    "passed": true,
+    "evidence": "No code_change in plan; no gx_patch in record."
+   }
+  ],
+  "lessons": [
+   "All VMEC agent job.in files must set vmec_file to the absolute path /workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc (auditor note 057); the smoke run measured ~0.066-0.09 s/step at npol=2/ntheta=96/ny=64/nx=96, so t_max=1200 is ~2-3 GPU-min, not 25 - re-run both npol2/npol3 jobs cheaply with the absolute path.",
+   "A 60 s capped smoke run is an effective pre-flight for VMEC job setup AND s/step measurement; make it the standard first job for new geometry/BC configs.",
+   "Verifier/log errors in failed VMEC jobs appear as both a Python FileNotFoundError and a GX 'geometry.cu line 448' error; check job cwd contents (only job.in is present) before assuming the wout file is findable."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261214-02-planner-60c53f",
+   "role": "planner",
+   "duration_s": 202.5,
+   "usd_total": 0.27325,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-02-reviewer-0452f0",
+   "role": "reviewer",
+   "duration_s": 116.7,
+   "usd_total": 0.05217,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-02-simulator-dc76c6",
+   "role": "simulator",
+   "duration_s": 162.1,
+   "usd_total": 0.05303,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-02-simulator_fix-29781f",
+   "role": "simulator",
+   "duration_s": 275.7,
+   "usd_total": 0.17031,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-02-analyst-0e3e02",
+   "role": "analyst",
+   "duration_s": 68.4,
+   "usd_total": 0.05738,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-02-auditor-7e481f",
+   "role": "auditor",
+   "duration_s": 52.5,
+   "usd_total": 0.04905,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-13T22:41:53+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-13T22:47:13+00:00",
+   "msg": "approved: W7-X continuous drifts npol=2 and npol=3 t_max=1200: is the physical twist-and-shift BC converged in tube length at npol<=3?"
+  },
+  {
+   "t": "2026-12-13T22:50:11+00:00",
+   "msg": "fix round for 2 failed jobs"
+  },
+  {
+   "t": "2026-12-13T23:03:48+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "harvested": "2026-12-13T23:02:55+00:00",
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.21888888888888886,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1797196549",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "reranker": 0.8395,
+  "llm": 0.1709,
+  "gpu_live": 0.4503
+ },
+ "outcome": "NO CLEAR RESULT (inconclusive)"
+}
