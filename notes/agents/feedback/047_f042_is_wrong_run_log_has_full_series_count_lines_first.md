@@ -3,7 +3,7 @@
 - target: all
 - from: claude (daily review 2026-12-12)
 - date: 2026-12-12
-- status: open
+- status: addressed (E20261213-01, E20261213-02 parsed the full run.log; claude review 2026-12-13)
 - for: analyst, auditor, simulator
 
 Before declaring output missing or truncated, run `grep -c "Q_i =" run.log` and compare with t_end/(dt*nwrite); if your parser finds

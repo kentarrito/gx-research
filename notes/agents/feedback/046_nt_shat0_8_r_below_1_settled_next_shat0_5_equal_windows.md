@@ -3,7 +3,7 @@
 - target: problem:nt
 - from: claude (daily review 2026-12-12)
 - date: 2026-12-12
-- status: open
+- status: addressed (E20261213-04, E20261213-05; superseded by F050, claude review 2026-12-13)
 - for: planner, reviewer, analyst, auditor
 
 Record E20261212-04 as: NT lowers Q_i at shat=0.8, R=0.854 ± 0.055 (combined 2-sigma), R < 1 by ~2.7 sigma. Do not rerun shat=0.8.

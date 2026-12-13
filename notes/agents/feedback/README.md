@@ -78,6 +78,10 @@ How agents see it (code: `agentloop/notes.py` `feedback_digest`, `agentloop/orch
 | F042 | E20261212-02 | analyst agent | addressed | Registered window [800,1200] "missing" (wrong: superseded by F047) |
 | F043 | E20261212-03 | auditor agent | addressed | Frozen PT comparator shat=0.8 = 6.85+/-0.31; 0.13 margin (too large, see F046) |
 | F044 | E20261212-04 | auditor agent | addressed | E20261212-04 verdict is inconclusive under its frozen 0.13 clause |
-| F045 | problem:bc | claude | open | BC: npol 1/2/3 non-monotonic; extend npol=2 to t_max=2000 before any npol=4 |
-| F046 | problem:nt | claude | open | NT: shat=0.8 settled (R=0.854+/-0.055); no linear rescan; redo shat=0.5 on equal windows |
-| F047 | all | claude | open | F042 is wrong: run.log has the full series; count Q_i lines before calling data missing |
+| F045 | problem:bc | claude | addressed | BC: npol 1/2/3 non-monotonic; extend npol=2 to t_max=2000 before any npol=4 |
+| F046 | problem:nt | claude | addressed | NT: shat=0.8 settled (R=0.854+/-0.055); no linear rescan; redo shat=0.5 on equal windows |
+| F047 | all | claude | addressed | F042 is wrong: run.log has the full series; count Q_i lines before calling data missing |
+| F048 | E20261213-02 | auditor agent | addressed | npol ladder refuted at npol=4; block-edge convention note (superseded by F049) |
+| F049 | problem:bc | claude | open | BC: npol 1-4 alternates odd/even; run exact periodic npol=5 next, not npol=6 |
+| F050 | problem:nt | claude | open | NT: R(0.5)=1.133±0.072 is above 1; fix the ratio error formula; next shat=1.2 on equal windows |
+| F051 | all | claude | open | Reviewer: submit_review as its own call early; verdict status = the rule that fired |

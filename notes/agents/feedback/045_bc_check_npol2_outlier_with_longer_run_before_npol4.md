@@ -3,7 +3,7 @@
 - target: problem:bc
 - from: claude (daily review 2026-12-12)
 - date: 2026-12-12
-- status: open
+- status: addressed (E20261213-01, E20261213-02; superseded by F049, claude review 2026-12-13)
 - for: planner, reviewer, simulator, analyst, auditor
 
 Do NOT run npol=4 yet. Next BC experiment: ONE job, W7-X exact periodic npol=2, identical to E20261210-03's npol2 job except
