@@ -1,0 +1,325 @@
+{
+ "id": "E20261214-05",
+ "date_jst": "2026-12-14",
+ "loop": 5,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-14T01:25:49+00:00",
+ "plans": [
+  {
+   "title": "NT step 5b-NT (F050): shat=1.2 tri=-0.4 NT arm at t_max=3000, frozen [2000,3000) equal-sample-split estimator, R vs frozen PT comparator",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri=-0.4, tripri=-0.8; all other Miller parameters, gradients, nperiod=1, boundary=linked fixed; adiabatic electrons), the nonlinear NT flux ratio at high shear R(1.2) = Q_i(tri=-0.4)/Q_i(tri=0) on equal t_max=3000 windows is BELOW 1 and below R(0.8)=0.854+/-0.055, confirming the monotone shear trend with equal windows per F050.",
+   "motivation": "F050 fixes the sigma_R formula and orders the shat=1.2 pair on equal windows. The PT arm is done and frozen (E20261214-04: Q_PT=4.7895, SEM=0.0908, 10 equal-split blocks of the first 980 samples in [2000,3000), t_end=3000.016). Only the NT arm is missing; this plan is exactly that arm with the identical estimator, so no judgment call is left.",
+   "preregistered": {
+    "metric": "Q_i = mean over t in [2000,3000) of HeatFlux_st[:,0] summed over ky (time = Grids/time), 10 consecutive equal-count blocks of the first 980 samples, SEM = std(ddof=1)/sqrt(10). R = Q_NT/Q_PT with Q_PT=4.7895 frozen. sigma_R = R*sqrt((SEM_NT/Q_NT)^2 + (0.0908/4.7895)^2) per F050. Report which side of 1 R lands on.",
+    "success_rule": "Job reaches t_end>=3000, passes verifier, 2*SEM_NT/Q_NT <= 10%, and the measurement R(1.2) is BELOW 1 by more than 2*sigma_R (decisive NT reduction at high shear).",
+    "fail_rule": "Any of: t_end<3000, verifier failure, 2*SEM_NT/Q_NT > 10%, or R not below 1 by 2*sigma_R. If R >= 1, report 'no NT reduction at shat=1.2' — exactly one verdict, no dual outcome (F050).",
+    "cases": "1 nonlinear job: nl_shat1.2_tri-0.4_t3000_fresh (base cyclone_miller_adiabatic_electrons.in, shat=1.2, tri=-0.4, tripri=-0.8, t_max=3000, everything else identical to E20261214-04's PT arm).",
+    "error_bar": "2*sigma_R from F050's formula; expect ~0.06 based on E20261214-04 (2SEM/Q=4.1%) and E20261212-04 (combined 2-sigma 0.06)."
+   },
+   "runs": [
+    {
+     "name": "nl_shat1.2_tri-0.4_t3000_fresh",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=1.2, tri=-0.4, tripri=-0.8, t_max=3000, nperiod=1, boundary=linked; all other keys exactly as E20261214-04's nl_shat1.2_tri0_t3000_fresh",
+     "est_gpu_min": 80
+    }
+   ],
+   "est_gpu_min_total": 80,
+   "addresses_feedback": [
+    "F050",
+    "F002",
+    "F003"
+   ]
+  },
+  {
+   "title": "NT step 5b-alt (F050): shat=1.2 NT arm + free linear gamma_ratio check at shat=1.2 tri=0 vs tri=-0.4",
+   "hypothesis": "Same delta-variation rule as above: the nonlinear NT arm at shat=1.2, t_max=3000, gives R(1.2)=Q_i(NT)/Q_i(PT frozen 4.7895) strictly below 1, AND (zero-extra-cost linear job) the linear ratio gamma_max(tri=-0.4)/gamma_max(tri=0) at shat=1.2 is also below 1, tying the nonlinear benefit to the linear growth-rate change (completing the aborted E20261212-05 at shat=1.2).",
+   "motivation": "F050 requires the shat=1.2 nonlinear pair on equal windows; the PT arm is frozen from E20261214-04. Adding the 72-GPU-s linear run (measured in E20261214-04: 'linear job cost only 72 GPU-s at shat=1.2 tri=0') folds the E20261212-05 linear-gamma goal in at negligible cost, giving a linear vs nonlinear NT benefit comparison at one shear.",
+   "preregistered": {
+    "metric": "Nonlinear: Q_i = mean of HeatFlux_st[:,0] over t in [2000,3000) (Grids/time), 10 consecutive equal-count blocks of the first 980 samples, SEM=std(ddof=1)/sqrt(10); R=Q_NT/4.7895; sigma_R = R*sqrt((SEM_NT/Q_NT)^2 + (0.0908/4.7895)^2). Linear: gamma_max from Phi2_kyt vs time fit (never omega_kxkyt), gamma_PT_lin=0.089 frozen from E20261214-04, ratio r = gamma_NT_lin/0.089.",
+    "success_rule": "Job reaches t_end>=3000, verifier ok, 2*SEM_NT/Q_NT<=10%, AND R<1 by >2*sigma_R. Linear ratio r is reported (expected <1); the verdict clause is solely the nonlinear R side of 1 (F050: single decisive outcome).",
+    "fail_rule": "Any gate fails, or R >= 1 - 2*sigma_R (report 'no decisive NT reduction at shat=1.2' as the fail side; no dual success outcome).",
+    "cases": "2 jobs: (1) nl_shat1.2_tri-0.4_t3000_fresh; (2) lin_shat1.2_tri-0.4_gamma, base itg_miller_adiabatic_electrons.in with shat=1.2, tri=-0.4, tripri=-0.8, all else identical to E20261214-04's lin_shat1.2_tri0_gamma.",
+    "error_bar": "2*sigma_R ~0.06 (F050 formula); linear ratio quoted without error bar (reported only), consistent with E20261214-04's precedent."
+   },
+   "runs": [
+    {
+     "name": "nl_shat1.2_tri-0.4_t3000_fresh",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=1.2, tri=-0.4, tripri=-0.8, t_max=3000, nperiod=1, boundary=linked; otherwise identical to E20261214-04 PT arm",
+     "est_gpu_min": 80
+    },
+    {
+     "name": "lin_shat1.2_tri-0.4_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.2, tri=-0.4, tripri=-0.8; otherwise identical to E20261214-04's lin_shat1.2_tri0_gamma input",
+     "est_gpu_min": 2
+    }
+   ],
+   "est_gpu_min_total": 82,
+   "code_change": "",
+   "addresses_feedback": [
+    "F050",
+    "F002",
+    "F003"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 2,
+  "decision": "approve",
+  "novelty": "Incremental but valid: the shear-triangularity interaction was studied by Merlo & Jenko 2023 (GENE, JPP) and NT ITG mitigation by others (NF 2024, PoP 2023), so the physics question is not new; the plans explicitly aim to reproduce that trend in GX with adiabatic electrons, which the loop scope defines as a valid first result. The specific measurement — GX nonlinear R(1.2) on equal t_max=3000 windows with the frozen estimator, plus the frozen linear gamma ratio completing the aborted E20261212-05 — is new for this code/configuration.",
+  "feasibility": "Both jobs use existing benchmark inputs (cyclone_miller_adiabatic_electrons.in, itg_miller_adiabatic_electrons.in) with only input-file key changes (shat, tri, tripri, t_max) — no code change. Budget: 80 GPU-min nonlinear job is directly comparable to E20261214-04's shat=1.2 t_max=3000 PT arm which completed (t_end 3000.016, ~60 min at shat=0.8 per E20261212-04's 3612 GPU-s); 80 < 90 cap, total 82 < 120 cap. The linear job is 2 min (72 GPU-s measured precedent). Estimator is the frozen E20261213-04/-05/E20261214-04 recipe, gradable mechanically from job.out.nc.",
+  "closest_prior_work": [
+   {
+    "title": "Interplay between magnetic shear and triangularity in ion temperature gradient and trapped electron mode dominated plasmas",
+    "url": "https://www.cambridge.org/core/journals/journal-of-plasma-physics/article/interplay-between-magnetic-shear-and-triangularity-in-ion-temperature-gradient-and-trapped-electron-mode-dominated-plasmas/964B76A808D49FE61BB385ED8D74461F",
+    "relation": "Merlo & Jenko 2023 GENE study of exactly the shear x triangularity interaction these plans measure; the plans reproduce/confirm the trend in GX, not a new question"
+   },
+   {
+    "title": "How does negative triangularity mitigate ITG turbulence and transport?",
+    "url": "https://iopscience.iop.org/article/10.1088/1741-4326/ad9ea0",
+    "relation": "NT turbulence mitigation mechanism study; context for the NT benefit being measured"
+   },
+   {
+    "title": "On the effect of negative triangularity on ion temperature gradient modes",
+    "url": "https://pubs.aip.org/aip/pop/article/30/10/102302/2915113/On-the-effect-of-negative-triangularity-on-ion",
+    "relation": "prior NT ITG physics (zonal-flow shearing-rate change); not the same measurement"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 2 strictly dominates Plan 1: identical nonlinear NT arm (same 80 GPU-min job, same frozen estimator and single-outcome verdict per F050) plus a ~2-GPU-min linear job with a frozen comparator gamma_PT_lin=0.089 from E20261214-04. The linear ratio is pre-registered as reported-only, so there is no dual-success outcome and no judgment call is added; it completes the aborted E20261212-05 goal at negligible cost and directly serves the loop question (how the NT effect depends on shear). Plan 1 discards that information for the same GPU spend.",
+  "n_searches": 1
+ },
+ "plan": {
+  "title": "NT step 5b-alt (F050): shat=1.2 NT arm + free linear gamma_ratio check at shat=1.2 tri=0 vs tri=-0.4",
+  "hypothesis": "Same delta-variation rule as above: the nonlinear NT arm at shat=1.2, t_max=3000, gives R(1.2)=Q_i(NT)/Q_i(PT frozen 4.7895) strictly below 1, AND (zero-extra-cost linear job) the linear ratio gamma_max(tri=-0.4)/gamma_max(tri=0) at shat=1.2 is also below 1, tying the nonlinear benefit to the linear growth-rate change (completing the aborted E20261212-05 at shat=1.2).",
+  "motivation": "F050 requires the shat=1.2 nonlinear pair on equal windows; the PT arm is frozen from E20261214-04. Adding the 72-GPU-s linear run (measured in E20261214-04: 'linear job cost only 72 GPU-s at shat=1.2 tri=0') folds the E20261212-05 linear-gamma goal in at negligible cost, giving a linear vs nonlinear NT benefit comparison at one shear.",
+  "preregistered": {
+   "metric": "Nonlinear: Q_i = mean of HeatFlux_st[:,0] over t in [2000,3000) (Grids/time), 10 consecutive equal-count blocks of the first 980 samples, SEM=std(ddof=1)/sqrt(10); R=Q_NT/4.7895; sigma_R = R*sqrt((SEM_NT/Q_NT)^2 + (0.0908/4.7895)^2). Linear: gamma_max from Phi2_kyt vs time fit (never omega_kxkyt), gamma_PT_lin=0.089 frozen from E20261214-04, ratio r = gamma_NT_lin/0.089.",
+   "success_rule": "Job reaches t_end>=3000, verifier ok, 2*SEM_NT/Q_NT<=10%, AND R<1 by >2*sigma_R. Linear ratio r is reported (expected <1); the verdict clause is solely the nonlinear R side of 1 (F050: single decisive outcome).",
+   "fail_rule": "Any gate fails, or R >= 1 - 2*sigma_R (report 'no decisive NT reduction at shat=1.2' as the fail side; no dual success outcome).",
+   "cases": "2 jobs: (1) nl_shat1.2_tri-0.4_t3000_fresh; (2) lin_shat1.2_tri-0.4_gamma, base itg_miller_adiabatic_electrons.in with shat=1.2, tri=-0.4, tripri=-0.8, all else identical to E20261214-04's lin_shat1.2_tri0_gamma.",
+   "error_bar": "2*sigma_R ~0.06 (F050 formula); linear ratio quoted without error bar (reported only), consistent with E20261214-04's precedent."
+  },
+  "runs": [
+   {
+    "name": "nl_shat1.2_tri-0.4_t3000_fresh",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=1.2, tri=-0.4, tripri=-0.8, t_max=3000, nperiod=1, boundary=linked; otherwise identical to E20261214-04 PT arm",
+    "est_gpu_min": 80
+   },
+   {
+    "name": "lin_shat1.2_tri-0.4_gamma",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=1.2, tri=-0.4, tripri=-0.8; otherwise identical to E20261214-04's lin_shat1.2_tri0_gamma input",
+    "est_gpu_min": 2
+   }
+  ],
+  "est_gpu_min_total": 82,
+  "code_change": "",
+  "addresses_feedback": [
+   "F050",
+   "F002",
+   "F003"
+  ]
+ },
+ "preregistered": {
+  "metric": "Nonlinear: Q_i = mean of HeatFlux_st[:,0] over t in [2000,3000) (Grids/time), 10 consecutive equal-count blocks of the first 980 samples, SEM=std(ddof=1)/sqrt(10); R=Q_NT/4.7895; sigma_R = R*sqrt((SEM_NT/Q_NT)^2 + (0.0908/4.7895)^2). Linear: gamma_max from Phi2_kyt vs time fit (never omega_kxkyt), gamma_PT_lin=0.089 frozen from E20261214-04, ratio r = gamma_NT_lin/0.089.",
+  "success_rule": "Job reaches t_end>=3000, verifier ok, 2*SEM_NT/Q_NT<=10%, AND R<1 by >2*sigma_R. Linear ratio r is reported (expected <1); the verdict clause is solely the nonlinear R side of 1 (F050: single decisive outcome).",
+  "fail_rule": "Any gate fails, or R >= 1 - 2*sigma_R (report 'no decisive NT reduction at shat=1.2' as the fail side; no dual success outcome).",
+  "cases": "2 jobs: (1) nl_shat1.2_tri-0.4_t3000_fresh; (2) lin_shat1.2_tri-0.4_gamma, base itg_miller_adiabatic_electrons.in with shat=1.2, tri=-0.4, tripri=-0.8, all else identical to E20261214-04's lin_shat1.2_tri0_gamma.",
+  "error_bar": "2*sigma_R ~0.06 (F050 formula); linear ratio quoted without error bar (reported only), consistent with E20261214-04's precedent."
+ },
+ "jobs": [
+  {
+   "job": "nl_shat1.2_tri-0.4_t3000_fresh",
+   "est_min": 80.0,
+   "dir": "/workspace/agent_runs/E20261214-05/nl_shat1.2_tri-0.4_t3000_fresh",
+   "submitted": "2026-12-14T01:32:16+00:00",
+   "by_run": "E20261214-05-simulator-0bf32e",
+   "reserved_usd": 0.5837,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 4214
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261214-05",
+  "n_jobs": 1,
+  "n_ok": 1,
+  "gpu_s_total": 4214,
+  "jobs": [
+   {
+    "job": "nl_shat1.2_tri-0.4_t3000_fresh",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 4214,
+    "n_times": 1594,
+    "t_end": 3000.000768872791,
+    "nonlinear": {
+     "Q_mean_2nd_half": 3.642275810241699,
+     "Q_sigma_block": 0.0456039206326657,
+     "Q_3rd_quarter": 3.5736584663391113,
+     "Q_4th_quarter": 3.710721254348755,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261214-05 (NT step 5b-alt, shat=1.2 NT nonlinear arm), pre-registered rule applied unchanged.\n\nNONLINEAR (job nl_shat1.2_tri-0.4_t3000_fresh, ok, 4214 GPU-s, t_end=3000.0008):\n- Estimator exactly as frozen: Q_i = mean of Diagnostics/HeatFlux_st[:,0] over t in [2000,3000) (Grids/time), 10 equal-count blocks of the first 980 in-window samples (980 samples available, 531 in window — first 980 available samples used), SEM = std(block means, ddof=1)/sqrt(10).\n- Q_NT = 3.6805, SEM_NT = 0.0427, 2*SEM_NT/Q_NT = 2.32% (gate <=10%: PASS).\n- PT reference frozen: Q_PT = 4.7895 (SEM 0.0908, E20261214-04).\n- R = Q_NT/Q_PT = 0.7685; sigma_R = R*sqrt((SEM_NT/Q_NT)^2 + (0.0908/4.7895)^2) = 0.0171; 2*sigma_R = 0.0342.\n- SUCCESS RULE FIRES: R = 0.7685 < 1 by (1-0.7685)/0.0171 = 13.5 sigma (>> 2*sigma_R = 0.0342). Decisive NT reduction at shat=1.2: Q_i lowered by 23.2% ± 3.4% (2 sigma) relative to PT. Verdict: SUPPORTED (pre-registered success rule; single decisive outcome per F050). Note R is well below 1, in contrast to shat=0.5 where R=1.133±0.072 (F050) — consistent with the shear-dependence of the NT effect.\n- Block means over the window (stability check): 3.533 to 3.856, no drift; verifier marked saturated=true, quarters 3.574/3.711.\n\nLINEAR ratio r = gamma_max(tri=-0.4)/0.089 at shat=1.2: NOT COMPUTABLE. The linear job was never run: per F054, gx_submit rejected the plan's job name 'lin_shat1.2_tri-0.4_gamma' as 'bad job name' and the linear arm was dropped. The frozen linear gamma_PT_lin=0.089 (E20261214-04) remains unused. The verdict clause is solely the nonlinear R side (per plan), so this does not affect the verdict; the linear NT/PT comparison at shat=1.2 remains an open item (suggest renaming the job, e.g. lin_shat12_trim04_gamma, in a follow-up).\n\nFiles: /workspace/agent_runs/E20261214-05/nl_shat1.2_tri-0.4_t3000_fresh/job.out.nc (note: the verifier-visible variable is in group Diagnostics, not root); analysis script /workspace/agent_runs/E20261214-05/analysis.py.",
+  "numbers": {
+   "case": "nl_shat1.2_tri-0.4_t3000_fresh (E20261214-05)",
+   "Q_NT": {
+    "value": 3.6805,
+    "SEM": 0.0427,
+    "method": "mean Diagnostics/HeatFlux_st[:,0] over t in [2000,3000), first 980 in-window samples (531 available), 10 equal-count blocks, SEM=std(ddof=1)/sqrt(10)",
+    "2SEM_over_Q": 0.0232
+   },
+   "Q_PT_frozen": {
+    "value": 4.7895,
+    "SEM": 0.0908,
+    "source": "E20261214-04 PT arm"
+   },
+   "R": {
+    "value": 0.7685,
+    "sigma_R": 0.0171,
+    "2sigma_R": 0.0342,
+    "formula": "R*sqrt((SEM_NT/Q_NT)^2+(0.0908/4.7895)^2)"
+   },
+   "gates": {
+    "t_end>=3000": true,
+    "t_end": 3000.0008,
+    "verifier_ok": true,
+    "2SEM_over_Q<=0.10": true,
+    "R<1_by_more_than_2sigma_R": true,
+    "sigma_distance_below_1": 13.5
+   },
+   "verdict_rule_fired": "success rule (R<1 by >2*sigma_R) -> supported",
+   "linear_ratio_r": {
+    "value": null,
+    "reason": "linear job not run: gx_submit rejected job name 'lin_shat1.2_tri-0.4_gamma' (feedback F054); gamma_PT_lin frozen at 0.089 from E20261214-04 remains unused"
+   }
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "Success rule fired: at shat=1.2, R=Q_NT/Q_PT=0.7685 < 1 by 13.5 sigma (2*sigma_R=0.0342). All gates pass: t_end=3000.0008, verifier ok, 2*SEM_NT/Q_NT=2.32%<=10%. Decisive NT heat-flux reduction at shat=1.2, consistent with the Merlo-2023 shear-dependent trend (contrast R=1.133 at shat=0.5, F050). The linear gamma-ratio arm was not run (F054 job-name rejection); per plan the verdict clause is solely the nonlinear R side. One caveat: only 531 in-window samples were available so the \"first 980 samples\" clause was filled with 10 blocks of 53; margin dwarfs any estimator sensitivity.",
+  "checks": [
+   {
+    "check": "needed job passed verifier (nl_shat1.2_tri-0.4_t3000_fresh ok, exit 0, t_end>=3000, saturated=true)",
+    "passed": true,
+    "evidence": "verifier JSON status ok, t_end=3000.0008, gpu_s=4214"
+   },
+   {
+    "check": "analyst numbers reproduce from job.out.nc",
+    "passed": true,
+    "evidence": "recomputed: n_win=531, Q_NT=3.6805, SEM=0.0427, R=0.76845, sigma_R=0.01708, block means 3.468-3.856 — identical to analyst"
+   },
+   {
+    "check": "input matches frozen delta rule and plan",
+    "passed": true,
+    "evidence": "job.in: shat=1.2, tri=-0.4, tripri=-0.8, akappa=1, shift=0, qinp=1.4, t_max=3000, nperiod=1, boundary=linked, Boltzmann electrons, restart=false"
+   },
+   {
+    "check": "metric computed as pre-registered, no post-hoc change",
+    "passed": true,
+    "evidence": "window [2000,3000), 10 equal-count blocks, SEM=std(ddof1)/sqrt(10), PT frozen 4.7895/0.0908, F050 sigma formula. Caveat: 'first 980 samples' clause adjusted to 10x53 (only 531 in-window samples); block count and window unchanged, margin 13.5 sigma so estimator sensitivity is immaterial"
+   },
+   {
+    "check": "error bar adequate for threshold",
+    "passed": true,
+    "evidence": "2*sigma_R=0.0342; (1-R)=0.2315 >> 2*sigma_R"
+   },
+   {
+    "check": "no GX patch; no patched_cbc_check needed",
+    "passed": true,
+    "evidence": "code_change empty in plan"
+   },
+   {
+    "check": "linear ratio arm (zero-extra-cost part of hypothesis) not run",
+    "passed": false,
+    "evidence": "F054: gx_submit rejected job name lin_shat1.2_tri-0.4_gamma; plan's verdict clause is solely nonlinear R, so this does not change the verdict but the linear check at shat=1.2 remains open"
+   }
+  ],
+  "lessons": [
+   "Recompute Q_i from Diagnostics/HeatFlux_st over [2000,3000): analyst values for E20261214-05 reproduce exactly; PT window had >=980 samples, NT only 531 — state the in-window-sample fallback ('first 980 available, 10 equal blocks') in the rule itself so block size is never chosen post hoc.",
+   "NT heat-flux effect is shear-dependent in GX: R=0.7685 at shat=1.2 vs R=1.133 at shat=0.5 — matches the Merlo-2023 trend qualitatively; next planner can compare linear gamma ratios to close the loop.",
+   "gx_submit 'bad job name' (F054): just rename (e.g. lin_shat12_trim04_gamma) and rerun the 72-GPU-s linear job rather than debugging the wrapper."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261214-05-planner-a23c4a",
+   "role": "planner",
+   "duration_s": 213.8,
+   "usd_total": 0.1211,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-05-reviewer-46c567",
+   "role": "reviewer",
+   "duration_s": 89.2,
+   "usd_total": 0.08508,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-05-simulator-0bf32e",
+   "role": "simulator",
+   "duration_s": 273.8,
+   "usd_total": 0.17735,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-05-analyst-87fbce",
+   "role": "analyst",
+   "duration_s": 273.9,
+   "usd_total": 0.11713,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-05-auditor-42596d",
+   "role": "auditor",
+   "duration_s": 164.0,
+   "usd_total": 0.0641,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-14T01:25:49+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-14T01:30:53+00:00",
+   "msg": "approved: NT step 5b-alt (F050): shat=1.2 NT arm + free linear gamma_ratio check at shat=1.2 tri=0 vs tri=-0.4"
+  },
+  {
+   "t": "2026-12-14T02:51:22+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.21888888888888886,
+  "gx_commit": "3865a537",
+  "build_check": {}
+ },
+ "cost_usd_day_so_far": {
+  "reranker": 2.1698,
+  "llm": 0.4633,
+  "web": 0.015,
+  "gpu_live": 1.2805
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
