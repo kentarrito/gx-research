@@ -10,4 +10,5 @@
   4. Results: CBC validation, operations overview, BC linear, BC nonlinear, NT linear, NT nonlinear (main result)
   5. Lessons from operation, discussion
 - Presenter name on the cover is a placeholder (`[発表者名]`).
+- Explainer for the presenter (problems, every result slide, where the data lives): `EXPLAINER_ja.md`.
 - Figures: `make_figures.py` -> `figures/`. Source numbers: `notes/agents/06_results_summary.md` and the experiment JSONs.
