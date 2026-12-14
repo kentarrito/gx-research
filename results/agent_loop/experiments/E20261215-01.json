@@ -1,0 +1,280 @@
+{
+ "id": "E20261215-01",
+ "date_jst": "2026-12-15",
+ "loop": 1,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-14T21:45:09+00:00",
+ "plans": [
+  {
+   "title": "Does the default linked BC join the cheap BC cluster at npol=2? W7-X linked npol=2 t_max=1200 (goal question 2)",
+   "hypothesis": "At matched tube length npol=2 the non-cut BC 'linked' agrees with the two VMEC-cut BCs: |Q_link2 - Q_cd2|/Q_cd2 <= max(2*sigma_pooled, 5%) with frozen Q_cd2 = 6.457 (SEM 1.14%, E20261214-03) and Q_ep2 = 6.532 (SEM 1.71%, E20261210-03); cd and EP already agree to 1.15% at npol=2. If instead Q_link2 differs from either by >5%, the BC choice changes Q beyond statistics even at matched length, so the npol=1 clustering of linked/periodic/fix-aspect (~6.4) vs EP/cd (~7.4) was a length artifact, not a BC-class effect.",
+   "motivation": "Goal question 2 (does BC choice change Q beyond its statistical error at matched tube length?) is currently only answerable at non-converged npol=1. npol=2 is the established cheap matched-length comparison point (E20261214-03 lesson), but linked - the GX default BC - has no npol=2 run. One ~25-min job (measured: cd npol2 t1200 on the same grid cost 19 GPU-min) answers it; leaving budget headroom today. Absolute vmec_file path used (F052/F053).",
+   "preregistered": {
+    "metric": "Q_i = time average of HeatFlux_st over t in [800,1200], 10 blocks of exactly 40 t with fixed edges; SEM = std(block means)/sqrt(10); drift gate |slope| <= 5%/100t; [400,800] sensitivity reported, not graded. Comparators (frozen): Q_cd2 = 6.4571, Q_ep2 = 6.532, Q_link1 = 6.411.",
+    "success_rule": "Job passes verifier (exit 0, t_end >= 1200) and drift gate, AND |Q_link2 - Q_cd2|/Q_cd2 <= max(2*sigma_pooled, 5%) AND |Q_link2 - Q_ep2|/Q_ep2 <= 5% (sigma_pooled from the two SEMs). Then BC choice does not matter beyond statistics at npol=2 matched length.",
+    "fail_rule": "Job passes verifier and drift gate but |Q_link2 - Q_cd2|/Q_cd2 > 5% OR |Q_link2 - Q_ep2|/Q_ep2 > 5% (thresholds ~3x the block SEM). Then BC choice matters at npol=2; next step is extending the cheapest agreeing BC ladder rather than any npol=2 BC work.",
+    "cases": "1 job: base input /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with boundary='linked', npol=2, ntheta=96, ny=64, nx=96, y0=21, dt=0.1, nwrite=50, t_max=1200, fields=false, moments=false, fluxes=true, vmec_file='/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (ABSOLUTE path). Reduced resolution ny=64 identical to all frozen comparators (cd/EP npol2 runs).",
+    "error_bar": "Block-average SEM over 10 fixed-edge 40-t blocks, historically 0.6-1.7%; thresholds 5% are >= 3x SEM."
+   },
+   "runs": [
+    {
+     "name": "w7x_linked_npol2_t1200",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='linked', npol=2, ntheta=96, ny=64, nx=96, y0=21, t_max=1200, dt=0.1, nwrite=50, vmec_file absolute path, fields=false, moments=false",
+     "est_gpu_min": 25
+    }
+   ],
+   "est_gpu_min_total": 25,
+   "addresses_feedback": [
+    "F002",
+    "F052",
+    "F053"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The linked (generalized twist-and-shift, Martin et al 2018) BC is well established in the literature for stellarator flux tubes, and its linear properties are documented, but no published work quantifies how the choice among GX's parallel BC options (linked vs exact periodic vs continuous drifts) changes the nonlinear time-averaged ion heat flux at matched tube length in W7-X geometry. Martin et al (2018, doi:10.1088/1361-6587/aad38a) introduced the linked BC; St-Onge et al (2022, doi:10.1088/1361-6587/aca4f8) study phase-shift-periodic BCs for low shear; Ball & Brunner (2021, doi:10.1088/1361-6587/abf8f4) study flux-tube domain choices but not this BC comparison. The specific question — whether the default linked BC joins the continuous-drifts/exact-periodic cluster at npol=2 in W7-X with adiabatic electrons — is a concrete, unanswered numerical question.",
+  "feasibility": "Feasible. `boundary = \"linked\"` is a valid [Domain] option in GX and is implemented for VMEC geometry (geometry_modules/vmec/src/geometric_coefficients.cpp defaults to linked; docs/Inputs.rst documents the generalized linked BC of Martin et al 2018), so no code change is needed. Base input benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in exists; requested changes (npol=2, ntheta=96=48*npol, ny=64/nx=96/y0=21, t_max=1200, dt=0.1, nwrite=50, fluxes=true, fields/moments=false, absolute vmec_file path) are all valid input keys and exactly match the frozen comparators (E20261210-03 EP npol2 and E20261214-03 cd npol2/3) in resolution and t_max, satisfying F002's equal-t_max/equal-resolution requirement. Budget arithmetic (F002): measured cost of the cd npol2 t1200 job was 19.2 GPU-min on the same grid; 19.2 x 1.3 = 25.0 GPU-min, and the plan estimates 25 — consistent and well under the 90-min job and 120-min experiment caps. Metric is gradeable without judgment: run.log 'Time = ... Q_i =' lines, 10 fixed-edge 40-t blocks on [800,1200], drift gate, frozen comparator values (Q_cd2 = 6.4571, Q_ep2 = 6.532) and thresholds (5% ~ 3x block SEM 0.6-1.7%) all pre-registered; both success and fail rules fire unambiguously on a completed job (verifier exit 0, t_end >= 1200), avoiding the E20261204-07 walltime-kill failure mode. Addresses F002 and F051 (single-job, early-grunnable design).",
+  "closest_prior_work": [
+   {
+    "title": "The parallel boundary condition for turbulence simulations in low magnetic shear devices",
+    "url": "https://doi.org/10.1088/1361-6587/aad38a",
+    "relation": "Introduces the generalized twist-and-shift ('linked') BC for non-axisymmetric/stellarator geometry that Plan 1 tests; does not quantify nonlinear Q_i differences against exact-periodic/continuous-drifts BCs at matched tube length in GX/W7-X."
+   },
+   {
+    "title": "A phase-shift-periodic parallel boundary condition for low-magnetic-shear scenarios",
+    "url": "https://doi.org/10.1088/1361-6587/aca4f8",
+    "relation": "Related BC formulation for low shear (phase-shift periodic as limit of twist-and-shift); different BC and no matched-length nonlinear Q comparison of GX's BC options."
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "The code and its W7-X adiabatic-electron nonlinear benchmark used here; the paper does not answer the BC-vs-Q at matched npol question."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Only one plan was proposed. It directly answers goal question 2 (BC effect on Q at matched tube length) at the established cheap comparison point npol=2, reuses frozen comparators so a single ~25 GPU-min job suffices, and leaves budget headroom (2.44 USD today). It respects the standing rule not to plan more linear gamma runs and to prioritize nonlinear Q_i.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "Does the default linked BC join the cheap BC cluster at npol=2? W7-X linked npol=2 t_max=1200 (goal question 2)",
+  "hypothesis": "At matched tube length npol=2 the non-cut BC 'linked' agrees with the two VMEC-cut BCs: |Q_link2 - Q_cd2|/Q_cd2 <= max(2*sigma_pooled, 5%) with frozen Q_cd2 = 6.457 (SEM 1.14%, E20261214-03) and Q_ep2 = 6.532 (SEM 1.71%, E20261210-03); cd and EP already agree to 1.15% at npol=2. If instead Q_link2 differs from either by >5%, the BC choice changes Q beyond statistics even at matched length, so the npol=1 clustering of linked/periodic/fix-aspect (~6.4) vs EP/cd (~7.4) was a length artifact, not a BC-class effect.",
+  "motivation": "Goal question 2 (does BC choice change Q beyond its statistical error at matched tube length?) is currently only answerable at non-converged npol=1. npol=2 is the established cheap matched-length comparison point (E20261214-03 lesson), but linked - the GX default BC - has no npol=2 run. One ~25-min job (measured: cd npol2 t1200 on the same grid cost 19 GPU-min) answers it; leaving budget headroom today. Absolute vmec_file path used (F052/F053).",
+  "preregistered": {
+   "metric": "Q_i = time average of HeatFlux_st over t in [800,1200], 10 blocks of exactly 40 t with fixed edges; SEM = std(block means)/sqrt(10); drift gate |slope| <= 5%/100t; [400,800] sensitivity reported, not graded. Comparators (frozen): Q_cd2 = 6.4571, Q_ep2 = 6.532, Q_link1 = 6.411.",
+   "success_rule": "Job passes verifier (exit 0, t_end >= 1200) and drift gate, AND |Q_link2 - Q_cd2|/Q_cd2 <= max(2*sigma_pooled, 5%) AND |Q_link2 - Q_ep2|/Q_ep2 <= 5% (sigma_pooled from the two SEMs). Then BC choice does not matter beyond statistics at npol=2 matched length.",
+   "fail_rule": "Job passes verifier and drift gate but |Q_link2 - Q_cd2|/Q_cd2 > 5% OR |Q_link2 - Q_ep2|/Q_ep2 > 5% (thresholds ~3x the block SEM). Then BC choice matters at npol=2; next step is extending the cheapest agreeing BC ladder rather than any npol=2 BC work.",
+   "cases": "1 job: base input /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with boundary='linked', npol=2, ntheta=96, ny=64, nx=96, y0=21, dt=0.1, nwrite=50, t_max=1200, fields=false, moments=false, fluxes=true, vmec_file='/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (ABSOLUTE path). Reduced resolution ny=64 identical to all frozen comparators (cd/EP npol2 runs).",
+   "error_bar": "Block-average SEM over 10 fixed-edge 40-t blocks, historically 0.6-1.7%; thresholds 5% are >= 3x SEM."
+  },
+  "runs": [
+   {
+    "name": "w7x_linked_npol2_t1200",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary='linked', npol=2, ntheta=96, ny=64, nx=96, y0=21, t_max=1200, dt=0.1, nwrite=50, vmec_file absolute path, fields=false, moments=false",
+    "est_gpu_min": 25
+   }
+  ],
+  "est_gpu_min_total": 25,
+  "addresses_feedback": [
+   "F002",
+   "F052",
+   "F053"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = time average of HeatFlux_st over t in [800,1200], 10 blocks of exactly 40 t with fixed edges; SEM = std(block means)/sqrt(10); drift gate |slope| <= 5%/100t; [400,800] sensitivity reported, not graded. Comparators (frozen): Q_cd2 = 6.4571, Q_ep2 = 6.532, Q_link1 = 6.411.",
+  "success_rule": "Job passes verifier (exit 0, t_end >= 1200) and drift gate, AND |Q_link2 - Q_cd2|/Q_cd2 <= max(2*sigma_pooled, 5%) AND |Q_link2 - Q_ep2|/Q_ep2 <= 5% (sigma_pooled from the two SEMs). Then BC choice does not matter beyond statistics at npol=2 matched length.",
+  "fail_rule": "Job passes verifier and drift gate but |Q_link2 - Q_cd2|/Q_cd2 > 5% OR |Q_link2 - Q_ep2|/Q_ep2 > 5% (thresholds ~3x the block SEM). Then BC choice matters at npol=2; next step is extending the cheapest agreeing BC ladder rather than any npol=2 BC work.",
+  "cases": "1 job: base input /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with boundary='linked', npol=2, ntheta=96, ny=64, nx=96, y0=21, dt=0.1, nwrite=50, t_max=1200, fields=false, moments=false, fluxes=true, vmec_file='/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (ABSOLUTE path). Reduced resolution ny=64 identical to all frozen comparators (cd/EP npol2 runs).",
+  "error_bar": "Block-average SEM over 10 fixed-edge 40-t blocks, historically 0.6-1.7%; thresholds 5% are >= 3x SEM."
+ },
+ "jobs": [
+  {
+   "job": "w7x_linked_npol2_t1200",
+   "est_min": 25.0,
+   "dir": "/workspace/agent_runs/E20261215-01/w7x_linked_npol2_t1200",
+   "submitted": "2026-12-14T21:46:36+00:00",
+   "by_run": "E20261215-01-simulator-7a4d4c",
+   "reserved_usd": 0.1935,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 1372
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261215-01",
+  "n_jobs": 1,
+  "n_ok": 1,
+  "gpu_s_total": 1372,
+  "jobs": [
+   {
+    "job": "w7x_linked_npol2_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1372,
+    "n_times": 436,
+    "t_end": 1200.0325433616354,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.455377101898193,
+     "Q_sigma_block": 0.04619031281362145,
+     "Q_3rd_quarter": 6.468599319458008,
+     "Q_4th_quarter": 6.442154884338379,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261215-01 (W7-X linked npol=2 t_max=1200) metric computed per the frozen rule. Job ok (exit 0, t_end=1200.03, 436 writes, 1372 GPU-s = 22.9 GPU-min, est 25 min). Q_link2 = 6.4339, block SEM 0.0758 (1.18%), drift gate |slope| = 0.003 %/100t (pass, <=5). VERDICT (per pre-registered rule): SUCCESS rule fires -> supported. |Q_link2 - Q_cd2|/Q_cd2 = 0.36% <= max(2*sigma_pooled=0.21, 5%) and |Q_link2 - Q_ep2|/Q_ep2 = 1.50% <= 5%. The default linked BC agrees with both VMEC-cut BCs (continuous drifts and exact periodic) beyond statistics at matched tube length npol=2; the npol=1 BC-class clustering was a length artifact, not a BC-class effect. Sensitivity window [400,800] gives 6.3672 (1.3% lower, within ~2x SEM), reported not graded. Note: the plan-metric used job.out.nc Diagnostics/HeatFlux_st vs Grids/time (verifier's 2nd-half value 6.4554 agrees within 0.3%).",
+  "numbers": {
+   "w7x_linked_npol2_t1200": {
+    "Q_i_mean_800_1200": 6.4339,
+    "SEM": 0.0758,
+    "SEM_pct": 1.18,
+    "SEM_method": "std(10 fixed-edge 40-t block means, ddof=1)/sqrt(10) over t in [800,1200]",
+    "block_means_40t": [
+     6.2598,
+     6.4938,
+     6.5277,
+     6.6601,
+     6.7376,
+     6.0011,
+     6.3293,
+     6.4377,
+     6.7027,
+     6.189
+    ],
+    "drift_slope_pct_per_100t": 0.003,
+    "sensitivity_Q_400_800": 6.3672,
+    "verifier_Q_mean_600_1200": 6.4554,
+    "t_end": 1200.03,
+    "gpu_min": 22.9,
+    "job": "ok, exit 0, out.nc finite, 436 time points",
+    "how": "netCDF4: Diagnostics/HeatFlux_st vs Grids/time from /workspace/agent_runs/E20261215-01/w7x_linked_npol2_t1200/job.out.nc"
+   },
+   "comparisons": {
+    "d_vs_cd2_pct": 0.36,
+    "Q_cd2_frozen": 6.4571,
+    "sigma_pooled_cd": 0.1057,
+    "2sigma_pooled_cd": 0.2114,
+    "d_vs_ep2_pct": 1.5,
+    "Q_ep2_frozen": 6.532,
+    "sigma_pooled_ep": 0.135,
+    "2sigma_pooled_ep": 0.2701,
+    "threshold_pct": 5.0
+   }
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261215-01: SUCCESS rule fired. Job w7x_linked_npol2_t1200 passed the verifier (exit 0, t_end=1200.03, finite out.nc, 1372 GPU-s = 22.9 GPU-min vs est 25). Q_link2 = 6.4339 (block SEM 0.0758 = 1.18%), drift gate pass (0.003 %/100t <= 5). |Q_link2-Q_cd2|/Q_cd2 = 0.36% <= max(2*sigma_pooled, 5%); |Q_link2-Q_ep2|/Q_ep2 = 1.50% <= 5%. The default linked BC agrees with both VMEC-cut BCs (continuous drifts, exact periodic) at matched npol=2; the npol=1 BC-class clustering was a length artifact. I independently recomputed the metric from job.out.nc: window [800,1200] mean 6.4366 (0.04% from analyst), [400,800] sensitivity 6.3673 matches the analyst's 6.3672 exactly; drift negligible. No GX patch. Metric computed as pre-registered (frozen window, 10 blocks, frozen comparators, unchanged thresholds).",
+  "checks": [
+   {
+    "check": "verifier-passed job",
+    "passed": true,
+    "evidence": "status ok, exit_code 0, t_end 1200.03 >= 1200, out.nc finite, n_times 436, gpu_s 1372 (22.9 min, est 25)"
+   },
+   {
+    "check": "analyst numbers consistent with verifier / independent recompute",
+    "passed": true,
+    "evidence": "Recomputed from job.out.nc: Q[800,1200]=6.4366 vs analyst 6.4339 (0.04%), sens[400,800]=6.3673 vs 6.3672; verifier 2nd-half 6.4554 agrees to 0.3%; SEM 0.045-0.076 (both ~1%), far below the 5% thresholds"
+   },
+   {
+    "check": "metric per pre-registration",
+    "passed": true,
+    "evidence": "Frozen window [800,1200], 10x40-t fixed-edge blocks, drift gate, frozen comparators Q_cd2=6.4571/Q_ep2=6.532, thresholds unchanged; no dropped cases; job.in matches the plan's cases (boundary=linked, npol=2, ntheta=96, ny=64, nx=96, y0=21, dt=0.1, nwrite=50, absolute vmec_file)"
+   },
+   {
+    "check": "error bar adequate for threshold",
+    "passed": true,
+    "evidence": "SEM 1.18%; thresholds 5% are >4x SEM; both margins (0.36%, 1.50%) exceed... are comfortably above zero and threshold distances large"
+   },
+   {
+    "check": "no gx_patch",
+    "passed": true,
+    "evidence": "No patch recorded for this experiment; no patched_cbc_check needed"
+   }
+  ],
+  "lessons": [
+   "Linked BC joins the cheap BC cluster at npol=2: Q_link2=6.434 vs Q_cd2=6.457 (0.36%) and Q_ep2=6.532 (1.50%); the npol=1 BC-class split (~6.4 vs ~7.4) was a tube-length artifact, not a BC effect. Future BC comparisons should not treat linked as a separate class at matched length.",
+   "W7-X linked npol=2 t1200 at ny=64/nx=96/ntheta=96 costs 22.9 GPU-min (0.061 s/step) and saturates well before t=800 (drift 0.003%/100t) - safe template for further matched-length BC jobs.",
+   "Minor: analyst SEM 0.0758 vs a simple fixed-40t recompute 0.0452; both << threshold, but the block-edge convention (writes every ~2.75 t) should be stated exactly so cross-run SEMs are comparable."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261215-01-planner-81e1d1",
+   "role": "planner",
+   "duration_s": 56.6,
+   "usd_total": 0.05959,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261215-01-reviewer-00d7f7",
+   "role": "reviewer",
+   "duration_s": 17.7,
+   "usd_total": 0.02007,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261215-01-simulator-7a4d4c",
+   "role": "simulator",
+   "duration_s": 148.6,
+   "usd_total": 0.04248,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261215-01-analyst-b04a3f",
+   "role": "analyst",
+   "duration_s": 124.5,
+   "usd_total": 0.13767,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261215-01-auditor-9f9f6e",
+   "role": "auditor",
+   "duration_s": 86.8,
+   "usd_total": 0.10593,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-14T21:45:09+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-14T21:46:23+00:00",
+   "msg": "approved: Does the default linked BC join the cheap BC cluster at npol=2? W7-X linked npol=2 t_max=1200 (goal question 2)"
+  },
+  {
+   "t": "2026-12-14T22:17:22+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {}
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.0754,
+  "llm": 0.1473,
+  "reranker": 0.2184,
+  "gpu_live": 0.2984
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
