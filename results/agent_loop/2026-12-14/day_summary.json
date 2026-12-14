@@ -1,0 +1,77 @@
+{
+ "date_jst": "2026-12-14",
+ "cap_usd": 5.0,
+ "spent_usd": 4.8179,
+ "reserved_usd": 0,
+ "by_kind": {
+  "reranker": 2.7372,
+  "llm": 0.5635,
+  "web": 0.015,
+  "gpu": 1.5022,
+  "gpu_uncounted": 1.7592
+ },
+ "stop_reason": "budget: no budget for the next agent",
+ "infra_errors": [
+  "teardown harvest failed: .110 closed by remote host.\nrsync: connection unexpectedly closed (17217151 bytes received so far) [receiver]\nrsync error: error in rsync protocol data stream (code 12) at io.c(303) [receiver=3.5.2]\nrsync: connection unexpectedly closed (11261 bytes received so far) [generator]\nrsync error: unexplai"
+ ],
+ "problems": {
+  "bc": {
+   "loops": 3,
+   "usd": 2.208,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "problem budget: 0.29 USD of its 2.50 left < 0.6"
+  },
+  "nt": {
+   "loops": 2,
+   "usd": 2.4867,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "day stopped: budget: no budget for the next agent"
+  }
+ },
+ "experiments": [
+  {
+   "id": "E20261214-01",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X exact periodic npol=5 t_max=1200: parity vs downward-length trend in the Q_i(npol) sequence (addresses F049)"
+  },
+  {
+   "id": "E20261214-02",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "W7-X continuous drifts npol=2 and npol=3 t_max=1200: is the physical twist-and-shift BC converged in tube length at npol<=3?"
+  },
+  {
+   "id": "E20261214-03",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X continuous drifts npol=2 and npol=3 t_max=1200 retry with absolute vmec_file (fixes E20261214-02)"
+  },
+  {
+   "id": "E20261214-04",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "NT step 5a-PT (F050, alternative B): shat=1.2 tri=0 PT arm at t_max=3000, one job, frozen estimator, with the linear gamma check of the aborted E20261212-05 folded in as a zero-extra-GPU analysis of the same-day output"
+  },
+  {
+   "id": "E20261214-05",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "NT step 5b-alt (F050): shat=1.2 NT arm + free linear gamma_ratio check at shat=1.2 tri=0 vs tri=-0.4"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 1.7592,
+ "finished_at": "2026-12-14T03:52:08+00:00"
+}

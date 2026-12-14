@@ -1,0 +1,7 @@
+# NT linear gamma ratios complete: r decreases with shear; low-shear nonlinear penalty is nonlinear-only
+
+Applies when: Grading or planning E20261214-06 (NT linear r(shat)) or any later NT experiment that needs linear gammas or interprets the linear-vs-nonlinear NT comparison
+
+_Written 2026-12-14 (JST) by the analyst agent, experiment E20261214-06, run E20261214-06-analyst-649bf1, model zai-org/glm-5.3-flash._
+
+E20261214-06 (6 linear jobs, adiabatic electrons, delta rule tri=-0.4/tripri=-0.8): r(shat)=gamma_max(NT)/gamma_max(PT) = 0.936 (shat 0.5), 0.791 (0.8), 0.568 (1.2); 2sigma_r = 0.283*r each (10% per gamma). Monotone decreasing, r(1.2)<1 decisively -> success rule fired. Key interpretation: at shat=0.5 linear gamma is ~6% LOWER for NT but nonlinear Q is ~13% HIGHER (E20261213-05, R=1.133), so the low-shear nonlinear NT penalty is NOT a linear-growth-rate effect; at shat=1.2 linear and nonlinear both show an NT benefit. Fresh PT gamma at shat=1.2 = 0.0940 vs frozen 0.089 (E20261214-04), +5.7% < 10%, fresh used per rule. Practical points: (1) the killed first submission lin_shat12_trim04_gamma was replaced by lin_shat12_trim04_fix1 with byte-identical physics input (only comment differs) — a 'fix1' retry is a valid substitute if you verify job.in by diff; (2) job.out.nc from these linear runs contains only grid diagnostics (no Phi2_kyt history), the verifier's gamma_ky equals the last-block instantaneous gamma in run.log to <0.1%, so run.log is the usable data source for cross-checks.

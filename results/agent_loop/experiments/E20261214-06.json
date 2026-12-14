@@ -1,0 +1,747 @@
+{
+ "id": "E20261214-06",
+ "date_jst": "2026-12-14",
+ "loop": 6,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "unfinished",
+ "created": "2026-12-14T02:51:24+00:00",
+ "plans": [
+  {
+   "title": "NT linear gamma-ratio vs shear (F055): complete r(shat) = gamma_max(tri=-0.4)/gamma_max(tri=0) at shat = 0.5, 0.8, 1.2 with tiny linear runs",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri=-0.4, tripri=-0.8; all other Miller parameters, gradients, nperiod, boundary fixed; adiabatic electrons), the linear ITG growth-rate ratio r(shat) = gamma_max(tri=-0.4)/gamma_max(tri=0) DECREASES with shear across shat = 0.5, 0.8, 1.2, i.e. r(1.2) < r(0.8) < r(0.5) and r(1.2) < 1, tying the measured nonlinear NT benefit (R(0.5)=1.133 vs R(1.2)=0.7685, E20261214-05) to a linear growth-rate change.",
+   "motivation": "F055: E20261214-05's linear arm never ran (gx_submit rejected the job name, F054), so the pre-registered linear ratio r at shat=1.2 (gamma_PT frozen at 0.089 from E20261214-04) is untested. Linear jobs cost ~72 GPU-s each (E20261214-04 measurement), so the full r(shat) curve costs ~7 GPU-min and closes E20261212-05 without touching the 120 GPU-min cap. This is the natural next step: the nonlinear R(shat) map is done and graded; the linear mechanism check is the missing piece of the NT story.",
+   "preregistered": {
+    "metric": "r(shat) = gamma_max(tri=-0.4)/gamma_max(tri=0) at shat = 0.5, 0.8, 1.2, with gamma_max = max over ky of the growth rate obtained from Phi2_kyt (NEVER omega_kxkyt, per notes/agents/03_gx_gotchas.md) by fitting ln(Phi2_kyt) vs t over the late exponential phase of the linear run; gamma(tri=0, shat=1.2) taken as the frozen 0.089 from E20261214-04 unless the fresh run disagrees by >10% (then use the fresh value and say so).",
+    "success_rule": "r is monotone decreasing in shat AND r(1.2) < 1 by more than 2*sigma_r, where sigma_r on each ratio is propagated from a +/-10% fitting uncertainty on each gamma_max (conservative; the linear jobs are clean exponentials). Report which side of 1 each r lands on; no dual-outcome wording.",
+    "fail_rule": "If r(shat) is not monotone in shat, or r(1.2) >= 1 within 2*sigma_r, the linear NT benefit does NOT grow with shear in GX and the hypothesis is rejected; the nonlinear R(shat) trend then stands as geometric/nonlinear-only, which is itself a reportable result.",
+    "cases": "6 linear jobs: {shat=0.5, 0.8, 1.2} x {tri=0, tri=-0.4}, all else identical to the base linear input (nperiod=2 for linear, boundary=linked, t_max=150, nkx=1, nky=16, ntheta=32, nhermite=48, nlaguerre=16, gaussian_init). The shat=1.2 tri=-0.4 job is named lin_shat12_trim04_gamma (F054 rename rule).",
+    "error_bar": "sigma_gamma = 10% of gamma_max from the exponential-fit window choice (half-window shift test); sigma_r = r*sqrt((sigma_gNT/gNT)^2+(sigma_gPT/gPT)^2); quote 2*sigma_r (F050 formula style: never mix SEM with 2SEM)."
+   },
+   "runs": [
+    {
+     "name": "lin_shat05_tri0_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.5 (all else unchanged: tri=0, tripri=0, qinp=1.4, nperiod=2, t_max=150, boundary=linked, nonlinear_mode=false)",
+     "est_gpu_min": 3
+    },
+    {
+     "name": "lin_shat05_trim04_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.5, tri=-0.4, tripri=-0.8 (delta-variation rule; all else as above)",
+     "est_gpu_min": 3
+    },
+    {
+     "name": "lin_shat08_tri0_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8 (as in base input; tri=0)",
+     "est_gpu_min": 3
+    },
+    {
+     "name": "lin_shat08_trim04_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.8, tri=-0.4, tripri=-0.8",
+     "est_gpu_min": 3
+    },
+    {
+     "name": "lin_shat12_tri0_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.2, tri=0 (check against frozen gamma_PT=0.089 from E20261214-04)",
+     "est_gpu_min": 3
+    },
+    {
+     "name": "lin_shat12_trim04_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.2, tri=-0.4, tripri=-0.8 (the run dropped in E20261214-05, renamed per F054)",
+     "est_gpu_min": 3
+    }
+   ],
+   "est_gpu_min_total": 18,
+   "addresses_feedback": [
+    "F055",
+    "F054",
+    "F002"
+   ],
+   "code_change": "",
+   "budget_note": "GPU estimate basis (F002): measured 72 GPU-s per linear shat=1.2 t_max=150 job (E20261214-04); 72 s x 1.3 = 1.6 min, rounded up to 3 min per job for the shat dependence of the timestep; 6 x 3 = 18 GPU-min total, well under the 120-min cap. Cost at ~0.03 USD/GPU-min-class pricing stays within the 0.78 USD day budget."
+  },
+  {
+   "title": "NT alternative: bracket the nonlinear transition shear with one shat=0.65 PT arm (t_max=3000, frozen estimator) plus the missing linear shat=1.2 gamma job",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri/tripri varied; all else fixed; adiabatic electrons), the NT-flux-benefit transition lies between shat=0.5 (R=1.133+/-0.098) and shat=0.8 (R=0.854+/-0.060): a shat=0.65 tri=0 PT run to t_max=3000 reaches a saturated state on t=[2000,3000) (2*SEM/Q <= 10%, drift within +/-15%) and becomes the frozen comparator for a later NT arm. Additionally the dropped linear job (F055) at shat=1.2 tri=-0.4 completes the linear ratio r(1.2) = gamma_NT/gamma_PT with the frozen gamma_PT=0.089 from E20261214-04.",
+   "motivation": "The R(shat) curve on equal windows is R(0.5)=1.133, R(0.8)=0.854, R(1.2)=0.7685 (F050/E20261214-05); the shat=0.5 vs 0.8 difference overlaps at 2 sigma (E20261213-05 lesson), so a mid-point at shat=0.65 brackets where the NT benefit switches on. This mirrors the low-shear/high-shear single-arm-per-experiment pattern that survived F030/F036 fragility lessons. The 72-GPU-s linear job is a zero-risk add-on per F055.",
+   "preregistered": {
+    "metric": "Q_PT(shat=0.65) = mean of Diagnostics/HeatFlux_st summed over ky over t in [2000,3000), first 980 in-window samples, 10 equal-count blocks, SEM=std(ddof=1)/sqrt(10); exactly the E20261213-04/-05/-E20261214-04 estimator (E20261214-04 lesson: pre-register 'first 980 samples' splitter). Secondary: r(1.2) = gamma_max(tri=-0.4)/0.089 with gamma_max from Phi2_kyt (never omega_kxkyt).",
+    "success_rule": "PT job: t_end >= 3000, verifier ok, 2*SEM/Q <= 10%, drift |last5-first5 block means| <= 15% -> job becomes the frozen comparator Q_PT(0.65) for the later NT arm. Secondary (informational, not verdict-deciding): r(1.2) < 1 by > 2*sigma_r with sigma_r propagated from 10% gamma-fit uncertainty plus the SEM 0.0908/4.7895 on gamma_PT's nonlinear-scaled reference; state which side of 1 r lands on.",
+    "fail_rule": "If 2*SEM/Q > 10% or drift > 15% or t_end < 3000, the shat=0.65 point is unusable as a comparator and the hypothesis is rejected (no comparator frozen); if r(1.2) >= 1 within 2*sigma_r, the linear NT benefit at shat=1.2 is rejected as an explanatory mechanism.",
+    "cases": "One nonlinear job (shat=0.65, tri=0, t_max=3000, all else identical to E20261213-04's PT arm: nperiod=1, boundary=linked, same resolution) and one linear job (shat=1.2, tri=-0.4, tripri=-0.8, renamed lin_shat12_trim04_gamma per F054).",
+    "error_bar": "Nonlinear: 2*SEM of the 10 equal-sample-split block means (F050 formula used later for R: sigma_R = R*sqrt((SEM_NT/Q_NT)^2+(SEM_PT/Q_PT)^2), quote 2*sigma_R, never mix SEM with 2SEM). Linear: 2*sigma_r from the +/-10% exponential-fit window test on gamma_max."
+   },
+   "runs": [
+    {
+     "name": "nl_shat065_tri0_t3000_fresh",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.65 (tri=0, tripri=0); everything else identical to the E20261213-04 frozen PT arm; t_max=3000",
+     "est_gpu_min": 62
+    },
+    {
+     "name": "lin_shat12_trim04_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=1.2, tri=-0.4, tripri=-0.8, nperiod=2, t_max=150 (the run dropped in E20261214-05, renamed per F054)",
+     "est_gpu_min": 3
+    }
+   ],
+   "est_gpu_min_total": 65,
+   "addresses_feedback": [
+    "F055",
+    "F050",
+    "F002",
+    "F003"
+   ],
+   "code_change": "",
+   "budget_note": "GPU estimate basis (F002): measured shat=0.5 and 0.8 t_max=3000 nonlinear arms took 3170-3612 GPU-s = 53-60 min (E20261212-03/-04, E20261213-04); 60 min x 1.3 = 78 min worst case, but quoting the measured mean 57 x 1.3 = 74... to stay honest and under caps I schedule 62 min as estimate and note the 1.3-inflated worst case is 78 min < 90-min job cap; total 62+3 = 65 GPU-min < 120-min cap. Linear: 72 GPU-s x 1.3 = 1.6 -> 3 min. Equal t_max=3000 and identical resolution vs the existing comparators (F002 requirement)."
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "The linear growth-rate ratio r(shat)=gamma_max(tri=-0.4)/gamma_max(tri=0) across shat=0.5-1.2, tying the measured GX nonlinear R(shat) transition (1.133 -> 0.854 -> 0.7685) to a linear mechanism, is not answered in the found literature: Merlo 2023 (Phys. Plasmas, 10.1063/5.0167292) did linear+nonlinear triangularity scans but found transport rises with |delta| for both signs and did not map r vs shear for this Cyclone-like adiabatic-electron Miller case; Singh 2024 (Nucl. Fusion, 10.1088/1741-4326/ad9ea0) studies the NT ITG mechanism but with kinetic electrons/different equilibrium; Balestri 2024 (PPCF, 10.1088/1361-6587/ad4d1d) varies aspect ratio, not the shear dependence of the linear NT gamma ratio. Completing the dropped E20261212-05/E20261214-05 linear arm (F055) is new measurement, not reproduction.",
+  "feasibility": "Feasible: all 6 jobs use the existing benchmark input itg_miller_adiabatic_electrons.in with only input keys (shat, tri, tripri, t_max, nperiod) — no code change. Measured 72 GPU-s/job (E20261214-04) x 1.3 = 1.6 min; the 3 min/job quote is conservative, 18 min total is far under the 90/120 min caps and within the 0.70 USD left today. Fresh tri=0 runs at each shat (instead of mixing frozen gammas) is the clean comparison; the frozen 0.089 with a >10% fresh-agreement check is a proper cross-check. Metric from Phi2_kyt (not omega_kxkyt) per 03_gx_gotchas.md. The dropped job name is renamed per F054. Rule is gradable: 3-point monotonicity of r and r(1.2)<1 by >2*sigma_r, single-sided wording, no dual outcome.",
+  "closest_prior_work": [
+   {
+    "title": "On the effect of negative triangularity on ion temperature gradient turbulence in tokamaks (Merlo et al., Phys. Plasmas 2023)",
+    "url": "https://doi.org/10.1063/5.0167292",
+    "relation": "closest prior: linear+nonlinear GENE ITG triangularity scan; finds triangularity raises transport for both signs, less for NT — the GX r(shat) linear growth-rate curve vs shear is not published there"
+   },
+   {
+    "title": "How does negative triangularity mitigate ITG turbulence and transport? (Singh et al., Nucl. Fusion 2024)",
+    "url": "https://doi.org/10.1088/1741-4326/ad9ea0",
+    "relation": "NT ITG mechanism study; the exact r(shat) = gamma(NT)/gamma(PT) shear trend with the E20261206-05 delta-variation rule on GX Cyclone Miller geometry is not answered there"
+   },
+   {
+    "title": "Physical insights from the aspect ratio dependence of turbulence in negative triangularity plasmas (Balestri et al., PPCF 2024)",
+    "url": "https://doi.org/10.1088/1361-6587/ad4d1d",
+    "relation": "related NT flux-tube scans (aspect ratio, not shear-dependence of the linear NT gamma ratio with adiabatic electrons)"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 (18 GPU-min) fits the remaining 0.70 USD day budget and the 120-min experiment cap with margin; Plan 2's 65 GPU-min (74-78 min inflated) exceeds the remaining budget for this problem today and its large nonlinear shat=0.65 PT arm alone does not test any NT hypothesis in this experiment (it only freezes a comparator), while Plan 1 directly closes F055 by completing the full r(shat) curve with fresh tri=0 and tri=-0.4 arms at all three shears. Plan 2's extra midpoint is better scheduled as its own later experiment once the linear mechanism is in hand. Both are feasible and gradable; Plan 1 is strictly safer and cheaper per F002 (equal t_max=150, identical resolution across all 6 jobs).",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "NT linear gamma-ratio vs shear (F055): complete r(shat) = gamma_max(tri=-0.4)/gamma_max(tri=0) at shat = 0.5, 0.8, 1.2 with tiny linear runs",
+  "hypothesis": "With the validated delta-variation rule of E20261206-05 (change ONLY tri=-0.4, tripri=-0.8; all other Miller parameters, gradients, nperiod, boundary fixed; adiabatic electrons), the linear ITG growth-rate ratio r(shat) = gamma_max(tri=-0.4)/gamma_max(tri=0) DECREASES with shear across shat = 0.5, 0.8, 1.2, i.e. r(1.2) < r(0.8) < r(0.5) and r(1.2) < 1, tying the measured nonlinear NT benefit (R(0.5)=1.133 vs R(1.2)=0.7685, E20261214-05) to a linear growth-rate change.",
+  "motivation": "F055: E20261214-05's linear arm never ran (gx_submit rejected the job name, F054), so the pre-registered linear ratio r at shat=1.2 (gamma_PT frozen at 0.089 from E20261214-04) is untested. Linear jobs cost ~72 GPU-s each (E20261214-04 measurement), so the full r(shat) curve costs ~7 GPU-min and closes E20261212-05 without touching the 120 GPU-min cap. This is the natural next step: the nonlinear R(shat) map is done and graded; the linear mechanism check is the missing piece of the NT story.",
+  "preregistered": {
+   "metric": "r(shat) = gamma_max(tri=-0.4)/gamma_max(tri=0) at shat = 0.5, 0.8, 1.2, with gamma_max = max over ky of the growth rate obtained from Phi2_kyt (NEVER omega_kxkyt, per notes/agents/03_gx_gotchas.md) by fitting ln(Phi2_kyt) vs t over the late exponential phase of the linear run; gamma(tri=0, shat=1.2) taken as the frozen 0.089 from E20261214-04 unless the fresh run disagrees by >10% (then use the fresh value and say so).",
+   "success_rule": "r is monotone decreasing in shat AND r(1.2) < 1 by more than 2*sigma_r, where sigma_r on each ratio is propagated from a +/-10% fitting uncertainty on each gamma_max (conservative; the linear jobs are clean exponentials). Report which side of 1 each r lands on; no dual-outcome wording.",
+   "fail_rule": "If r(shat) is not monotone in shat, or r(1.2) >= 1 within 2*sigma_r, the linear NT benefit does NOT grow with shear in GX and the hypothesis is rejected; the nonlinear R(shat) trend then stands as geometric/nonlinear-only, which is itself a reportable result.",
+   "cases": "6 linear jobs: {shat=0.5, 0.8, 1.2} x {tri=0, tri=-0.4}, all else identical to the base linear input (nperiod=2 for linear, boundary=linked, t_max=150, nkx=1, nky=16, ntheta=32, nhermite=48, nlaguerre=16, gaussian_init). The shat=1.2 tri=-0.4 job is named lin_shat12_trim04_gamma (F054 rename rule).",
+   "error_bar": "sigma_gamma = 10% of gamma_max from the exponential-fit window choice (half-window shift test); sigma_r = r*sqrt((sigma_gNT/gNT)^2+(sigma_gPT/gPT)^2); quote 2*sigma_r (F050 formula style: never mix SEM with 2SEM)."
+  },
+  "runs": [
+   {
+    "name": "lin_shat05_tri0_gamma",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.5 (all else unchanged: tri=0, tripri=0, qinp=1.4, nperiod=2, t_max=150, boundary=linked, nonlinear_mode=false)",
+    "est_gpu_min": 3
+   },
+   {
+    "name": "lin_shat05_trim04_gamma",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.5, tri=-0.4, tripri=-0.8 (delta-variation rule; all else as above)",
+    "est_gpu_min": 3
+   },
+   {
+    "name": "lin_shat08_tri0_gamma",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.8 (as in base input; tri=0)",
+    "est_gpu_min": 3
+   },
+   {
+    "name": "lin_shat08_trim04_gamma",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.8, tri=-0.4, tripri=-0.8",
+    "est_gpu_min": 3
+   },
+   {
+    "name": "lin_shat12_tri0_gamma",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=1.2, tri=0 (check against frozen gamma_PT=0.089 from E20261214-04)",
+    "est_gpu_min": 3
+   },
+   {
+    "name": "lin_shat12_trim04_gamma",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=1.2, tri=-0.4, tripri=-0.8 (the run dropped in E20261214-05, renamed per F054)",
+    "est_gpu_min": 3
+   }
+  ],
+  "est_gpu_min_total": 18,
+  "addresses_feedback": [
+   "F055",
+   "F054",
+   "F002"
+  ],
+  "code_change": "",
+  "budget_note": "GPU estimate basis (F002): measured 72 GPU-s per linear shat=1.2 t_max=150 job (E20261214-04); 72 s x 1.3 = 1.6 min, rounded up to 3 min per job for the shat dependence of the timestep; 6 x 3 = 18 GPU-min total, well under the 120-min cap. Cost at ~0.03 USD/GPU-min-class pricing stays within the 0.78 USD day budget."
+ },
+ "preregistered": {
+  "metric": "r(shat) = gamma_max(tri=-0.4)/gamma_max(tri=0) at shat = 0.5, 0.8, 1.2, with gamma_max = max over ky of the growth rate obtained from Phi2_kyt (NEVER omega_kxkyt, per notes/agents/03_gx_gotchas.md) by fitting ln(Phi2_kyt) vs t over the late exponential phase of the linear run; gamma(tri=0, shat=1.2) taken as the frozen 0.089 from E20261214-04 unless the fresh run disagrees by >10% (then use the fresh value and say so).",
+  "success_rule": "r is monotone decreasing in shat AND r(1.2) < 1 by more than 2*sigma_r, where sigma_r on each ratio is propagated from a +/-10% fitting uncertainty on each gamma_max (conservative; the linear jobs are clean exponentials). Report which side of 1 each r lands on; no dual-outcome wording.",
+  "fail_rule": "If r(shat) is not monotone in shat, or r(1.2) >= 1 within 2*sigma_r, the linear NT benefit does NOT grow with shear in GX and the hypothesis is rejected; the nonlinear R(shat) trend then stands as geometric/nonlinear-only, which is itself a reportable result.",
+  "cases": "6 linear jobs: {shat=0.5, 0.8, 1.2} x {tri=0, tri=-0.4}, all else identical to the base linear input (nperiod=2 for linear, boundary=linked, t_max=150, nkx=1, nky=16, ntheta=32, nhermite=48, nlaguerre=16, gaussian_init). The shat=1.2 tri=-0.4 job is named lin_shat12_trim04_gamma (F054 rename rule).",
+  "error_bar": "sigma_gamma = 10% of gamma_max from the exponential-fit window choice (half-window shift test); sigma_r = r*sqrt((sigma_gNT/gNT)^2+(sigma_gPT/gPT)^2); quote 2*sigma_r (F050 formula style: never mix SEM with 2SEM)."
+ },
+ "jobs": [
+  {
+   "job": "lin_shat05_tri0_gamma",
+   "est_min": 3.0,
+   "dir": "/workspace/agent_runs/E20261214-06/lin_shat05_tri0_gamma",
+   "submitted": "2026-12-14T02:59:04+00:00",
+   "by_run": "E20261214-06-simulator-644fb2",
+   "reserved_usd": 0.0219,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 241
+  },
+  {
+   "job": "lin_shat05_trim04_gamma",
+   "est_min": 3.0,
+   "dir": "/workspace/agent_runs/E20261214-06/lin_shat05_trim04_gamma",
+   "submitted": "2026-12-14T03:04:24+00:00",
+   "by_run": "E20261214-06-simulator-644fb2",
+   "reserved_usd": 0.0219,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 261
+  },
+  {
+   "job": "lin_shat08_tri0_gamma",
+   "est_min": 3.0,
+   "dir": "/workspace/agent_runs/E20261214-06/lin_shat08_tri0_gamma",
+   "submitted": "2026-12-14T03:05:07+00:00",
+   "by_run": "E20261214-06-simulator-644fb2",
+   "reserved_usd": 0.0219,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 299
+  },
+  {
+   "job": "lin_shat08_trim04_gamma",
+   "est_min": 3.0,
+   "dir": "/workspace/agent_runs/E20261214-06/lin_shat08_trim04_gamma",
+   "submitted": "2026-12-14T03:05:50+00:00",
+   "by_run": "E20261214-06-simulator-644fb2",
+   "reserved_usd": 0.0219,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 341
+  },
+  {
+   "job": "lin_shat12_tri0_gamma",
+   "est_min": 3.0,
+   "dir": "/workspace/agent_runs/E20261214-06/lin_shat12_tri0_gamma",
+   "submitted": "2026-12-14T03:06:29+00:00",
+   "by_run": "E20261214-06-simulator-644fb2",
+   "reserved_usd": 0.0219,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 375
+  },
+  {
+   "job": "lin_shat12_trim04_gamma",
+   "est_min": 3.0,
+   "dir": "/workspace/agent_runs/E20261214-06/lin_shat12_trim04_gamma",
+   "submitted": "2026-12-14T03:06:42+00:00",
+   "by_run": "E20261214-06-simulator-644fb2",
+   "reserved_usd": 0.0219,
+   "build": "stock",
+   "status": "killed",
+   "gpu_s": 420
+  },
+  {
+   "job": "lin_shat12_trim04_fix1",
+   "est_min": 4.0,
+   "dir": "/workspace/agent_runs/E20261214-06/lin_shat12_trim04_fix1",
+   "submitted": "2026-12-14T03:35:45+00:00",
+   "by_run": "E20261214-06-simulator_fix-708e23",
+   "reserved_usd": 0.0292,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 443
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261214-06",
+  "n_jobs": 7,
+  "n_ok": 6,
+  "gpu_s_total": 2380,
+  "jobs": [
+   {
+    "job": "lin_shat05_tri0_gamma",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 241,
+    "n_times": 333,
+    "t_end": 150.0033950637113,
+    "linear": {
+     "gamma_total": 0.14194397505962936,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.05000000074505806,
+      0.10000000149011612,
+      0.15000000596046448,
+      0.20000000298023224,
+      0.25,
+      0.30000001192092896,
+      0.3499999940395355,
+      0.4000000059604645,
+      0.45000001788139343,
+      0.5,
+      0.550000011920929,
+      0.6000000238418579,
+      0.6500000357627869,
+      0.699999988079071,
+      0.75
+     ],
+     "gamma_ky": [
+      null,
+      0.011979767165412741,
+      0.028301404248393083,
+      0.04857302647621015,
+      0.07136761206079625,
+      0.0939354914157844,
+      0.11369917267920507,
+      0.12894736537123525,
+      0.1389658808273336,
+      0.14359000480384876,
+      0.14289504987874882,
+      0.13734271118703797,
+      0.1278070458446191,
+      0.11526657301396166,
+      0.10051240564382137,
+      0.08489367528165898
+     ],
+     "gamma_max": 0.14359000480384876,
+     "ky_at_max": 0.45000001788139343
+    },
+    "status": "ok"
+   },
+   {
+    "job": "lin_shat05_trim04_gamma",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 261,
+    "n_times": 359,
+    "t_end": 150.00259476659812,
+    "linear": {
+     "gamma_total": 0.13245527271079327,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.05000000074505806,
+      0.10000000149011612,
+      0.15000000596046448,
+      0.20000000298023224,
+      0.25,
+      0.30000001192092896,
+      0.3499999940395355,
+      0.4000000059604645,
+      0.45000001788139343,
+      0.5,
+      0.550000011920929,
+      0.6000000238418579,
+      0.6500000357627869,
+      0.699999988079071,
+      0.75
+     ],
+     "gamma_ky": [
+      null,
+      0.014021262507228899,
+      0.0346094569625861,
+      0.05925427168689666,
+      0.08399586354416301,
+      0.10564150227188142,
+      0.12185523012260924,
+      0.13146992748247133,
+      0.1344452969268542,
+      0.13134585355297743,
+      0.12307146322032476,
+      0.11107957960188589,
+      0.09659955613457581,
+      0.08074594062706689,
+      0.06527619347028929,
+      0.04922512909496527
+     ],
+     "gamma_max": 0.1344452969268542,
+     "ky_at_max": 0.4000000059604645
+    },
+    "status": "ok"
+   },
+   {
+    "job": "lin_shat08_tri0_gamma",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 299,
+    "n_times": 412,
+    "t_end": 150.00030570457736,
+    "linear": {
+     "gamma_total": 0.14158684109030711,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.05000000074505806,
+      0.10000000149011612,
+      0.15000000596046448,
+      0.20000000298023224,
+      0.25,
+      0.30000001192092896,
+      0.3499999940395355,
+      0.4000000059604645,
+      0.45000001788139343,
+      0.5,
+      0.550000011920929,
+      0.6000000238418579,
+      0.6500000357627869,
+      0.699999988079071,
+      0.75
+     ],
+     "gamma_ky": [
+      null,
+      0.012306825596938797,
+      0.03291206208652201,
+      0.05837479175857955,
+      0.08482993101189235,
+      0.1079925975962232,
+      0.12585561929766895,
+      0.1376391637348449,
+      0.14311637347747339,
+      0.1425152645305357,
+      0.13641824920882514,
+      0.12591770402100924,
+      0.11267231466508044,
+      0.09849606899495061,
+      0.08446761068885489,
+      0.0706800668318037
+     ],
+     "gamma_max": 0.14311637347747339,
+     "ky_at_max": 0.4000000059604645
+    },
+    "status": "ok"
+   },
+   {
+    "job": "lin_shat08_trim04_gamma",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 341,
+    "n_times": 469,
+    "t_end": 150.0014634516774,
+    "linear": {
+     "gamma_total": 0.11129128947212771,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.05000000074505806,
+      0.10000000149011612,
+      0.15000000596046448,
+      0.20000000298023224,
+      0.25,
+      0.30000001192092896,
+      0.3499999940395355,
+      0.4000000059604645,
+      0.45000001788139343,
+      0.5,
+      0.550000011920929,
+      0.6000000238418579,
+      0.6500000357627869,
+      0.699999988079071,
+      0.75
+     ],
+     "gamma_ky": [
+      null,
+      0.012173812824746041,
+      0.034835005639009896,
+      0.06151556449706878,
+      0.08478213498746108,
+      0.10155800039169943,
+      0.11068997233859261,
+      0.11321735727242033,
+      0.11040443371913554,
+      0.10297785095348001,
+      0.09129194027047949,
+      0.07578077961694976,
+      0.05574239813150366,
+      0.033031747262151176,
+      0.03152770931940724,
+      0.026135004490296546
+     ],
+     "gamma_max": 0.11321735727242033,
+     "ky_at_max": 0.3499999940395355
+    },
+    "status": "ok"
+   },
+   {
+    "job": "lin_shat12_tri0_gamma",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 375,
+    "n_times": 520,
+    "t_end": 150.0015303527218,
+    "linear": {
+     "gamma_total": 0.09227646871078722,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.05000000074505806,
+      0.10000000149011612,
+      0.15000000596046448,
+      0.20000000298023224,
+      0.25,
+      0.30000001192092896,
+      0.3499999940395355,
+      0.4000000059604645,
+      0.45000001788139343,
+      0.5,
+      0.550000011920929,
+      0.6000000238418579,
+      0.6500000357627869,
+      0.699999988079071,
+      0.75
+     ],
+     "gamma_ky": [
+      null,
+      0.009428535349579584,
+      0.02973210082676263,
+      0.05377821680433998,
+      0.07357498155116296,
+      0.08667821015515756,
+      0.09280761284169846,
+      0.09405016956827804,
+      0.0913885969048529,
+      0.0851525397098304,
+      0.07400661874615194,
+      0.05654828753222087,
+      0.035636952001815866,
+      -0.00814291946935657,
+      0.011740238652895366,
+      0.006278399040217897
+     ],
+     "gamma_max": 0.09405016956827804,
+     "ky_at_max": 0.3499999940395355
+    },
+    "status": "ok"
+   },
+   {
+    "job": "lin_shat12_trim04_fix1",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 443,
+    "n_times": 615,
+    "t_end": 150.00058634612253,
+    "linear": {
+     "gamma_total": 0.05216398143046927,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.05000000074505806,
+      0.10000000149011612,
+      0.15000000596046448,
+      0.20000000298023224,
+      0.25,
+      0.30000001192092896,
+      0.3499999940395355,
+      0.4000000059604645,
+      0.45000001788139343,
+      0.5,
+      0.550000011920929,
+      0.6000000238418579,
+      0.6500000357627869,
+      0.699999988079071,
+      0.75
+     ],
+     "gamma_ky": [
+      null,
+      0.00036746648640688655,
+      0.019673458568799807,
+      0.03174272772730792,
+      0.03718860977378445,
+      0.04137261819306157,
+      0.038512868707931296,
+      0.029008139445114673,
+      0.052871870471742154,
+      0.0534268735870607,
+      0.04350484908844188,
+      0.03907188399640417,
+      0.03973289882331982,
+      0.030788449613493595,
+      0.022264415037670366,
+      0.018699662959684053
+     ],
+     "gamma_max": 0.0534268735870607,
+     "ky_at_max": 0.45000001788139343
+    },
+    "status": "ok"
+   },
+   {
+    "job": "lin_shat12_trim04_gamma",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [
+     "killed by the time limit (2x the estimate)"
+    ],
+    "exit_code": 124,
+    "gpu_s": 420,
+    "n_times": 584,
+    "t_end": 142.54346603261604,
+    "linear": {
+     "gamma_total": 0.051978934219978366,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.05000000074505806,
+      0.10000000149011612,
+      0.15000000596046448,
+      0.20000000298023224,
+      0.25,
+      0.30000001192092896,
+      0.3499999940395355,
+      0.4000000059604645,
+      0.45000001788139343,
+      0.5,
+      0.550000011920929,
+      0.6000000238418579,
+      0.6500000357627869,
+      0.699999988079071,
+      0.75
+     ],
+     "gamma_ky": [
+      null,
+      0.0011609150244479985,
+      0.019529926349972075,
+      0.03174135743919245,
+      0.03724673389469419,
+      0.041424591003438226,
+      0.03818417611005675,
+      0.02821432541425316,
+      0.052873548584943635,
+      0.053419846582684456,
+      0.04348638269136936,
+      0.03908646298858654,
+      0.039765472522177325,
+      0.03079804485652076,
+      0.022257405710417292,
+      0.01852529949422395
+     ],
+     "gamma_max": 0.053419846582684456,
+     "ky_at_max": 0.45000001788139343
+    },
+    "status": "killed"
+   }
+  ]
+ },
+ "results": null,
+ "verdict": null,
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261214-06-planner-90c052",
+   "role": "planner",
+   "duration_s": 174.9,
+   "usd_total": 0.07906,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-06-reviewer-30610e",
+   "role": "reviewer",
+   "duration_s": 178.6,
+   "usd_total": 0.09154,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-06-simulator-644fb2",
+   "role": "simulator",
+   "duration_s": 567.5,
+   "usd_total": 0.11902,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-06-simulator_fix-708e23",
+   "role": "simulator",
+   "duration_s": 128.3,
+   "usd_total": 0.10887,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-06-analyst-649bf1",
+   "role": "analyst",
+   "duration_s": 325.7,
+   "usd_total": 0.26914,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-14T02:51:24+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-14T02:57:17+00:00",
+   "msg": "approved: NT linear gamma-ratio vs shear (F055): complete r(shat) = gamma_max(tri=-0.4)/gamma_max(tri=0) at shat = 0.5, 0.8, 1.2 with tiny linear runs"
+  },
+  {
+   "t": "2026-12-14T03:34:09+00:00",
+   "msg": "fix round for 1 failed jobs"
+  },
+  {
+   "t": "2026-12-14T03:49:59+00:00",
+   "msg": "unfinished at day end (budget: no budget for the next agent)"
+  }
+ ],
+ "harvested": "2026-12-14T03:49:58+00:00",
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.21888888888888886,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1797196549",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ }
+}
