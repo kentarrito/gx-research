@@ -1,0 +1,392 @@
+{
+ "id": "E20261214-03",
+ "date_jst": "2026-12-14",
+ "loop": 3,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-13T23:03:50+00:00",
+ "plans": [
+  {
+   "title": "W7-X continuous drifts npol=2 and npol=3 t_max=1200 retry with absolute vmec_file (fixes E20261214-02)",
+   "hypothesis": "Continuous drifts (gbdrift0=0 cut + generalized twist-and-shift; the physically closest VMEC analog of the linked BC) is already converged in tube length at npol=2: |Q_cd2 - Q_cd1|/Q_cd1 <= max(2*sigma_pooled, 5%), with frozen comparators Q_cd1 = 7.6545 (SEM 1.39%, E20261210-02) and Q_ep2 = 6.532 (SEM 1.71%, E20261210-03/13-01). If instead Q moves more than 5% between npol1 and npol3, cd needs longer tubes like exact periodic does (ep ladder 7.35/6.53/7.29/6.00/5.82 is non-monotonic and not converged by npol=5).",
+   "motivation": "Both pre-registered physics jobs of E20261214-02 died at t=0 (exit 2, 2-3 s GPU) because vmec_file = 'wout_w7x.nc' is a relative path and the job cwd contains only job.in (F052/F053). F053 asks that such jobs be re-runnable once the accounting is fixed; the fix itself is one input line. This is the last missing branch of the W7-X BC map (cd only has npol=1), and it answers goal question 3 for the BC closest to linked.",
+   "preregistered": {
+    "metric": "Q_i = Q_GB time average on the window t in [800,1200] of the run.log Q_i series, 10 blocks of exactly 40 t (fixed edges, per auditor note 057 convention); window sensitivity also reported on [400,800]. Drift gate: |slope of block means| <= 5%/100 t for the run to be gradable. sigma_rel = SEM of the 10 blocks.",
+    "success_rule": "CONVERGED at npol=2 if |Q_cd2 - 7.6545|/7.6545 <= max(2*sqrt(sem_cd2^2+1.39%^2), 5%) AND the npol3 job (if completed) satisfies |Q_cd3 - Q_cd2|/Q_cd2 <= max(2*sigma_pooled, 5%). Otherwise NOT CONVERGED by npol<=3. If only npol2 completes, grade npol2 vs Q_cd1 alone; npol3 missing -> the npol3 part is inconclusive.",
+    "fail_rule": "Neither a success nor a fail declaration is possible if a job is incomplete (exit_code != 0, t_end < 1200, or drift gate failed): that part is inconclusive. A secondary check (no verdict): compare Q_cd2 with Q_ep2 = 6.532; a cd-ep gap > 5% at matched npol2 means the BC choice matters at that length.",
+    "cases": "2 jobs, identical resolution (ny=64, nx=96, ntheta=48*npol, y0=21, dt=0.1, nwrite=50) and t_max=1200 in both; only npol/ntheta and boundary=continuous drifts differ; window and blocks identical to E20261210-02/12-01.",
+    "error_bar": "SEM of 10 fixed-edge 40-t block means in [800,1200]; expected ~1-2% based on E20261210-02 (1.39%) and E20261212-01 (1.07%); thresholds use max(2*sigma, 5%) > 2x the error bar."
+   },
+   "runs": [
+    {
+     "name": "w7x_cd_npol2_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary = 'continuous drifts'; npol = 2; ntheta = 96; vmec_file = '/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (ABSOLUTE path, the F052 fix); ny=64, nx=96, y0=21, dt=0.1, nwrite=50, t_max=1200. Identical job.in to the failed E20261214-02 job except the vmec_file path.",
+     "est_gpu_min": 25
+    },
+    {
+     "name": "w7x_cd_npol3_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "same as above but npol = 3, ntheta = 144.",
+     "est_gpu_min": 45
+    }
+   ],
+   "est_gpu_min_total": 70,
+   "code_change": "",
+   "addresses_feedback": [
+    "F052",
+    "F053",
+    "F002"
+   ]
+  },
+  {
+   "title": "W7-X continuous drifts npol=2 t_max=1200 only: does cd differ from exact periodic at matched length? (minimal fix of E20261214-02)",
+   "hypothesis": "At matched tube length npol=2, the BC choice changes Q beyond its statistical error: |Q_cd2 - Q_ep2|/Q_ep2 > 5%, where Q_ep2 = 6.532 (SEM 1.71%, robust to t_max=2000 per E20261213-01) and Q_cd1 = 7.6545 (SEM 1.39%) suggests cd sits ~5-17% above ep. Secondary hypothesis: cd is length-converged by npol=2, i.e. |Q_cd2 - Q_cd1|/Q_cd1 <= 5%.",
+   "motivation": "E20261214-02's two jobs died at t=0 on the relative vmec_file path (F052/F053); only a 60 s smoke ran (measured ~0.066-0.09 s/step at npol=2/ntheta=96). A single-job retry answers the cheapest open question (BC difference at matched length, goal question 2) and directly tests whether the cd npol1 value 7.655 is already length-converged, while spending only ~1/3 of the experiment cap so a follow-up npol3 run fits later.",
+   "preregistered": {
+    "metric": "Q_i = Q_GB time average on t in [800,1200] of the run.log Q_i series, 10 fixed-edge 40-t blocks; window sensitivity on [400,800]; drift gate |block-mean slope| <= 5%/100 t required for grading.",
+    "success_rule": "BC MATTERS at npol=2 if |Q_cd2 - 6.532|/6.532 > max(2*sqrt(sem^2+1.71%^2), 5%). BC EQUIVALENT at npol=2 if |Q_cd2 - 6.532|/6.532 <= 5%. Separately recorded (no verdict): whether |Q_cd2 - 7.6545|/7.6545 <= 5% (cd length-converged at npol2).",
+    "fail_rule": "Job incomplete (exit_code != 0, t_end < 1200, or drift gate failed) -> inconclusive; no fallback run in this experiment.",
+    "cases": "1 job; geometry, resolution (ny=64, nx=96, ntheta=96, y0=21), dt=0.1, nwrite=50, t_max=1200 and analysis window identical to the E20261210-03 npol2 exact-periodic run it is compared with.",
+    "error_bar": "SEM of 10 fixed-edge 40-t block means, expected ~1-2% (comparable npol2 runs: 1.71%, 0.80%); the 5% threshold is >2x the error bar."
+   },
+   "runs": [
+    {
+     "name": "w7x_cd_npol2_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary = 'continuous drifts'; npol = 2; ntheta = 96; vmec_file = '/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (ABSOLUTE path, the F052 fix); ny=64, nx=96, y0=21, dt=0.1, nwrite=50, t_max=1200. Estimate: measured 0.066-0.09 s/step x 12000 steps = 13-18 min, x1.3 -> 23 min (F002 rule); 19.2 min was the measured cost of the identical-resolution ep npol2 job.",
+     "est_gpu_min": 23
+    }
+   ],
+   "est_gpu_min_total": 23,
+   "code_change": "",
+   "addresses_feedback": [
+    "F052",
+    "F053",
+    "F002"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Not answered in the literature. The closest prior work — Martin et al 2018 (parallel BC for turbulence in low magnetic shear devices, PPCF) and Ball & Brunner 2021 (non-twisting flux tube, PPCF) — compares BC/domain choices analytically and linearly, and the GX paper (Mandell et al 2024) documents the VMEC boundary options (exact periodic, continuous drifts) but contains no nonlinear W7-X comparison of continuous-drifts tube-length convergence against exact periodic at matched npol. The specific graded question (cd converged at npol=2 vs needing npol=3, plus a cd-vs-ep gap check at matched length) is new for this configuration.",
+  "feasibility": "Feasible and within budget. Both jobs use the existing benchmark input with only boundary/npol/ntheta/t_max/vmec_file changes; 'continuous drifts' is a valid GX VMEC boundary option and was already run successfully at npol=1 (E20261210-02, Q=7.6545). The only code-level issue — relative vmec_file path killing both E20261214-02 jobs at t=0 (exit 2) — is fixed by one input line with an absolute path, no source edit. Budget arithmetic per F002: npol2 = measured smoke s/step (0.066-0.09 s/step at ntheta=96, E20261214-02) x 12000 steps x 1.3 = 19-23 min (planned 25, conservative); npol3 measured s/t for the same-resolution series (1.5 s/t per F049 note) gives ~39-45 min (planned 45). Each job <= 90 min, total 70 <= 120 cap. Grading: window [800,1200], 10x40-t fixed blocks, drift gate, and the npol2-vs-Q_cd1 fallback (\"npol3 missing -> inconclusive\") are all computable from run.log/out.nc without judgment; compared runs share t_max=1200, resolution and window, satisfying F002's equal-t_max/equal-resolution check. Confounder check: ntheta=48*npol keeps grid points per unit tube length constant as npol varies, so only tube length (and BC) changes; x0/jtwist not applicable to VMEC BCs here. Addresses F052/F053/F002. One caution: today's remaining money budget is 1.10 USD, so the npol3 job may not run today; the pre-registered partial-grading fallback handles that without wasting the npol2 result.",
+  "closest_prior_work": [
+   {
+    "title": "The parallel boundary condition for turbulence simulations in low magnetic shear devices",
+    "url": "https://doi.org/10.1088/1361-6587/aad38a",
+    "relation": "establishes that flux-tube parallel BCs (twist-and-shift vs alternatives) affect turbulence in low-shear devices; motivates but does not answer the GX-specific continuous-drifts vs exact-periodic npol-convergence question"
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "documents GX's VMEC boundary options (exact periodic, continuous drifts, linked) used here; no nonlinear W7-X BC-convergence comparison"
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "studies domain-geometry/BC alternatives and their convergence cost in local gyrokinetics; different domain construction, not the GX VMEC BC comparison proposed"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 dominates Plan 2: it contains Plan 2's npol=2 job verbatim (identical job.in, window, and frozen comparators) and adds the npol=3 job that turns Plan 2's secondary, no-verdict length-convergence check into a graded two-point convergence test (goal question 3), while Plan 2's graded claim (BC difference at npol=2) remains fully gradeable in Plan 1 via the same |Q_cd2-6.532|/6.532 threshold — Plan 1 even records it as the secondary check. Total 70 GPU-min is within the 120-min experiment cap, and the pre-registered fallback (grade npol2 alone if npol3 does not run) makes Plan 1 robust to today's small money budget (1.10 USD), whereas Plan 2 would need a follow-up experiment to get the same information. Both plans fix the F052 relative-vmec_file bug identically; neither has a code change.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "W7-X continuous drifts npol=2 and npol=3 t_max=1200 retry with absolute vmec_file (fixes E20261214-02)",
+  "hypothesis": "Continuous drifts (gbdrift0=0 cut + generalized twist-and-shift; the physically closest VMEC analog of the linked BC) is already converged in tube length at npol=2: |Q_cd2 - Q_cd1|/Q_cd1 <= max(2*sigma_pooled, 5%), with frozen comparators Q_cd1 = 7.6545 (SEM 1.39%, E20261210-02) and Q_ep2 = 6.532 (SEM 1.71%, E20261210-03/13-01). If instead Q moves more than 5% between npol1 and npol3, cd needs longer tubes like exact periodic does (ep ladder 7.35/6.53/7.29/6.00/5.82 is non-monotonic and not converged by npol=5).",
+  "motivation": "Both pre-registered physics jobs of E20261214-02 died at t=0 (exit 2, 2-3 s GPU) because vmec_file = 'wout_w7x.nc' is a relative path and the job cwd contains only job.in (F052/F053). F053 asks that such jobs be re-runnable once the accounting is fixed; the fix itself is one input line. This is the last missing branch of the W7-X BC map (cd only has npol=1), and it answers goal question 3 for the BC closest to linked.",
+  "preregistered": {
+   "metric": "Q_i = Q_GB time average on the window t in [800,1200] of the run.log Q_i series, 10 blocks of exactly 40 t (fixed edges, per auditor note 057 convention); window sensitivity also reported on [400,800]. Drift gate: |slope of block means| <= 5%/100 t for the run to be gradable. sigma_rel = SEM of the 10 blocks.",
+   "success_rule": "CONVERGED at npol=2 if |Q_cd2 - 7.6545|/7.6545 <= max(2*sqrt(sem_cd2^2+1.39%^2), 5%) AND the npol3 job (if completed) satisfies |Q_cd3 - Q_cd2|/Q_cd2 <= max(2*sigma_pooled, 5%). Otherwise NOT CONVERGED by npol<=3. If only npol2 completes, grade npol2 vs Q_cd1 alone; npol3 missing -> the npol3 part is inconclusive.",
+   "fail_rule": "Neither a success nor a fail declaration is possible if a job is incomplete (exit_code != 0, t_end < 1200, or drift gate failed): that part is inconclusive. A secondary check (no verdict): compare Q_cd2 with Q_ep2 = 6.532; a cd-ep gap > 5% at matched npol2 means the BC choice matters at that length.",
+   "cases": "2 jobs, identical resolution (ny=64, nx=96, ntheta=48*npol, y0=21, dt=0.1, nwrite=50) and t_max=1200 in both; only npol/ntheta and boundary=continuous drifts differ; window and blocks identical to E20261210-02/12-01.",
+   "error_bar": "SEM of 10 fixed-edge 40-t block means in [800,1200]; expected ~1-2% based on E20261210-02 (1.39%) and E20261212-01 (1.07%); thresholds use max(2*sigma, 5%) > 2x the error bar."
+  },
+  "runs": [
+   {
+    "name": "w7x_cd_npol2_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary = 'continuous drifts'; npol = 2; ntheta = 96; vmec_file = '/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (ABSOLUTE path, the F052 fix); ny=64, nx=96, y0=21, dt=0.1, nwrite=50, t_max=1200. Identical job.in to the failed E20261214-02 job except the vmec_file path.",
+    "est_gpu_min": 25
+   },
+   {
+    "name": "w7x_cd_npol3_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "same as above but npol = 3, ntheta = 144.",
+    "est_gpu_min": 45
+   }
+  ],
+  "est_gpu_min_total": 70,
+  "code_change": "",
+  "addresses_feedback": [
+   "F052",
+   "F053",
+   "F002"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = Q_GB time average on the window t in [800,1200] of the run.log Q_i series, 10 blocks of exactly 40 t (fixed edges, per auditor note 057 convention); window sensitivity also reported on [400,800]. Drift gate: |slope of block means| <= 5%/100 t for the run to be gradable. sigma_rel = SEM of the 10 blocks.",
+  "success_rule": "CONVERGED at npol=2 if |Q_cd2 - 7.6545|/7.6545 <= max(2*sqrt(sem_cd2^2+1.39%^2), 5%) AND the npol3 job (if completed) satisfies |Q_cd3 - Q_cd2|/Q_cd2 <= max(2*sigma_pooled, 5%). Otherwise NOT CONVERGED by npol<=3. If only npol2 completes, grade npol2 vs Q_cd1 alone; npol3 missing -> the npol3 part is inconclusive.",
+  "fail_rule": "Neither a success nor a fail declaration is possible if a job is incomplete (exit_code != 0, t_end < 1200, or drift gate failed): that part is inconclusive. A secondary check (no verdict): compare Q_cd2 with Q_ep2 = 6.532; a cd-ep gap > 5% at matched npol2 means the BC choice matters at that length.",
+  "cases": "2 jobs, identical resolution (ny=64, nx=96, ntheta=48*npol, y0=21, dt=0.1, nwrite=50) and t_max=1200 in both; only npol/ntheta and boundary=continuous drifts differ; window and blocks identical to E20261210-02/12-01.",
+  "error_bar": "SEM of 10 fixed-edge 40-t block means in [800,1200]; expected ~1-2% based on E20261210-02 (1.39%) and E20261212-01 (1.07%); thresholds use max(2*sigma, 5%) > 2x the error bar."
+ },
+ "jobs": [
+  {
+   "job": "w7x_cd_npol2_t1200",
+   "est_min": 25.0,
+   "dir": "/workspace/agent_runs/E20261214-03/w7x_cd_npol2_t1200",
+   "submitted": "2026-12-13T23:08:16+00:00",
+   "by_run": "E20261214-03-simulator-01fa63",
+   "reserved_usd": 0.1824,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 1120
+  },
+  {
+   "job": "w7x_cd_npol3_t1200",
+   "est_min": 45.0,
+   "dir": "/workspace/agent_runs/E20261214-03/w7x_cd_npol3_t1200",
+   "submitted": "2026-12-13T23:08:38+00:00",
+   "by_run": "E20261214-03-simulator-01fa63",
+   "reserved_usd": 0.3283,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 2190
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261214-03",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 3310,
+  "jobs": [
+   {
+    "job": "w7x_cd_npol2_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1120,
+    "n_times": 358,
+    "t_end": 1200.0033605265248,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.466073989868164,
+     "Q_sigma_block": 0.049071730596182146,
+     "Q_3rd_quarter": 6.451904773712158,
+     "Q_4th_quarter": 6.480084419250488,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_cd_npol3_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 2190,
+    "n_times": 470,
+    "t_end": 1200.0310741880114,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.917527198791504,
+     "Q_sigma_block": 0.036980195742758404,
+     "Q_3rd_quarter": 6.875025749206543,
+     "Q_4th_quarter": 6.959667682647705,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261214-03 (W7-X continuous drifts npol=2 and npol=3, t_max=1200, frozen rule from the approved plan): both jobs completed (exit 0, t_end=1200.0, verifier checks pass, drift gate passes with block-mean slopes <=0.09%/100t). Metrics from the run.log Q_i series, pre-registered window t in [800,1200], 10 fixed-edge 40-t blocks: Q_cd2 = 6.457 (SEM 1.14%), Q_cd3 = 6.907 (SEM 1.31%). Window sensitivity [400,800]: 6.661 and 7.003 (npol2/3). VERDICT INPUT (fail rule fires): NOT CONVERGED by npol<=3. (a) Q_cd2 differs from the frozen comparator Q_cd1 = 7.6545 (E20261210-02) by 15.64% > 5% threshold; (b) |Q_cd3 - Q_cd2|/Q_cd2 = 6.97% > 5% threshold (2*sigma_pooled = 3.6%). Continuous drifts behaves like exact periodic: it needs longer tubes than npol=3, and its npol2->npol3 step moves Q by ~7%, i.e. outside the statistical error. Secondary (no verdict, pre-registered): cd-ep gap at matched npol2 = |6.457-6.532|/6.532 = 1.15% <= 5%, so continuous drifts and exact periodic agree at npol=2; at npol=3 the gap is 5.74%, marginally above 5%. Cost: 1120 s (18.7 GPU-min) for npol2, 2190 s (36.5 GPU-min) for npol3 (verifier), i.e. ~1.56 s/t (npol2) and ~1.83 s/t (npol3).",
+  "numbers": {
+   "w7x_cd_npol2_t1200": {
+    "Q_i_window_800_1200": 6.4571,
+    "SEM_percent": 1.14,
+    "SEM_method": "std(ddof=1) of 10 fixed-edge 40-t block means of the run.log Q_i series on [800,1200], divided by sqrt(10), relative to the block-mean average",
+    "block_means_40t": [
+     6.253,
+     6.345,
+     6.673,
+     6.352,
+     6.464,
+     7.017,
+     6.436,
+     6.38,
+     6.431,
+     6.218
+    ],
+    "drift_slope_percent_per_100t": -0.006,
+    "window_sensitivity_Q_400_800": 6.6613,
+    "t_end": 1200.0034,
+    "n_log_writes": 358,
+    "exit_code": 0,
+    "gpu_s": 1120
+   },
+   "w7x_cd_npol3_t1200": {
+    "Q_i_window_800_1200": 6.9069,
+    "SEM_percent": 1.31,
+    "SEM_method": "same as npol2 job",
+    "block_means_40t": [
+     6.618,
+     6.771,
+     6.825,
+     7.053,
+     6.966,
+     7.135,
+     7.003,
+     6.615,
+     6.58,
+     7.503
+    ],
+    "drift_slope_percent_per_100t": 0.085,
+    "window_sensitivity_Q_400_800": 7.0025,
+    "t_end": 1200.0311,
+    "n_log_writes": 470,
+    "exit_code": 0,
+    "gpu_s": 2190
+   },
+   "comparisons": {
+    "cd2_vs_frozen_cd1_7.6545": {
+     "diff_percent": 15.64,
+     "threshold_percent": 5.0,
+     "threshold_rule": "max(2*sqrt(sem_cd2^2+1.39%^2), 5%) = max(2*1.80%, 5%) = 5%"
+    },
+    "cd3_vs_cd2": {
+     "diff_percent": 6.97,
+     "pooled_sigma_rel_percent": 1.81,
+     "threshold_percent": 5.0,
+     "threshold_rule": "max(2*sigma_pooled, 5%) = 5%"
+    },
+    "cd2_vs_frozen_ep2_6.532_gap_percent": 1.15,
+    "cd3_vs_frozen_ep2_6.532_gap_percent": 5.74
+   },
+   "verdict_input": {
+    "drift_gate": "pass for both jobs (|slope| <= 5%/100t)",
+    "success_rule": "fails: cd2 differs from frozen cd1 by 15.64% > 5%, and cd3 differs from cd2 by 6.97% > 5%",
+    "fail_rule": "fires: NOT CONVERGED by npol<=3",
+    "note": "Both jobs complete (exit 0, t_end = 1200), so the fail rule is gradeable, not inconclusive."
+   },
+   "how_computed": "python3 on /workspace/agent_runs/E20261214-03: parsed 'Time = ... Q_i = ...' lines from each job's run.log (358 and 470 writes), 10 fixed-edge 40-t blocks on [800,1200]; script logic embedded in the numbers above; window sensitivity on [400,800] as pre-registered."
+  }
+ },
+ "verdict": {
+  "status": "refuted",
+  "summary": "The pre-registered fail rule fired: continuous drifts is NOT converged in tube length by npol<=3. Both jobs (w7x_cd_npol2_t1200, w7x_cd_npol3_t1200) completed (exit 0, t_end=1200.0, verifier ok, drift gate |slope|<=0.09%/100t). Spot-check of the [800,1200] 10x40-t block statistic from run.log reproduces the analyst exactly: Q_cd2 = 6.4571 (SEM 1.14%), Q_cd3 = 6.9069 (SEM 1.31%); [400,800] sensitivity 6.661/7.003 matches. (a) |Q_cd2 - frozen Q_cd1 7.6545|/7.6545 = 15.64% > 5% threshold; (b) |Q_cd3 - Q_cd2|/Q_cd2 = 6.97% > max(2*sigma_pooled=3.6%, 5%). Both margins far exceed the error bars, so this is a genuine fail-rule result (refuted), not a F003 inconclusive. Secondary (no verdict): cd vs exact-periodic gap at npol2 = 1.15% (agree), at npol3 = 5.74% (marginally different). Costs: 18.7 and 36.5 GPU-min (~1.56/1.83 s/t). The F052 vmec_file fix worked as planned; no code change was involved.",
+  "checks": [
+   {
+    "check": "jobs the rule need passed the verifier",
+    "passed": true,
+    "evidence": "n_ok=2/2, exit_code=0, t_end=1200.00/1200.03, out_nc present, finite, log_errors empty"
+   },
+   {
+    "check": "analyst numbers consistent with verifier output and reproduced from run.log",
+    "passed": true,
+    "evidence": "gx_restore + recomputation: Q_cd2=6.4571 SEM 1.14%, Q_cd3=6.9069 SEM 1.31%, block means and [400,800] window values identical to analyst result"
+   },
+   {
+    "check": "metric computed as pre-registered",
+    "passed": true,
+    "evidence": "job.in confirms continuous drifts, npol=2/3, ntheta=96/144, ny=64, nx=96, y0=21, dt=0.1, nwrite=50, t_max=1200, absolute vmec_file; 10 fixed-edge 40-t blocks on [800,1200] as frozen; no changed thresholds or dropped cases; drift gate passes"
+   },
+   {
+    "check": "error bar adequate for threshold",
+    "passed": true,
+    "evidence": "SEMs 1.14%/1.31%; observed margins 15.64% and 6.97% are ~14x and ~3x the 5% threshold, far outside 2x SEM"
+   },
+   {
+    "check": "no GX patch needed/used",
+    "passed": true,
+    "evidence": "code_change empty in plan; no gx_patch in record; input-line fix only (F052)"
+   }
+  ],
+  "lessons": [
+   "Continuous drifts (W7-X) behaves like exact periodic: Q moves ~7% from npol2 to npol3 and is 15.6% below npol1; plan a npol=4/5 cd ladder (est ~2 s/t x 1200 x 48*npol per job) instead of any npol<=3 run.",
+   "cd and exact periodic agree within 1.15% at npol=2 (6.457 vs 6.532) — for cheap matched-length BC comparisons npol=2 is the reference point, but not for converged Q.",
+   "Absolute vmec_file path (F052 fix) works; E20261214-02-style retries cost only ~19+37 GPU-min for t_max=1200 at 48*npol resolution.",
+   "t_max=1200 windows differ by ~3% ([400,800] vs [800,1200]) — comparable to 2x SEM; keep t_max=1200 and the frozen [800,1200] window for comparability with E20261210/12/13 comparators."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261214-03-planner-7e251b",
+   "role": "planner",
+   "duration_s": 42.0,
+   "usd_total": 0.04981,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-03-reviewer-c8659a",
+   "role": "reviewer",
+   "duration_s": 120.8,
+   "usd_total": 0.0952,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-03-simulator-01fa63",
+   "role": "simulator",
+   "duration_s": 167.1,
+   "usd_total": 0.15662,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-03-analyst-64d2e8",
+   "role": "analyst",
+   "duration_s": 191.4,
+   "usd_total": 0.21897,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261214-03-auditor-776e70",
+   "role": "auditor",
+   "duration_s": 96.0,
+   "usd_total": 0.09261,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-13T23:03:50+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-13T23:06:33+00:00",
+   "msg": "approved: W7-X continuous drifts npol=2 and npol=3 t_max=1200 retry with absolute vmec_file (fixes E20261214-02)"
+  },
+  {
+   "t": "2026-12-14T00:12:06+00:00",
+   "msg": "verdict: refuted"
+  }
+ ],
+ "harvested": "2026-12-14T00:10:30+00:00",
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.21888888888888886,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1797196549",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ },
+ "cost_usd_day_so_far": {
+  "reranker": 1.3658,
+  "llm": 0.2579,
+  "gpu_live": 0.6995
+ },
+ "outcome": "RESULT (hypothesis refuted, meaningful negative)"
+}
