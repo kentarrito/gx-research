@@ -21,9 +21,10 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures")
 REG = os.path.join(REPO, "results", "agent_loop")
 os.makedirs(OUT, exist_ok=True)
+CUTOFF = "12-12"   # data cut-off of this talk (MM-DD, JST); later agent days are left out
 
-INK, SOFT, GRID, BG = "#14213D", "#5B6577", "#E3E1D9", "#FBFAF6"
-BLUE, ORANGE, TEAL, GREY = "#2E6DB4", "#D9731A", "#3A9E8F", "#A3A9B5"
+INK, SOFT, GRID, BG = "#222222", "#666666", "#E6E6E6", "#FFFFFF"   # KyotoAI slide format (white)
+BLUE, ORANGE, TEAL, GREY = "#4181B8", "#FF741F", "#9CC3E6", "#9A9B9A"
 plt.rcParams.update({
     "font.family": ["IPAexGothic", "DejaVu Sans"], "font.size": 15, "axes.edgecolor": SOFT, "axes.labelcolor": INK,
     "xtick.color": SOFT, "ytick.color": SOFT, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8,
@@ -87,7 +88,7 @@ def fig_ops():
     for f in sorted(glob.glob(os.path.join(REG, "2026-12-*", "day_summary.json"))):
         s = json.load(open(f))
         cost[s["date_jst"][5:]] = s.get("by_kind", {})
-    days = sorted(set(per_day) | set(cost))
+    days = sorted(d for d in set(per_day) | set(cost) if d <= CUTOFF)
     fig, ax = plt.subplots(1, 2, figsize=(16, 5.2), gridspec_kw={"wspace": 0.22})
     x = np.arange(len(days))
     bottom = np.zeros(len(days))
@@ -162,7 +163,7 @@ def fig_bc_nonlinear():
     ax[1].set_xticks(xb, labs, fontsize=13)
     ax[1].set(ylabel=r"$\langle Q_i\rangle / Q_{GB}$", ylim=(0, 9.2), title="(b) W7-X npol=1：BC 別")
     ax[2].errorbar([1, 2, 3], [7.353, 6.532, 7.290], yerr=[0.146, 0.223, 0.156], fmt="o-", color=ORANGE, capsize=4)
-    ax[2].set(xticks=[1, 2, 3], xlabel="npol", ylim=(6.0, 7.8), title="(c) W7-X exact periodic：長さ")
+    ax[2].set(xticks=[1, 2, 3], xlabel="npol", ylim=(6.0, 7.8), title="(c) W7-X exact periodic：npol 依存")
     save(fig, "bc_nonlinear.png")
 
 

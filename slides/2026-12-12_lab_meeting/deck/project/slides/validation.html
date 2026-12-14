@@ -1,9 +1,8 @@
-<section id="validation" lang="ja" data-transition="fade">
-<div class="head in">
-<p class="eyebrow">結果 0 · 土台の検証</p>
-<h2 class="title">まず GX のビルドが公開ベンチマークを再現することを確認</h2>
-</div>
-<img class="fig in2" src="/_blob/7c4066bea7acfcfa7c50a574f6d00d4b" alt="Cyclone 基準ケース：線形成長率 γ(ky)、駆動勾配スキャン、非線形熱流束スペクトル" style="width:1500px;height:534px;">
-<p class="find in3"><b>線形：</b>γ_max = 0.1431（ky ρ_i = 0.40）、参照値との差 3×10⁻⁴ 以内。<b>非線形：</b>Q_i = 7.62。ただし同じケースを長く回すと時間窓で 10〜15 % ばらつく → これが「ノイズの大きさ」の基準になった。</p>
+<section id="validation" class="std" lang="ja" data-transition="fade">
+<p class="tag">実験結果</p>
+<h2 class="title in">まず、GX が公開ベンチマークを再現することを確認</h2>
+<div class="card fig in2"><img src="/_blob/4164c4a4c970f0a44fd88a1eb8c2efea" alt="Cyclone 基準ケース：線形成長率 γ(ky)、駆動勾配スキャン、非線形熱流束スペクトル" style="width:1489px;height:530px;"></div>
+<p class="take in3">→ γ_max = 0.1431（参照値と 3×10⁻⁴ 以内）。ただし非線形 Q は<span class="red">時間窓で 10〜15 % 揺れる</span></p>
+<p class="src">Cyclone 基準ケース、ky ρ_i = 0.40 で γ_max。非線形 Q_i = 7.62（t 200〜400）、長時間では 7.45 / 6.35 / 6.65。この揺れがノイズの基準になった</p>
 <aside>最初にやらせたのは、GX のビルドが正しいかの確認です。線形の Cyclone 基準ケースは参照値と小数点以下4桁で一致し、別の GPU ホストでもビット単位で再現しました。非線形も熱流束 7.62 で妥当です。ただし、長時間回すと時間窓によって 10〜15% ずれることが後で分かり、これより小さい差はノイズと扱うことにしました。</aside>
 </section>
