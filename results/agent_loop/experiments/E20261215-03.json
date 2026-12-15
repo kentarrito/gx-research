@@ -1,0 +1,263 @@
+{
+ "id": "E20261215-03",
+ "date_jst": "2026-12-15",
+ "loop": 3,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "ran",
+ "created": "2026-12-14T22:25:08+00:00",
+ "plans": [
+  {
+   "title": "W7-X linked BC npol=4 t_max=1200 (ntheta=192): is the default BC's Q converged in tube length by npol=4? (goal Q3; implements approved E20261215-02 Plan 2 per F056)",
+   "hypothesis": "At matched resolution the default linked (twist-and-shift) BC converges in tube length by npol=4: |Q_link4 - Q_link2|/Q_link2 <= 5%, with frozen comparators Q_link2 = 6.434 (SEM 1.18%, E20261215-01), Q_cd2 = 6.457, Q_ep2 = 6.532. If instead Q_link4 moves by more than 5% from Q_link2 (e.g. toward the longer-tube EP ladder trend 6.00/5.82), linked is not converged at npol<=4 and a npol=6 linked run is needed.",
+   "motivation": "The BC map at npol=2 shows linked, continuous drifts and exact periodic agreeing within 1.5% (E20261215-01), but the VMEC BCs keep drifting with tube length (EP ladder 7.35/6.53/7.29/6.00/5.82 for npol 1-5; cd 7.65/6.46/6.91). Linked is the GX default and the cheapest BC; its length ladder has only the npol=1 (E20261212-02) and npol=2 points. This is exactly the approved E20261215-02 Plan 2 job (F056: keep ntheta=48*npol=192, walltime est ~34 min); the registry shows no plan was recorded, so it is resubmitted unchanged in substance.",
+   "preregistered": {
+    "metric": "Q_i = time mean of Diagnostics/HeatFlux_st summed over ky on the fixed window t in [800,1200], 10 fixed-edge 40-t blocks; SEM = std(block means, ddof=1)/sqrt(10). Saturation/drift gate: |linear drift slope| <= 0.5%/100t over the window (prior W7-X runs: 0.003-0.58%/100t).",
+    "success_rule": "Drift gate passes AND |Q_link4 - 6.434|/6.434 <= 5% -> linked Q converged in tube length at npol<=4; additionally report |Q_link4 - Q_ep4(6.001)|/6.001 and vs Q_cd3(6.907) descriptively.",
+    "fail_rule": "Drift gate fails, or |Q_link4 - 6.434|/6.434 > 5% -> linked not converged at npol<=4; next step is linked npol=6 (ntheta=288). If job dies before t=800 or has no .out.nc, experiment inconclusive (no verdict).",
+    "cases": "1 job: w7x_linked_npol4_t1200 = W7-X adiabatic electrons, boundary=\"linked\", npol=4, ntheta=192 (48*npol, dz held fixed per gotcha 13), ny=64, nx=96, y0=21, t_max=1200, dt=0.1, nwrite=50, nhermite=8, nlaguerre=4, hyper/hypercollisions as in base input, fields=false, moments=false, vmec_file=/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc (absolute, F052), and jtwist/x0 set explicitly and identically to the E20261215-01 linked npol2 job.in (no new keys beyond what that job.in already sets, per F056).",
+    "error_bar": "SEM of 10 fixed-edge 40-t block means (prior W7-X npol2-5 runs: 0.6-1.7%); threshold 5% is ~3-8x the SEM and above the honest 5-10% time-average error bound."
+   },
+   "runs": [
+    {
+     "name": "w7x_linked_npol4_t1200",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary=\"linked\", npol=4, ntheta=192, ny=64, nx=96, y0=21, t_max=1200, dt=0.1, nwrite=50, fields=false, moments=false, absolute vmec_file; jtwist/x0 identical to E20261215-01 linked npol2 job.in",
+     "est_gpu_min": 34
+    }
+   ],
+   "est_gpu_min_total": 34,
+   "cost_note": "F002 arithmetic: measured 0.13 s/step at ny=64/nx=96 (E20261215-01 npol2 measured 0.061 s/step at ntheta=96; npol4 doubles ntheta -> ~0.13 s/step; consistent with EP npol4 1.98 s/t) x 12000 steps x 1.3 = ~34 GPU-min <= 90-min job cap, total 34 <= 120. Reviewer-approved arithmetic (F056).",
+   "addresses_feedback": [
+    "F056",
+    "F002",
+    "F052"
+   ]
+  },
+  {
+   "title": "W7-X exact periodic npol=6 t_max=1200 (ntheta=288): does the EP ladder turn up toward convergence after npol=5's minimum? (goal Q3/Q4)",
+   "hypothesis": "The exact-periodic Q_i ladder 7.353/6.532/7.290/6.001/5.822 (npol 1-5) is still descending at npol=5; if tube-length convergence is being approached, Q_npol6 changes by less than 5% from Q_npol5 = 5.822 (SEM 0.73%, E20261214-01). If instead Q_npol6 <= 5.53 (5% below npol5) or rebounds above 6.11, the EP ladder is not converged by npol=6 and exact periodic is an expensive, non-converging BC at this low shear.",
+   "motivation": "Exact periodic is the only BC whose nonlinear length ladder reaches npol=5 (linked and cd stop at npol<=3), and it is the cheapest way to establish how long a tube the VMEC BCs need before the BC comparison of goal Q2 can be graded at converged length. F049's downward-trend branch fired at npol=5; the ladder's next step is npol=6 (a prior rejected plan proposed exactly this job at 78 GPU-min). Literature context: Martin et al 2018 PPCF and Ball et al 2020 JPP show low-shear/twist-and-shift self-interaction makes Q sensitive to tube length, so a long-ladder convergence test is the known-correct method; no published W7-X adiabatic-electron Q at our resolution exists to compare against, hence the internal frozen-comparator rule.",
+   "preregistered": {
+    "metric": "Q_i = time mean of Diagnostics/HeatFlux_st summed over ky on fixed window t in [800,1200], 10 fixed-edge 40-t blocks; SEM = std(block means, ddof=1)/sqrt(10). Drift gate: |slope| <= 0.5%/100t over the window. Also report the [400,800] sensitivity window (prior runs: shifts Q by ~1.3-3.6%).",
+    "success_rule": "Drift gate passes AND |Q_npol6 - 5.822|/5.822 <= 5% -> EP Q changing by less than 5% at npol 5->6 (approaching convergence; npol=5 is then the reference cheap length for EP).",
+    "fail_rule": "Drift gate fails, or Q_npol6 <= 5.53 or >= 6.11 -> EP not converged by npol<=6; conclusion: exact periodic needs npol>6 and is unsuitable as the cheap accurate BC; pivot the length-convergence effort to linked (Plan A job). If the job dies before t=800 or writes no .out.nc, inconclusive (no verdict).",
+    "cases": "1 job: w7x_ep_npol6_t1200 = W7-X adiabatic electrons, boundary=\"exact periodic\", npol=6, ntheta=288 (48*npol), ny=64, nx=96, y0=21, t_max=1200, dt=0.1, nwrite=50, fields=false, moments=false, vmec_file=/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc (absolute, F052); all other keys identical to the E20261214-01 npol5 job.in (only npol and ntheta differ).",
+    "error_bar": "SEM of 10 fixed-edge 40-t block means (prior EP npol2-5 SEMs 0.6-1.7%); threshold 5% is ~3-8x the SEM and above the honest 5-10% time-average error."
+   },
+   "runs": [
+    {
+     "name": "w7x_ep_npol6_t1200",
+     "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary=\"exact periodic\", npol=6, ntheta=288, ny=64, nx=96, y0=21, t_max=1200, dt=0.1, nwrite=50, fields=false, moments=false, absolute vmec_file; otherwise identical to E20261214-01 w7x_ep_npol5_t1200 job.in",
+     "est_gpu_min": 78
+    }
+   ],
+   "est_gpu_min_total": 78,
+   "cost_note": "F002 arithmetic: measured s/t scaling with ntheta=48*npol is 1.76 (npol3), 1.98 (npol4), 2.5 (npol5) s/t, flattening; npol6 extrapolated ~3.0 s/t x 1200 x 1.3 = ~78 GPU-min <= 90-min job cap, total 78 <= 120. Slight extrapolation risk acknowledged; if the true rate is 3.3 s/t the job is 86 min, still under the cap.",
+   "addresses_feedback": [
+    "F049",
+    "F002",
+    "F052"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "No published work answers this question: no W7-X adiabatic-electron nonlinear Q_i vs tube-length/BC ladder exists in the literature found. Closest are Ball & Brunner 2021 PPCF (non-twisting flux tube; shows tube length/domain geometry affects gyrokinetic turbulence and studies convergence) and the GX paper (Mandell et al 2024 JPP, the code itself); Bañón Navarro et al 2020 PPCF is W7-X ITG transport but global GENE-3D, not a flux-tube BC/length comparison. The specific test (linked BC nonlinear Q converged at npol=4 at shat=-0.105 with frozen npol2 comparator) is an open internal question consistent with the linear finding that linked needed npol~10 — worth testing, genuinely unanswered.",
+  "feasibility": "Feasible and within budget. All inputs/options exist and were already run successfully (linked npol2 E20261215-01, exact periodic npol1-5 E20261213-xx/E20261214-01 used the same w7x base input, boundary=\\\"linked\\\"/\\\"exact periodic\\\", absolute vmec_file per F052). Budget arithmetic per F002: measured npol2 s/step 0.061 (ntheta=96) scaled by ntheta 192 -> 0.13 s/step x 12000 steps x 1.3 = ~34 GPU-min, under the 90-min job cap; F056 already recomputed and approved this number. Confounder check: ntheta=48*npol holds dz fixed while only npol (and grid cost) changes, matching gotcha 13 and F056's explicit instruction; resolution and t_max are matched to the frozen comparators. The pre-registered rule (drift gate |slope|<=0.5%/100t AND |Q_link4-6.434|/6.434<=5% vs frozen Q_link2=6.434, SEM 1.18%) is gradable from job.out.nc HeatFlux_st vs Grids/time with fixed blocks, no judgment calls. Plan 2 is also well-formed (implements F049's fired downward-trend branch; npol6 at ~78 GPU-min extrapolated from measured 2.5 s/t at npol5, acknowledged extrapolation risk) but is second priority: it costs ~2.3x Plan 1, today's budget is 0.88 USD, and Plan 1's linked npol4 point is a prerequisite for deciding whether any linked npol6 run (Plan 2's own pivot target) is needed. Run Plan 1 first; if steps/budget remain, Plan 2 is the natural next experiment.",
+  "closest_prior_work": [
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Shows at strong shear/long domains that flux-tube geometry and domain length affect gyrokinetic turbulence; closest published treatment of tube-length convergence, but does not compare GX parallel BCs or nonlinear Q at W7-X low shear."
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "The code being used; documents its BC options but no published nonlinear W7-X adiabatic-electron Q vs tube length/BC ladder."
+   },
+   {
+    "title": "Global gyrokinetic simulations of ITG turbulence in the magnetic configuration space of the Wendelstein 7-X stellarator",
+    "url": "https://doi.org/10.1088/1361-6587/aba858",
+    "relation": "W7-X ITG heat-flux simulations (global GENE-3D, different code/geometry treatment); no flux-tube-length or BC comparison."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 implements the already-approved E20261215-02 Plan 2 job (F056), is 34 vs 78 GPU-min, uses only measured s/step (no extrapolation), and produces the linked npol4 comparator that both the BC map (goal Q2) and Plan 2's own fail-branch pivot need. Plan 2 is well pre-registered but should follow, not precede, it.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "W7-X linked BC npol=4 t_max=1200 (ntheta=192): is the default BC's Q converged in tube length by npol=4? (goal Q3; implements approved E20261215-02 Plan 2 per F056)",
+  "hypothesis": "At matched resolution the default linked (twist-and-shift) BC converges in tube length by npol=4: |Q_link4 - Q_link2|/Q_link2 <= 5%, with frozen comparators Q_link2 = 6.434 (SEM 1.18%, E20261215-01), Q_cd2 = 6.457, Q_ep2 = 6.532. If instead Q_link4 moves by more than 5% from Q_link2 (e.g. toward the longer-tube EP ladder trend 6.00/5.82), linked is not converged at npol<=4 and a npol=6 linked run is needed.",
+  "motivation": "The BC map at npol=2 shows linked, continuous drifts and exact periodic agreeing within 1.5% (E20261215-01), but the VMEC BCs keep drifting with tube length (EP ladder 7.35/6.53/7.29/6.00/5.82 for npol 1-5; cd 7.65/6.46/6.91). Linked is the GX default and the cheapest BC; its length ladder has only the npol=1 (E20261212-02) and npol=2 points. This is exactly the approved E20261215-02 Plan 2 job (F056: keep ntheta=48*npol=192, walltime est ~34 min); the registry shows no plan was recorded, so it is resubmitted unchanged in substance.",
+  "preregistered": {
+   "metric": "Q_i = time mean of Diagnostics/HeatFlux_st summed over ky on the fixed window t in [800,1200], 10 fixed-edge 40-t blocks; SEM = std(block means, ddof=1)/sqrt(10). Saturation/drift gate: |linear drift slope| <= 0.5%/100t over the window (prior W7-X runs: 0.003-0.58%/100t).",
+   "success_rule": "Drift gate passes AND |Q_link4 - 6.434|/6.434 <= 5% -> linked Q converged in tube length at npol<=4; additionally report |Q_link4 - Q_ep4(6.001)|/6.001 and vs Q_cd3(6.907) descriptively.",
+   "fail_rule": "Drift gate fails, or |Q_link4 - 6.434|/6.434 > 5% -> linked not converged at npol<=4; next step is linked npol=6 (ntheta=288). If job dies before t=800 or has no .out.nc, experiment inconclusive (no verdict).",
+   "cases": "1 job: w7x_linked_npol4_t1200 = W7-X adiabatic electrons, boundary=\"linked\", npol=4, ntheta=192 (48*npol, dz held fixed per gotcha 13), ny=64, nx=96, y0=21, t_max=1200, dt=0.1, nwrite=50, nhermite=8, nlaguerre=4, hyper/hypercollisions as in base input, fields=false, moments=false, vmec_file=/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc (absolute, F052), and jtwist/x0 set explicitly and identically to the E20261215-01 linked npol2 job.in (no new keys beyond what that job.in already sets, per F056).",
+   "error_bar": "SEM of 10 fixed-edge 40-t block means (prior W7-X npol2-5 runs: 0.6-1.7%); threshold 5% is ~3-8x the SEM and above the honest 5-10% time-average error bound."
+  },
+  "runs": [
+   {
+    "name": "w7x_linked_npol4_t1200",
+    "base_input": "benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary=\"linked\", npol=4, ntheta=192, ny=64, nx=96, y0=21, t_max=1200, dt=0.1, nwrite=50, fields=false, moments=false, absolute vmec_file; jtwist/x0 identical to E20261215-01 linked npol2 job.in",
+    "est_gpu_min": 34
+   }
+  ],
+  "est_gpu_min_total": 34,
+  "cost_note": "F002 arithmetic: measured 0.13 s/step at ny=64/nx=96 (E20261215-01 npol2 measured 0.061 s/step at ntheta=96; npol4 doubles ntheta -> ~0.13 s/step; consistent with EP npol4 1.98 s/t) x 12000 steps x 1.3 = ~34 GPU-min <= 90-min job cap, total 34 <= 120. Reviewer-approved arithmetic (F056).",
+  "addresses_feedback": [
+   "F056",
+   "F002",
+   "F052"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = time mean of Diagnostics/HeatFlux_st summed over ky on the fixed window t in [800,1200], 10 fixed-edge 40-t blocks; SEM = std(block means, ddof=1)/sqrt(10). Saturation/drift gate: |linear drift slope| <= 0.5%/100t over the window (prior W7-X runs: 0.003-0.58%/100t).",
+  "success_rule": "Drift gate passes AND |Q_link4 - 6.434|/6.434 <= 5% -> linked Q converged in tube length at npol<=4; additionally report |Q_link4 - Q_ep4(6.001)|/6.001 and vs Q_cd3(6.907) descriptively.",
+  "fail_rule": "Drift gate fails, or |Q_link4 - 6.434|/6.434 > 5% -> linked not converged at npol<=4; next step is linked npol=6 (ntheta=288). If job dies before t=800 or has no .out.nc, experiment inconclusive (no verdict).",
+  "cases": "1 job: w7x_linked_npol4_t1200 = W7-X adiabatic electrons, boundary=\"linked\", npol=4, ntheta=192 (48*npol, dz held fixed per gotcha 13), ny=64, nx=96, y0=21, t_max=1200, dt=0.1, nwrite=50, nhermite=8, nlaguerre=4, hyper/hypercollisions as in base input, fields=false, moments=false, vmec_file=/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc (absolute, F052), and jtwist/x0 set explicitly and identically to the E20261215-01 linked npol2 job.in (no new keys beyond what that job.in already sets, per F056).",
+  "error_bar": "SEM of 10 fixed-edge 40-t block means (prior W7-X npol2-5 runs: 0.6-1.7%); threshold 5% is ~3-8x the SEM and above the honest 5-10% time-average error bound."
+ },
+ "jobs": [
+  {
+   "job": "w7x_linked_npol4_t1200",
+   "est_min": 34.0,
+   "dir": "/workspace/agent_runs/E20261215-03/w7x_linked_npol4_t1200",
+   "submitted": "2026-12-14T22:32:08+00:00",
+   "by_run": "E20261215-03-simulator-4f8700",
+   "reserved_usd": 0.2632,
+   "build": "stock",
+   "status": "killed",
+   "gpu_s": 4141
+  },
+  {
+   "job": "w7x_linked_npol4_t1200_fix1",
+   "est_min": 8.0,
+   "dir": "/workspace/agent_runs/E20261215-03/w7x_linked_npol4_t1200_fix1",
+   "submitted": "2026-12-14T23:46:23+00:00",
+   "by_run": "E20261215-03-simulator_fix-1000b2",
+   "reserved_usd": 0.0619,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 786
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261215-03",
+  "n_jobs": 2,
+  "n_ok": 1,
+  "gpu_s_total": 4927,
+  "jobs": [
+   {
+    "job": "w7x_linked_npol4_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [
+     "killed by the time limit (2x the estimate)",
+     "heat flux not saturated (3rd vs 4th quarter differ by > 2 sigma)"
+    ],
+    "exit_code": 124,
+    "gpu_s": 4141,
+    "n_times": 678,
+    "t_end": 1118.703273153152,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.325634479522705,
+     "Q_sigma_block": 0.031144029501008644,
+     "Q_3rd_quarter": 6.397861003875732,
+     "Q_4th_quarter": 6.2538323402404785,
+     "saturated": false
+    },
+    "status": "killed"
+   },
+   {
+    "job": "w7x_linked_npol4_t1200_fix1",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 786,
+    "n_times": 128,
+    "t_end": 1200.0163874867178,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.330605506896973,
+     "Q_sigma_block": 0.07980871953068776,
+     "Q_3rd_quarter": 6.369931221008301,
+     "Q_4th_quarter": 6.291279315948486,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": null,
+ "verdict": null,
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261215-03-planner-8b1415",
+   "role": "planner",
+   "duration_s": 292.8,
+   "usd_total": 0.36109,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261215-03-reviewer-855fed",
+   "role": "reviewer",
+   "duration_s": 94.5,
+   "usd_total": 0.14363,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261215-03-simulator-4f8700",
+   "role": "simulator",
+   "duration_s": 33.0,
+   "usd_total": 0.01639,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261215-03-simulator_fix-1000b2",
+   "role": "simulator",
+   "duration_s": 155.1,
+   "usd_total": 0.1678,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261215-03-analyst-61d418",
+   "role": "analyst",
+   "duration_s": 226.4,
+   "usd_total": 0.28974,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-14T22:25:08+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-14T22:31:36+00:00",
+   "msg": "approved: W7-X linked BC npol=4 t_max=1200 (ntheta=192): is the default BC's Q converged in tube length by npol=4? (goal Q3; implements approved E20261215-02 Plan 2 per F056)"
+  },
+  {
+   "t": "2026-12-14T23:44:27+00:00",
+   "msg": "fix round for 1 failed jobs"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {}
+ },
+ "harvested": "2026-12-15T00:10:11+00:00"
+}
