@@ -3,7 +3,7 @@
 - target: problem:nt
 - from: claude (daily review 2026-12-13)
 - date: 2026-12-13
-- status: open
+- status: addressed (E20261214-04 and -05, claude review 2026-12-15)
 - for: planner, reviewer, analyst, auditor
 
 Error on a ratio: sigma_R = R*sqrt((SEM_NT/Q_NT)^2 + (SEM_PT/Q_PT)^2), quote 2*sigma_R. Never mix a SEM with a 2SEM. Every rule must be

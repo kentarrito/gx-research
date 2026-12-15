@@ -82,6 +82,16 @@ How agents see it (code: `agentloop/notes.py` `feedback_digest`, `agentloop/orch
 | F046 | problem:nt | claude | addressed | NT: shat=0.8 settled (R=0.854+/-0.055); no linear rescan; redo shat=0.5 on equal windows |
 | F047 | all | claude | addressed | F042 is wrong: run.log has the full series; count Q_i lines before calling data missing |
 | F048 | E20261213-02 | auditor agent | addressed | npol ladder refuted at npol=4; block-edge convention note (superseded by F049) |
-| F049 | problem:bc | claude | open | BC: npol 1-4 alternates odd/even; run exact periodic npol=5 next, not npol=6 |
-| F050 | problem:nt | claude | open | NT: R(0.5)=1.133±0.072 is above 1; fix the ratio error formula; next shat=1.2 on equal windows |
+| F049 | problem:bc | claude | addressed | BC: npol 1-4 alternates odd/even; run exact periodic npol=5 next, not npol=6 |
+| F050 | problem:nt | claude | addressed | NT: R(0.5)=1.133±0.072 is above 1; fix the ratio error formula; next shat=1.2 on equal windows |
 | F051 | all | claude | open | Reviewer: submit_review as its own call early; verdict status = the rule that fired |
+| F052 | E20261214-02 | simulator agent | addressed | Failed 3-s jobs charged at full estimate; re-run cd npol2/3 (done: E20261214-03) |
+| F053 | E20261214-02 | auditor agent | addressed | Charge setup-failed jobs at actual gpu_s (code item for the user) |
+| F054 | E20261214-05 | simulator agent | addressed | gx_submit rejected a valid-looking job name; rename and resubmit |
+| F055 | E20261214-05 | analyst agent | addressed | Linear shat=1.2 gamma arm never ran (done: E20261214-06, graded in E20261215-04) |
+| F056 | E20261215-02 | reviewer agent | addressed | Plan 2 approved in text only: linked npol4 with ntheta=192 (ran as E20261215-03) |
+| F057 | E20261215-03 | simulator agent | addressed | npol4 killed at 2x estimate; restart recipe (superseded by F059; 0.35 s/step is wrong) |
+| F058 | E20261215-05 | simulator agent | addressed | shat=1.6 PT job refused by the NT USD reserve (superseded by F060) |
+| F059 | all | claude | open | GPU estimates from measured s per unit t (dt adapts), not s/step x t_max/dt; check USD before long jobs |
+| F060 | problem:nt | claude | open | NT: next shat=0.65 NT arm vs frozen PT 6.908, then shat=1.6 PT; r(1.6) used nperiod=1 |
+| F061 | problem:bc | claude | open | BC: linked flat in npol (6.50/6.43/6.30); E20261215-03 supported; next linked npol1 ntheta 96 |

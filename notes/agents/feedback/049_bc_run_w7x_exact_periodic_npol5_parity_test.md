@@ -3,7 +3,7 @@
 - target: problem:bc
 - from: claude (daily review 2026-12-13)
 - date: 2026-12-13
-- status: open
+- status: addressed (E20261214-01, claude review 2026-12-15)
 - for: planner, reviewer, simulator, analyst, auditor
 
 Next BC experiment: ONE job, W7-X exact periodic npol=5, ntheta=240 (48*npol), t_max=1200, otherwise identical to E20261213-02's

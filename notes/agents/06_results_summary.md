@@ -1,4 +1,4 @@
-# Results summary: all GX experiments so far (as of 2026-12-11)
+# Results summary: all GX experiments so far (as of 2026-12-15)
 
 One-page state of knowledge. Details and numbers: `02_experiment_log.md` (E1-E5, hand runs),
 `results/agent_loop/experiments/E*.json` (agent loop), `claude_review/` (daily critique). Update this file when a result changes;
@@ -44,12 +44,22 @@ continuous drifts 7.65 (+4 %, inside noise), linked 6.50 (-12 %, SEM 2.0 %, E202
 npol 1 7.35, npol 2 6.53, npol 3 7.29 (E20261212-01), npol 4 6.00 (E20261213-02): **non-monotonic, odd/even alternating**.
 npol 2 is not a window artifact: its t_max 2000 run gives 6.53 / 6.34 / 6.77 on [800,1200] / [1200,1600] / [1600,2000]
 (E20261213-01), so window-to-window spread is ~±3.5 %, about 2-3x the 10x40-t block SEM (0.6-1.7 %). So exact periodic Q is not
-converged in length by npol 4, and the npol dependence (~18 %) is as large as the BC gaps at npol 1. Open (claude review 2026-12-13,
-F049): npol 5 decides between a parity effect (odd npol ~7.3) and a downward trend (<= 6.3).
+converged in length by npol 4, and the npol dependence (~18 %) is as large as the BC gaps at npol 1. npol 5 = 5.82 +/- 0.04
+(E20261214-01): no parity effect, the ep ladder keeps falling (7.35/6.53/7.29/6.00/5.82).
+Tube-length ladders by BC (ntheta = 48*npol, same window; claude review 2026-12-15):
+- linked: npol 1 6.50, npol 2 6.43 (E20261215-01), npol 4 6.30-6.33 (E20261215-03, killed run + restart stitched): **flat within ~3 %**,
+  the only BC converged in length at this resolution.
+- continuous drifts: npol 1 7.65, npol 2 6.46, npol 3 6.91 (E20261214-03): not converged.
+- At npol 2 all three agree (linked 6.43, cd 6.46, ep 6.53, within 1.5 %). The npol 1 "BC effect" (12-16 %) is mostly a short-tube
+  artifact of ep/cd. Open: whether ep/cd converge to linked at long tubes (ep npol 4-5 is 5-8 % below linked), and the ntheta check of
+  linked npol 1 (F061).
 
 ## 3. Problem NT: negative triangularity vs shear (idea 01), adiabatic electrons, Miller CBC, delta-variation rule = change tri and tripri=2*tri only
 Linear (gamma_max, tri -0.4 vs 0): reduction B = 34 % (shat 0.2), 6 % (0.5), 21 % (0.8), 43 % (1.2), 16 % (1.6, inside error).
 NT always lowers gamma, but **non-monotonic in shear**: linear growth does not predict the nonlinear trend below.
+Re-run on one setup (E20261214-06, nperiod 2, graded in E20261215-04): r = gamma(NT)/gamma(PT) = 0.936 / 0.791 / 0.568 at shat 0.5 / 0.8 / 1.2.
+r(1.6) = 0.83 (E20261215-05) used nperiod 1 and a noisy tri -0.4 run: not comparable yet (claude review 2026-12-15, F060).
+At shat 0.5 linear gamma is 6 % lower with NT but nonlinear Q is 13 % higher: the low-shear penalty is nonlinear.
 
 Nonlinear R = Q_i(tri -0.4) / Q_i(tri 0), t 2000-2400, last 400-600 t averaged:
 
@@ -57,14 +67,15 @@ Nonlinear R = Q_i(tri -0.4) / Q_i(tri 0), t 2000-2400, last 400-600 t averaged:
 |---|---|---|---|---|
 | 0.5 | 6.76 ± 0.27 | 7.66 ± 0.37 | **1.133 ± 0.072** | equal windows [2000,3000), t_max 3000 (E20261213-04/-05). R > 1 by ~3.7 sigma: **NT raises Q_i by ~13 % at shat 0.5** (claude review 2026-12-13 recompute; the registry's "consistent with 1" used a mixed SEM/2SEM error ~1.4x too large). Older E20261210-06: 1.08 ± 0.11 |
 | 0.8 | 6.85 ± 0.31 | 5.85 ± 0.27 | **0.854 ± 0.055** | equal windows [2000,3000), t_max 3000 (E20261212-03/-04): R < 1 by ~2.7 sigma; registry "inconclusive" only because of a fixed 0.13 margin clause (claude review 2026-12-12). Older t 2200 runs: 0.89-0.98, inside noise |
-| 1.2 | 5.04 ± 0.15 | 3.55 ± 0.10 | **0.70** | supported (E20261210-05) |
+| 1.2 | 4.79 ± 0.18 | 3.68 ± 0.09 | **0.769 ± 0.034** | equal windows [2000,3000), t_max 3000 (E20261214-04/-05), R < 1 decisively. Older unequal-window value 0.70 (E20261210-05) |
+| 0.65 | 6.91 ± 0.35 | - | - | PT arm only (E20261215-04); NT arm next (F060) |
 | 1.6 | 2.79 ± 0.08 | 2.05 ± 0.06 | **0.74** | analyst: supported; **not audited** (12-11 budget stop, E20261211-02). Claude review 12-11: R < 1 is clear, but its "R <= 0.75" rule is inside the error bar (F040) |
 
 - Reading: **NT reduces ITG heat flux by ~15 % at shat 0.8 and ~25-30 % at shat >= 1.2, and raises it by ~13 % at shat 0.5**
   (R(0.5) and R(0.8) differ by ~0.28, far outside the combined error). Qualitatively the Merlo 2023 (GENE) trend of a benefit
   that switches on with shear; the R > 1 at low shear is the new part. This is the strongest result so far.
 - Caveats before quoting: one run per point, nperiod 1, benchmark resolution (8x4 velocity, ny64), adiabatic electrons,
-  PT/NT windows not always identical (shat 1.2 and 1.6 are still on older, unequal windows; 0.5 and 0.8 are on [2000,3000)),
+  PT/NT windows not always identical (shat 1.6 is still on older, unequal windows; 0.5, 0.8 and 1.2 are on [2000,3000)),
   no resolution or seed check.
 
 ## 4. Things learned about GX and the workflow (see `03_gx_gotchas.md`)
