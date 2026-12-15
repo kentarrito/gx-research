@@ -1,0 +1,65 @@
+{
+ "date_jst": "2026-12-15",
+ "cap_usd": 5.0,
+ "spent_usd": 4.8486,
+ "reserved_usd": 0,
+ "by_kind": {
+  "gpu_uncounted": 0.9633,
+  "llm": 0.6589,
+  "reranker": 3.078,
+  "web": 0.005,
+  "gpu": 1.1068
+ },
+ "stop_reason": "budget: no budget for the next agent",
+ "infra_errors": [
+  "reranker attempt 1: instance 65896904 not ready after 1500s (machine 156548, status running 'success, running runpod/pytorch_1.0.2-cu1281-torch280-ubuntu2404/ssh', ssh rc=255 ssh: connect to host 38.34.175.110 port 13317: Connection refused; container log: 53944 on ::1 port 22 rdomain \"\" | Connection closed by ::1 port 53944 [preauth] | Connection from ::1 port 53952 on ::1 port 22 rdomain \"\" | Connection closed by ::1 port 53952 [preauth] | Connection from ::1 port 36972 on ::1 port 22 rdomain \"\" | Connection closed by ::1 port 36972 [preauth] | Connection from ::1 port 36988 on ::1 port 22 rdomain \"\" | Connection closed by ::1 port 36988 [preauth])",
+  "teardown harvest failed: 5.110 closed by remote host.\nrsync: connection unexpectedly closed (1484162 bytes received so far) [receiver]\nrsync error: error in rsync protocol data stream (code 12) at io.c(303) [receiver=3.5.2]\nrsync: connection unexpectedly closed (10137 bytes received so far) [generator]\nrsync error: unexplai",
+  "E20261215-01: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 15771: Connection refused\n)",
+  "E20261215-04: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 15771: Connection refused\n)",
+  "E20261215-05: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 15771: Connection refused\n)"
+ ],
+ "problems": {
+  "bc": {
+   "loops": 2,
+   "usd": 2.6245,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "problem budget: no budget for the next agent"
+  },
+  "nt": {
+   "loops": 1,
+   "usd": 2.0441,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "day stopped: budget: no budget for the next agent"
+  }
+ },
+ "experiments": [
+  {
+   "id": "E20261215-01",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "Does the default linked BC join the cheap BC cluster at npol=2? W7-X linked npol=2 t_max=1200 (goal question 2)"
+  },
+  {
+   "id": "E20261215-02",
+   "problem": "bc",
+   "status": "rejected",
+   "verdict": null,
+   "outcome": "NO RUN (reviewer rejected every plan)",
+   "title": null
+  },
+  {
+   "id": "E20261215-04",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "NT step 6a-PT (F055/F050): zero-GPU grading of the E20261214-06 linear r(shat) curve + shat=0.65 tri=0 PT comparator arm at t_max=3000 with the frozen estimator"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.9633,
+ "finished_at": "2026-12-15T01:46:14+00:00"
+}
