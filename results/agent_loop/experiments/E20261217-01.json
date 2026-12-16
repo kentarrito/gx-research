@@ -1,0 +1,307 @@
+{
+ "id": "E20261217-01",
+ "date_jst": "2026-12-17",
+ "loop": 1,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-16T21:25:11+00:00",
+ "plans": [
+  {
+   "title": "W7-X continuous drifts npol=4 t_max=1200: does the second cut BC converge toward the flat linked value? (goal Q2+Q3)",
+   "hypothesis": "The W7-X continuous-drifts Q_i ladder is 7.655/6.457/6.907 (npol 1-3, [800,1200] window, 10x40-t blocks; E20261210-02, E20261214-03) — non-monotonic and not converged by npol=3 — while linked is flat in tube length (6.498/6.434/6.30-6.33 at npol 1/2/4) and ntheta-converged at npol=1 (E20261216-01: ntheta96 within 1.3%). If cd's Q converges by npol=4, Q_cd4 agrees with Q_cd3 within 5% (drift gate passing); if it moves >5%, cd behaves like exact periodic (slowly drifting with tube length) and cannot be trusted at affordable length.",
+   "motivation": "cd agreed with linked and ep to <=1.5% at npol=2 (E20261215-01), but the ladders show that agreement is a tube-length coincidence: neither cut BC is converged at npol<=3 while linked is. One npol=4 job completes the cd ladder to the same depth as the linked ladder (npol4) and tests whether cd converges toward linked's ~6.3-6.5, directly serving goal Q2/Q3. Addresses F061 (its requested linked-npol1-ntheta96 check completed in E20261216-01), F062/F063 (estimates from measured s/t at the exact ntheta; no restart continuation), F059/F002 (estimate formula and USD check).",
+   "preregistered": {
+    "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200], 10 fixed-edge 40-t blocks (800,840,...,1200), block-average SEM; drift gate = |linear slope| <= 5%/100 t. Frozen comparators: Q_cd3 = 6.907 (SEM 1.31%, E20261214-03), Q_cd2 = 6.457, Q_link4 = 6.31 (F061 stitch), Q_link1 = 6.498.",
+    "success_rule": "Job completes to t_end >= 1200 with drift gate passed AND |Q_cd4 - Q_cd3|/Q_cd3 <= 5% -> cd converged in tube length by npol=4; secondary non-deciding report of |Q_cd4 - Q_link4|/Q_link4 (does the converged cut BC equal the linked value?).",
+    "fail_rule": "Drift gate passes but |Q_cd4 - Q_cd3|/Q_cd3 > 5% -> cd NOT converged by npol=4 (like ep); the next planner should compare cd vs ep convergence rates rather than extend cd further. Drift-gate failure or walltime kill (t_end < 1200) -> inconclusive, not refuted.",
+    "cases": "1 job: w7x_cd_npol4_t1200.",
+    "error_bar": "Block-average SEM on [800,1200]; prior W7-X SEMs 0.6-1.7% and single-window spread ~+/-3.5%, so the 5% threshold exceeds 2x the error bar.",
+    "t_max_and_resolution": "t_max=1200 for all compared runs; ntheta=48*npol=192, ny=64, nx=96 identical to the frozen cd comparators (E20261214-03 job.in); no reduced resolution."
+   },
+   "runs": [
+    {
+     "name": "w7x_cd_npol4_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in (job.in copied from the frozen comparator E20261214-03 job.in: ny=64, nx=96, ntheta=48*npol, absolute vmec_file /workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc)",
+     "changes": "boundary = \"continuous drifts\"; npol = 4 (ntheta = 192); t_max = 1200; all other keys identical to E20261214-03's job.in.",
+     "est_gpu_min": 63
+    }
+   ],
+   "est_gpu_min_total": 63,
+   "code_change": "none",
+   "addresses_feedback": [
+    "F061",
+    "F062",
+    "F063",
+    "F059",
+    "F002"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Novel in the GX/low-shear-VMEC setting. The literature found (Sánchez et al. NF 2021 domain comparison incl. W7-X; Ball & Brunner PPCF 2021 non-twisting flux tube; GENE-3D JCP 2020) discusses domain choices and parallel-domain effects, but no published work tests whether GX's \"continuous drifts\" cut BC converges in nonlinear heat flux with tube length (npol ladder at fixed dz) toward the linked twist-and-shift value. The internal ladders (cd 7.655/6.457/6.907 non-monotonic vs linked flat 6.498/6.434/6.30-6.33) are this loop's own data; extending the cd ladder to npol=4 is the natural, unanswered next step for goals Q2/Q3.",
+  "feasibility": "Feasible and within budget. One job, no code change; job.in is copied from frozen comparator E20261214-03 (ny=64, nx=96, ntheta=48*npol keeps dz identical across the ladder, so the tube-length scan does not confound grid points per unit length). Budget: measured s/t cd npol3 1.83 (F059) scaled by the F062 ntheta^~1.8 law to ntheta=192 gives ~3.1 s/t -> ~62 GPU-min for t=1200, ~81 min with the F002 1.3 factor — both under the 90-min single-job cap; USD reserve ~0.5-0.6 < 2.33 left. The rule is gradeable from run.log with the frozen block-averaging recipe (already applied twice in this loop) without judgment: completion check, drift gate, |Q_cd4 - 6.907|/6.907 <= 5%. Caveat for the simulator/auditor: F062 showed estimates under-predicted by 2-4x for high-ntheta linked jobs; if early timing suggests the job will not reach t=1200, the drift-gate fail-safe (t_end < 1200 -> inconclusive, and usable restart files per F062) is correctly pre-registered, so a kill does not produce a false verdict.",
+  "closest_prior_work": [
+   {
+    "title": "Gyrokinetic simulations in stellarators using different computational domains",
+    "url": "https://doi.org/10.1088/1741-4326/ac2a87",
+    "relation": "compares flux-tube vs full-flux-surface vs global domains (incl. W7-X, adiabatic electrons, linear) but does not address GX boundary-condition convergence of nonlinear Q with npol at fixed dz"
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "studies parallel-domain/twist effects on flux-tube simulations (tokamak), not the cut VMEC BCs (continuous drifts/exact periodic) convergence ladder tested here"
+   },
+   {
+    "title": "GENE-3D: A global gyrokinetic turbulence code for stellarators",
+    "url": "https://doi.org/10.1016/j.jcp.2020.109694",
+    "relation": "field-aligned coordinate / domain-length choices for stellarator gyrokinetics; no GX continuous-drifts npol convergence of nonlinear Q"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 is the only plan proposed; it directly addresses F061's completed linked-npol1 check by moving to the open question (is the cut cd BC converged at affordable length?), uses frozen comparators, keeps dz fixed via ntheta=48*npol, and has a graded, judgment-free rule with correct inconclusive handling.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "W7-X continuous drifts npol=4 t_max=1200: does the second cut BC converge toward the flat linked value? (goal Q2+Q3)",
+  "hypothesis": "The W7-X continuous-drifts Q_i ladder is 7.655/6.457/6.907 (npol 1-3, [800,1200] window, 10x40-t blocks; E20261210-02, E20261214-03) — non-monotonic and not converged by npol=3 — while linked is flat in tube length (6.498/6.434/6.30-6.33 at npol 1/2/4) and ntheta-converged at npol=1 (E20261216-01: ntheta96 within 1.3%). If cd's Q converges by npol=4, Q_cd4 agrees with Q_cd3 within 5% (drift gate passing); if it moves >5%, cd behaves like exact periodic (slowly drifting with tube length) and cannot be trusted at affordable length.",
+  "motivation": "cd agreed with linked and ep to <=1.5% at npol=2 (E20261215-01), but the ladders show that agreement is a tube-length coincidence: neither cut BC is converged at npol<=3 while linked is. One npol=4 job completes the cd ladder to the same depth as the linked ladder (npol4) and tests whether cd converges toward linked's ~6.3-6.5, directly serving goal Q2/Q3. Addresses F061 (its requested linked-npol1-ntheta96 check completed in E20261216-01), F062/F063 (estimates from measured s/t at the exact ntheta; no restart continuation), F059/F002 (estimate formula and USD check).",
+  "preregistered": {
+   "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200], 10 fixed-edge 40-t blocks (800,840,...,1200), block-average SEM; drift gate = |linear slope| <= 5%/100 t. Frozen comparators: Q_cd3 = 6.907 (SEM 1.31%, E20261214-03), Q_cd2 = 6.457, Q_link4 = 6.31 (F061 stitch), Q_link1 = 6.498.",
+   "success_rule": "Job completes to t_end >= 1200 with drift gate passed AND |Q_cd4 - Q_cd3|/Q_cd3 <= 5% -> cd converged in tube length by npol=4; secondary non-deciding report of |Q_cd4 - Q_link4|/Q_link4 (does the converged cut BC equal the linked value?).",
+   "fail_rule": "Drift gate passes but |Q_cd4 - Q_cd3|/Q_cd3 > 5% -> cd NOT converged by npol=4 (like ep); the next planner should compare cd vs ep convergence rates rather than extend cd further. Drift-gate failure or walltime kill (t_end < 1200) -> inconclusive, not refuted.",
+   "cases": "1 job: w7x_cd_npol4_t1200.",
+   "error_bar": "Block-average SEM on [800,1200]; prior W7-X SEMs 0.6-1.7% and single-window spread ~+/-3.5%, so the 5% threshold exceeds 2x the error bar.",
+   "t_max_and_resolution": "t_max=1200 for all compared runs; ntheta=48*npol=192, ny=64, nx=96 identical to the frozen cd comparators (E20261214-03 job.in); no reduced resolution."
+  },
+  "runs": [
+   {
+    "name": "w7x_cd_npol4_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in (job.in copied from the frozen comparator E20261214-03 job.in: ny=64, nx=96, ntheta=48*npol, absolute vmec_file /workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc)",
+    "changes": "boundary = \"continuous drifts\"; npol = 4 (ntheta = 192); t_max = 1200; all other keys identical to E20261214-03's job.in.",
+    "est_gpu_min": 63
+   }
+  ],
+  "est_gpu_min_total": 63,
+  "code_change": "none",
+  "addresses_feedback": [
+   "F061",
+   "F062",
+   "F063",
+   "F059",
+   "F002"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200], 10 fixed-edge 40-t blocks (800,840,...,1200), block-average SEM; drift gate = |linear slope| <= 5%/100 t. Frozen comparators: Q_cd3 = 6.907 (SEM 1.31%, E20261214-03), Q_cd2 = 6.457, Q_link4 = 6.31 (F061 stitch), Q_link1 = 6.498.",
+  "success_rule": "Job completes to t_end >= 1200 with drift gate passed AND |Q_cd4 - Q_cd3|/Q_cd3 <= 5% -> cd converged in tube length by npol=4; secondary non-deciding report of |Q_cd4 - Q_link4|/Q_link4 (does the converged cut BC equal the linked value?).",
+  "fail_rule": "Drift gate passes but |Q_cd4 - Q_cd3|/Q_cd3 > 5% -> cd NOT converged by npol=4 (like ep); the next planner should compare cd vs ep convergence rates rather than extend cd further. Drift-gate failure or walltime kill (t_end < 1200) -> inconclusive, not refuted.",
+  "cases": "1 job: w7x_cd_npol4_t1200.",
+  "error_bar": "Block-average SEM on [800,1200]; prior W7-X SEMs 0.6-1.7% and single-window spread ~+/-3.5%, so the 5% threshold exceeds 2x the error bar.",
+  "t_max_and_resolution": "t_max=1200 for all compared runs; ntheta=48*npol=192, ny=64, nx=96 identical to the frozen cd comparators (E20261214-03 job.in); no reduced resolution."
+ },
+ "jobs": [
+  {
+   "job": "w7x_cd_npol4_t1200",
+   "est_min": 63.0,
+   "dir": "/workspace/agent_runs/E20261217-01/w7x_cd_npol4_t1200",
+   "submitted": "2026-12-16T21:31:32+00:00",
+   "by_run": "E20261217-01-simulator-5b8c00",
+   "reserved_usd": 0.4597,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 2618
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261217-01",
+  "n_jobs": 1,
+  "n_ok": 1,
+  "gpu_s_total": 2618,
+  "jobs": [
+   {
+    "job": "w7x_cd_npol4_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 2618,
+    "n_times": 424,
+    "t_end": 1200.003236724754,
+    "nonlinear": {
+     "Q_mean_2nd_half": 5.945046901702881,
+     "Q_sigma_block": 0.017054436961518885,
+     "Q_3rd_quarter": 5.934483528137207,
+     "Q_4th_quarter": 5.955611228942871,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261217-01 (w7x_cd_npol4_t1200): job completed cleanly (exit 0, t_end = 1200.003, 43.6 GPU-min vs 63 estimated). Pre-registered metric from the frozen rule, window [800,1200], 10 fixed-edge 40-t blocks: Q_i = 5.9393 (SEM 0.0391 = 0.66%; block spread 5.69-6.09). Drift gate PASSED: |slope| = 0.45%/100 t <= 5%. Comparison vs frozen comparators: |Q_cd4 - Q_cd3|/Q_cd3 = |5.9393-6.907|/6.907 = 14.0% >> 5%, so the pre-registered FAIL rule fired: continuous drifts is NOT converged in tube length by npol=4 (it keeps moving, like exact periodic: ep ladder 7.35/6.53/7.29/6.00/5.82 vs cd 7.655/6.457/6.907/5.94). Secondary (non-deciding): Q_cd4 is 5.9% below Q_link4 = 6.31, so even the npol=4 cut-BC value does not equal the flat linked value. Combined picture for goal Q2/Q3: linked is the only BC flat in tube length (6.50/6.43/6.30-6.33); both cut BCs (ep, cd) drift downward with npol and had not converged at npol<=4 at this ny/nx. Jobs: 1/1 ok, no failed or suspicious jobs. Caveat per F003: all margins (14.0%, 8.0%, 5.9%) are far above 2x the 0.66% SEM, so no inconclusive ambiguity. Note: job.out.nc contained no time-series variables, so the metric was computed from the run.log Q_i time series (analyst note 027 documents the fallback).",
+  "numbers": {
+   "w7x_cd_npol4_t1200": {
+    "Q_i_mean_[800,1200]": 5.9393,
+    "SEM": 0.0391,
+    "SEM_pct": 0.66,
+    "n_blocks": 10,
+    "block_means": [
+     6.0035,
+     5.6937,
+     5.9493,
+     6.0559,
+     5.9454,
+     5.8288,
+     6.0361,
+     5.8184,
+     6.0881,
+     5.9742
+    ],
+    "drift_gate_pct_per_100t": 0.45,
+    "vs_cd3_6.907_pct": -14.01,
+    "vs_cd2_6.457_pct": -8.02,
+    "vs_link4_6.31_pct": -5.87,
+    "t_end": 1200.003,
+    "gpu_s": 2618,
+    "est_gpu_min": 63,
+    "actual_gpu_min": 43.6,
+    "how_computed": "10 fixed-edge 40t blocks (800,840,...,1200) of the Q_i time series parsed from run.log ('Step ...: Time = T ... Q_i = Q', 140 samples in [800,1200]); Q = block mean, SEM = std(blocks,ddof=1)/sqrt(10); drift gate = |linear slope over [800,1200]|*100/Q, per 100 t. job.out.nc had no time-series variables (only ny/nx/... scalars), so the frozen metric was computed from run.log instead of netCDF (analyst note 027)."
+   }
+  }
+ },
+ "verdict": {
+  "status": "refuted",
+  "summary": "Fail rule fired (and correctly graded as refuted, per F051): job completed (exit 0, t_end=1200.003, 43.6 GPU-min) with drift gate PASSED (0.45%/100t <= 5%), but |Q_cd4 - Q_cd3|/Q_cd3 = 14.01% > 5%, so continuous drifts is NOT converged in tube length by npol=4. Q_cd4 = 5.9393 +/- 0.0391 (0.66% SEM), far from both Q_cd3 = 6.907 (14.0%) and Q_cd2 = 6.457 (8.0%); secondary non-deciding: 5.9% below Q_link4 = 6.31. All margins >> 2x SEM, no F003 ambiguity. Spot-check reproduced the analyst's numbers exactly from the restored run.log (my first parse missed samples because the regex did not allow the multi-space after 'Time ='; after fixing, n=140 samples in [800,1200], Q=5.9393, SEM=0.0391, blocks identical to the analyst's list). job.in matches the frozen comparator spec (ny=64, nx=96, ntheta=192, boundary=continuous drifts, t_max=1200, absolute vmec_file); no code change, so no patched_cbc_check needed.",
+  "checks": [
+   {
+    "check": "Verifier: 1/1 jobs ok, exit_code 0, out_nc present, finite, no log errors",
+    "passed": true,
+    "evidence": "verifier JSON: n_ok=1, status ok, t_end=1200.003; done/exit_code files present in restored folder"
+   },
+   {
+    "check": "Analyst numbers reproduce from verifier-side data (spot-check)",
+    "passed": true,
+    "evidence": "Recomputed from run.log of restored w7x_cd_npol4_t1200: Q=5.9393, SEM=0.0391 (0.66%), 10 block means [6.0035,5.6937,5.9493,6.0559,5.9454,5.8288,6.0361,5.8184,6.0881,5.9742] identical to analyst; 140 samples in [800,1200]"
+   },
+   {
+    "check": "Metric computed as pre-registered (window [800,1200], 10 fixed-edge 40t blocks, block SEM; drift gate; frozen comparators; no dropped cases, no changed threshold)",
+    "passed": true,
+    "evidence": "job.in matches E20261214-03 comparator spec (ny64/nx96/ntheta192, continuous drifts, t_max 1200); analyst used the frozen window/blocks/comparators; analyst documented the run.log fallback (job.out.nc lacks time series) but the estimator is unchanged"
+   },
+   {
+    "check": "Drift gate passed as claimed",
+    "passed": true,
+    "evidence": "|linear slope| over [800,1200] = 0.45%/100t <= 5% (recomputed; analyst rounded from ~0.45)"
+   },
+   {
+    "check": "Fail rule fired: drift gate passed AND |Q_cd4-Q_cd3|/Q_cd3 > 5%",
+    "passed": true,
+    "evidence": "14.01% > 5%, recomputed exactly; also 8.02% from cd2, 5.87% below link4; all >> 2x the 0.66% SEM so no inconclusive ambiguity (F003 satisfied)"
+   },
+   {
+    "check": "Error bar adequate for the 5% threshold",
+    "passed": true,
+    "evidence": "SEM 0.66% << 5%/2; consistent with prior W7-X SEMs 0.6-1.7%"
+   },
+   {
+    "check": "No GX patch involved",
+    "passed": true,
+    "evidence": "plan code_change = none; run.log shows stock version 3865a537"
+   }
+  ],
+  "lessons": [
+   "cd ladder is now 7.655/6.457/6.907/5.94 (npol 1-4): both cut BCs (cd, ep) drift downward with npol and had not converged at npol<=4; per the fail rule, next step is comparing cd vs ep convergence rates, not extending cd to npol=5",
+   "W7-X npol=4 ntheta=192 ny64/nx96 t_max=1200 costs 43.6 GPU-min (~0.123 s/step): use this measured s/step for future W7-X estimates at ntheta=192",
+   "job.out.nc from GX nonlinear runs may not contain time-series variables; the run.log 'Step ... Time = ... Q_i =' lines are the reliable time series (parse regex must allow multiple spaces after 'Time =')"
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261217-01-planner-263032",
+   "role": "planner",
+   "duration_s": 64.0,
+   "usd_total": 0.05699,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-01-reviewer-bae2b5",
+   "role": "reviewer",
+   "duration_s": 52.2,
+   "usd_total": 0.03712,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-01-planner_r2-bd1c87",
+   "role": "planner",
+   "duration_s": 111.9,
+   "usd_total": 0.05903,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-01-reviewer_r2-b2d2f4",
+   "role": "reviewer",
+   "duration_s": 32.9,
+   "usd_total": 0.00849,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-01-simulator-5b8c00",
+   "role": "simulator",
+   "duration_s": 122.6,
+   "usd_total": 0.00621,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-01-analyst-4b9420",
+   "role": "analyst",
+   "duration_s": 58.0,
+   "usd_total": 0.01642,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-01-auditor-f11c41",
+   "role": "auditor",
+   "duration_s": 59.3,
+   "usd_total": 0.01917,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-16T21:25:11+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-16T21:27:07+00:00",
+   "msg": "plans rejected"
+  },
+  {
+   "t": "2026-12-16T21:29:32+00:00",
+   "msg": "approved: W7-X continuous drifts npol=4 t_max=1200: does the second cut BC converge toward the flat linked value? (goal Q2+Q3)"
+  },
+  {
+   "t": "2026-12-16T22:20:41+00:00",
+   "msg": "verdict: refuted"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.21888888888888886,
+  "gx_commit": "3865a537",
+  "build_check": {}
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.0637,
+  "llm": 0.2034,
+  "gpu_live": 0.2933
+ },
+ "outcome": "RESULT (hypothesis refuted, meaningful negative)"
+}
