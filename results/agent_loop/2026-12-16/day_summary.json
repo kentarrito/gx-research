@@ -1,0 +1,53 @@
+{
+ "date_jst": "2026-12-16",
+ "cap_usd": 5.0,
+ "spent_usd": 4.7249,
+ "reserved_usd": 0,
+ "by_kind": {
+  "gpu_uncounted": 2.9946,
+  "reranker": 1.604,
+  "llm": 0.3723,
+  "gpu": 2.7486
+ },
+ "stop_reason": "budget: no budget for the next agent",
+ "infra_errors": [
+  "reranker attempt 1: instance 66088025 not ready after 1500s (machine 84216, status running 'success, running runpod/pytorch_1.0.2-cu1281-torch280-ubuntu2404/ssh', ssh rc=255 ssh: connect to host 38.34.175.110 port 31206: Connection refused; container log: .0-1ubuntu7.5). | rsync is already the newest version (3.2.8-0ubuntu0.24.04.1). | 0 upgraded, 0 newly installed, 0 to remove and 293 not upgraded. | rm: cannot remove '/etc/forward_port2': No such file or directory | Server listening on 0.0.0.0 port 22. | Server listening on :: port 22. | Tue Dec 15 21:01:06 UTC 2026 | Warning: Permanently added 'ssh5.vast.ai' (ED25519) to the list of known hosts.)",
+  "E20261216-01: jobs unfinished at teardown, partial output harvested: w7x_linked_npol1_ntheta96_t1200_fix2 (not_started)"
+ ],
+ "problems": {
+  "bc": {
+   "loops": 1,
+   "usd": 2.4403,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "problem budget: 0.06 USD of its 2.50 left < 0.6"
+  },
+  "nt": {
+   "loops": 1,
+   "usd": 2.1119,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "day stopped: budget: no budget for the next agent"
+  }
+ },
+ "experiments": [
+  {
+   "id": "E20261216-01",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "FAILED (all 4 GX jobs failed)",
+   "title": "W7-X linked npol=1 ntheta 96 and 144: two-point ntheta convergence of the cheapest tube (alternative to the single 2x jump)"
+  },
+  {
+   "id": "E20261216-02",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "NT step 6b (F060): shat=0.65 tri=-0.4 NT arm at t_max=2900, graded against the frozen PT shat=0.65 comparator on an equal [2000,2900) window"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 2.9946,
+ "finished_at": "2026-12-16T08:50:27+00:00"
+}

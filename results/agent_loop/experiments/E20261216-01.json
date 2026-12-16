@@ -352,9 +352,13 @@
   {
    "t": "2026-12-16T03:42:58+00:00",
    "msg": "verdict: inconclusive"
+  },
+  {
+   "t": "2026-12-16T08:50:13+00:00",
+   "msg": "E20261216-01: jobs unfinished at teardown, partial output harvested: w7x_linked_npol1_ntheta96_t1200_fix2 (not_started)"
   }
  ],
- "harvested": "2026-12-16T03:40:54+00:00",
+ "harvested": "2026-12-16T08:50:13+00:00",
  "gx": {
   "gpu": "RTX 3090",
   "dph": 0.23222222222222222,
@@ -373,5 +377,8 @@
   "llm": 0.174,
   "gpu_live": 1.5586
  },
- "outcome": "FAILED (all 4 GX jobs failed)"
+ "outcome": "FAILED (all 4 GX jobs failed)",
+ "unfinished_at_teardown": [
+  "w7x_linked_npol1_ntheta96_t1200_fix2 (not_started)"
+ ]
 }

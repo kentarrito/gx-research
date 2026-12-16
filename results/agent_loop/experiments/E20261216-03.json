@@ -1,0 +1,276 @@
+{
+ "id": "E20261216-03",
+ "date_jst": "2026-12-16",
+ "loop": 3,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "unfinished",
+ "created": "2026-12-16T06:20:26+00:00",
+ "plans": [
+  {
+   "title": "NT step 7a (F060): shat=1.6 tri=0 PT arm at t_max=3000 with the frozen [2000,3000) estimator + zero-GPU grading of the kept linear r(1.6) pair",
+   "hypothesis": "(a) With the validated delta-variation rule of E20261206-05 (only tri/tripri varied; all else fixed; adiabatic electrons; nperiod=1, boundary=linked), a fresh shat=1.6 tri=0 nonlinear run to t_max=3000 reaches a statistically usable saturated state on t=[2000,3000) and freezes the PT comparator Q_PT(1.6) for the later equal-window NT arm. (b) Zero-GPU (F038/F064): restoring the kept E20261215-05 linear jobs lin_shat16_tri0_gamma and lin_shat16_trim04_gamma (nperiod=2, same convention as all graded r(shat) points) shows r(1.6)=gamma(NT)/gamma(PT) < 1 by more than 2*sigma_r, continuing the monotone linear trend r = 0.936/0.791/0.568 at shat = 0.5/0.8/1.2.",
+   "motivation": "F060 prescribes exactly this as the next NT job: the shat=1.6 PT arm was planned in E20261215-05 but never run (only its linear pair exists), so R(1.6) has no valid comparator (the old 0.83 used nperiod=1 and is void). This experiment supplies the missing PT arm and, at zero GPU cost, completes the linear r(shat) curve to 1.6. Budget check: 1.09 USD left, 1 GPU-min ~ 0.0077 USD reserve -> ~141 GPU-min affordable; this experiment uses ~77 GPU-min. GPU estimate per F059: measured s/t for the closest comparable job (PT arm at comparable or lower shear; NT shat1.2 measured 1.40 s/t, PT shat1.6 ~1.19 s/t from F059's list) -> 1.19 s/t x 3000 x 1.3 = 4641 s = 77.4 GPU-min, under the 90-min job cap.",
+   "preregistered": {
+    "metric": "(a) Q_i = time mean of Diagnostics/HeatFlux_st summed over ky, samples with 2000 <= Grids/time < 3000, split into 10 equal sample-splits (np.array_split on the in-window samples; if <980 samples use the first 9*floor(n/10) samples); 2*SEM (ddof=1) over block means; drift = (mean last 5 blocks - mean first 5 blocks)/overall mean. (b) r(1.6) = gamma_max(NT)/gamma(PT) from Phi2_kyt fits (never omega_kxkyt), sigma_r from the 10%-of-gamma_max half-window rule of E20261215-04.",
+    "success_rule": "(a) Job gates all pass: exit 0, t_end >= 3000, finite Q, 2*SEM/Q <= 10%, |drift| <= 15%; then Q_PT(1.6) is registered as the frozen comparator. (b) r(1.6) < 1 with 1 - r(1.6) > 2*sigma_r.",
+    "fail_rule": "(a) Any job gate fails -> unsupported, no comparator frozen. (b) r(1.6) >= 1 or |1 - r(1.6)| <= 2*sigma_r -> linear monotone trend breaks at 1.6.",
+    "cases": "1 nonlinear job (shat=1.6, tri=0, tripri=0, t_max=3000, identical to E20261212-03's job.in except shat) + 2 restored linear jobs graded at zero GPU cost",
+    "error_bar": "Q_PT(1.6) error bar = 2*SEM over the 10 blocks; sigma_r from the frozen 10%-of-gamma_max half-window rule. Thresholds (10% saturation, 15% drift) are >=2x the error bars seen at all graded shat points (2SEM/Q was 2.3-4.9%)."
+   },
+   "runs": [
+    {
+     "name": "nl_shat16_tri0_t3000_fresh",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=1.6, tri=0, tripri=0, t_max=3000, nperiod=1, boundary=linked; all other Miller parameters, gradients, resolution identical to E20261212-03/E20261215-04 job.in",
+     "est_gpu_min": 77
+    },
+    {
+     "name": "zero_gpu_grade_lin_shat16_pair",
+     "base_input": "gx_restore E20261215-05",
+     "changes": "no run; restore and grade lin_shat16_tri0_gamma and lin_shat16_trim04_gamma output already kept on the EC2",
+     "est_gpu_min": 0
+    }
+   ],
+   "est_gpu_min_total": 77,
+   "addresses_feedback": [
+    "F060",
+    "F059",
+    "F038",
+    "F002",
+    "F064"
+   ]
+  },
+  {
+   "title": "NT step 7a-alt (one-day R(1.6)): both shat=1.6 arms at t_max=2100 with an equal [2000,2100) window, grading R(1.6) today within the 120 GPU-min cap",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri=-0.4, tripri=-0.8 varied; all else fixed; adiabatic electrons; nperiod=1, boundary=linked), the NT flux ratio at high shear R(1.6)=Q_i(tri=-0.4)/Q_i(tri=0), measured on the equal window [2000,2100) from two fresh runs, is below 1 by more than 2*sigma_R, extending the R(shat) sequence 1.133 (0.5) / 1.02-null (0.65) / 0.854 (0.8) / 0.703 (1.2) per Merlo 2023.",
+   "motivation": "F060 wants the shat=1.6 pair. Plan 1 (PT arm only, 77 min) is the safe budget choice but yields no physics verdict today. This alternative completes R(1.6) in one day with strictly equal t_max, resolution, window and estimator (F002), but the 120 GPU-min cap forces a shorter t_max: measured s/t (F059: PT shat1.6 ~1.19, NT shat1.2 1.40) x t_max x 1.3 gives PT 1.19x2100x1.3 = 54 min, NT 1.40x2100x1.3 = 65 min, total 119 <= 120. Honest risk, stated up front: the [2000,2100) window is ~10x shorter than the frozen [2000,3000) windows, so 2*SEM/Q will likely be ~2-3x larger than the 2.3-4.9% seen on long windows and the verdict may be inconclusive; the runs still produce usable PT/NT outputs that longer-window follow-ups can extend. Budget check: 1.09 USD ~ 141 GPU-min affordable; 119 min ~ 0.92 USD.",
+   "preregistered": {
+    "metric": "R(1.6) = Q_i(NT)/Q_i(PT), each Q_i = time mean of Diagnostics/HeatFlux_st summed over ky on samples with 2000 <= Grids/time < 2100 (both arms), 10 equal sample-splits (np.array_split; if <200 samples use the first 9*floor(n/10) samples), 2*SEM (ddof=1); sigma_R = R*sqrt((SEM_NT/Q_NT)^2 + (SEM_PT/Q_PT)^2). Saturation gates per arm: 2*SEM/Q <= 15% (relaxed from 10% for the short window, fixed now), |drift(last5-first5)/mean| <= 20%.",
+    "success_rule": "Both jobs pass gates (exit 0, t_end >= 2100, finite Q, saturation, drift) AND R(1.6) < 1 - 2*sigma_R.",
+    "fail_rule": "Any job gate fails -> unsupported. |R(1.6) - 1| <= 2*sigma_R -> inconclusive-null. R(1.6) > 1 -> NT increases flux at shat=1.6.",
+    "cases": "2 nonlinear jobs, both t_max=2100, identical except tri=0/tripri=0 vs tri=-0.4/tripri=-0.8, shat=1.6, nperiod=1, boundary=linked",
+    "error_bar": "sigma_R from the matched-estimator formula; the success bar (2*sigma_R) is computed from the runs themselves so it self-consistently exceeds the error bar; expect ~0.06-0.12 based on scaled-up short-window SEMs."
+   },
+   "runs": [
+    {
+     "name": "nl_shat16_tri0_t2100_fresh",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=1.6, tri=0, tripri=0, t_max=2100, nperiod=1, boundary=linked; all else identical to E20261212-03 job.in",
+     "est_gpu_min": 54
+    },
+    {
+     "name": "nl_shat16_trim04_t2100_fresh",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=1.6, tri=-0.4, tripri=-0.8, t_max=2100, nperiod=1, boundary=linked; all else identical to E20261216-02 NT job.in except shat",
+     "est_gpu_min": 65
+    }
+   ],
+   "est_gpu_min_total": 119,
+   "addresses_feedback": [
+    "F060",
+    "F059",
+    "F002"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 2,
+  "decision": "approve",
+  "novelty": "The specific measurement — R(1.6)=Q_i(tri=-0.4)/Q_i(tri=0) at shat=1.6 with adiabatic electrons in GX Cyclone Miller geometry — is not in the literature. Merlo 2023 (PoP, doi 10.1063/5.0167292) and Singh 2024 (NF, doi 10.1088/1741-4326/ad9ea0) establish the NT-reduces-ITG-transport trend and its shear dependence in GENE, but neither reports this (delta, shat)=(−0.4, 1.6) adiabatic-electron point; the experiment fills in one point of an ongoing GX R(shat) curve (1.133/1.02/0.854/0.703 at 0.5/0.65/0.8/1.2). This is a valid incremental extension, not a replication of a published result.",
+  "feasibility": "Feasible in GX: both runs are the existing Cyclone Miller adiabatic-electron nonlinear input with only shat/tri/tripri/t_max changed (all valid Input keys), nperiod=1, boundary=linked — same convention as the graded R(0.5)/R(0.8)/R(1.2) points. Budget arithmetic checks out per F059: PT 1.19 s/t x 2100 x 1.3 = 54 min, NT 1.40 x 2100 x 1.3 = 65 min, total 119 <= 120-min experiment cap, each job under the 90-min job cap, and 119 GPU-min x 0.0077 USD/min = 0.92 USD against 0.96 USD left. Equal t_max/resolution/window on both arms satisfies F002; sigma_R uses the F050 formula; the PT-first ordering matches F060 (its shat=0.65 NT arm is already graded as the 1.02-null, per the plan's R sequence). Risks are honestly stated: the [2000,2100) window gives ~sqrt(10) larger SEMs than the frozen [2000,3000) windows, so the relaxed 15%/20% gates may fire and yield an inconclusive-null — that is a registered fail outcome, not a judgment call. One flag for the simulator: the plan's budget check cites 1.09 USD left but the loop header says 0.96 USD; still fits (0.92 <= 0.96) but with ~0.04 USD slack, so queue the PT job first and do not stack anything behind it.",
+  "closest_prior_work": [
+   {
+    "title": "On the effect of negative triangularity on ion temperature gradient turbulence in tokamaks",
+    "url": "https://doi.org/10.1063/5.0167292",
+    "relation": "Merlo 2023 PoP: linear+nonlinear electrostatic ITG flux-tube study of triangularity; finds NT transport lower than PT (triangularity raises transport more when positive) — the trend R(shat) this experiment extends to shat=1.6 in GX with adiabatic electrons; does not report the shat=1.6 Cyclone point"
+   },
+   {
+    "title": "How does negative triangularity mitigate ITG turbulence and transport?",
+    "url": "https://doi.org/10.1088/1741-4326/ad9ea0",
+    "relation": "Singh 2024 NF: GENE Miller mechanism study of NT mitigation of ITG with adiabatic-ion/kinetic-electron focus; motivating reference for the shear dependence, not the same parameter scan"
+   },
+   {
+    "title": "Physical insights from the aspect ratio dependence of turbulence in negative triangularity plasmas",
+    "url": "https://doi.org/10.1088/1361-6587/ad4d1d",
+    "relation": "Balestri 2021/2024 PPCF: GENE NT vs PT flux-tube scans (aspect ratio, shear) showing shaping benefit depends on shear; closest published shear-dependence context"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 2 beats Plan 1 on three grounds. (1) F060 compliance: Plan 1's part (b) grades the kept E20261215-05 linear pair claiming they are nperiod=2 'same convention as all graded r(shat) points', but F060 explicitly checked the kept job.in and found E20261215-05's linear pair used nperiod=1 (only E20261214-06 used nperiod=2) and is 'not comparable' — so part (b)'s premise is factually wrong and its fail rule would fire spuriously. Worse, Plan 1's fail rule (b) says the outcome would be 'linear monotone trend breaks at 1.6', which F060 explicitly forbids citing. Plan 2 has no such violations. (2) Physics yield per GPU-min: Plan 1 (77 min) only freezes a comparator with no verdict today, while Plan 2 (119 min) delivers R(1.6) with strictly equal windows, the correct F050 sigma_R formula, and measured F059 s/t values; the extra 42 min is affordable (0.92 vs 0.96 USD left). (3) Plan 2's relaxed-but-pre-fixed gates make a weak-statistics outcome register as an honest inconclusive-null rather than a judgment call. Plan 1's only advantage (a longer [2000,3000) PT window) can be recovered later by extending both arms, since Plan 2's outputs remain usable.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "NT step 7a-alt (one-day R(1.6)): both shat=1.6 arms at t_max=2100 with an equal [2000,2100) window, grading R(1.6) today within the 120 GPU-min cap",
+  "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri=-0.4, tripri=-0.8 varied; all else fixed; adiabatic electrons; nperiod=1, boundary=linked), the NT flux ratio at high shear R(1.6)=Q_i(tri=-0.4)/Q_i(tri=0), measured on the equal window [2000,2100) from two fresh runs, is below 1 by more than 2*sigma_R, extending the R(shat) sequence 1.133 (0.5) / 1.02-null (0.65) / 0.854 (0.8) / 0.703 (1.2) per Merlo 2023.",
+  "motivation": "F060 wants the shat=1.6 pair. Plan 1 (PT arm only, 77 min) is the safe budget choice but yields no physics verdict today. This alternative completes R(1.6) in one day with strictly equal t_max, resolution, window and estimator (F002), but the 120 GPU-min cap forces a shorter t_max: measured s/t (F059: PT shat1.6 ~1.19, NT shat1.2 1.40) x t_max x 1.3 gives PT 1.19x2100x1.3 = 54 min, NT 1.40x2100x1.3 = 65 min, total 119 <= 120. Honest risk, stated up front: the [2000,2100) window is ~10x shorter than the frozen [2000,3000) windows, so 2*SEM/Q will likely be ~2-3x larger than the 2.3-4.9% seen on long windows and the verdict may be inconclusive; the runs still produce usable PT/NT outputs that longer-window follow-ups can extend. Budget check: 1.09 USD ~ 141 GPU-min affordable; 119 min ~ 0.92 USD.",
+  "preregistered": {
+   "metric": "R(1.6) = Q_i(NT)/Q_i(PT), each Q_i = time mean of Diagnostics/HeatFlux_st summed over ky on samples with 2000 <= Grids/time < 2100 (both arms), 10 equal sample-splits (np.array_split; if <200 samples use the first 9*floor(n/10) samples), 2*SEM (ddof=1); sigma_R = R*sqrt((SEM_NT/Q_NT)^2 + (SEM_PT/Q_PT)^2). Saturation gates per arm: 2*SEM/Q <= 15% (relaxed from 10% for the short window, fixed now), |drift(last5-first5)/mean| <= 20%.",
+   "success_rule": "Both jobs pass gates (exit 0, t_end >= 2100, finite Q, saturation, drift) AND R(1.6) < 1 - 2*sigma_R.",
+   "fail_rule": "Any job gate fails -> unsupported. |R(1.6) - 1| <= 2*sigma_R -> inconclusive-null. R(1.6) > 1 -> NT increases flux at shat=1.6.",
+   "cases": "2 nonlinear jobs, both t_max=2100, identical except tri=0/tripri=0 vs tri=-0.4/tripri=-0.8, shat=1.6, nperiod=1, boundary=linked",
+   "error_bar": "sigma_R from the matched-estimator formula; the success bar (2*sigma_R) is computed from the runs themselves so it self-consistently exceeds the error bar; expect ~0.06-0.12 based on scaled-up short-window SEMs."
+  },
+  "runs": [
+   {
+    "name": "nl_shat16_tri0_t2100_fresh",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=1.6, tri=0, tripri=0, t_max=2100, nperiod=1, boundary=linked; all else identical to E20261212-03 job.in",
+    "est_gpu_min": 54
+   },
+   {
+    "name": "nl_shat16_trim04_t2100_fresh",
+    "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+    "changes": "shat=1.6, tri=-0.4, tripri=-0.8, t_max=2100, nperiod=1, boundary=linked; all else identical to E20261216-02 NT job.in except shat",
+    "est_gpu_min": 65
+   }
+  ],
+  "est_gpu_min_total": 119,
+  "addresses_feedback": [
+   "F060",
+   "F059",
+   "F002"
+  ]
+ },
+ "preregistered": {
+  "metric": "R(1.6) = Q_i(NT)/Q_i(PT), each Q_i = time mean of Diagnostics/HeatFlux_st summed over ky on samples with 2000 <= Grids/time < 2100 (both arms), 10 equal sample-splits (np.array_split; if <200 samples use the first 9*floor(n/10) samples), 2*SEM (ddof=1); sigma_R = R*sqrt((SEM_NT/Q_NT)^2 + (SEM_PT/Q_PT)^2). Saturation gates per arm: 2*SEM/Q <= 15% (relaxed from 10% for the short window, fixed now), |drift(last5-first5)/mean| <= 20%.",
+  "success_rule": "Both jobs pass gates (exit 0, t_end >= 2100, finite Q, saturation, drift) AND R(1.6) < 1 - 2*sigma_R.",
+  "fail_rule": "Any job gate fails -> unsupported. |R(1.6) - 1| <= 2*sigma_R -> inconclusive-null. R(1.6) > 1 -> NT increases flux at shat=1.6.",
+  "cases": "2 nonlinear jobs, both t_max=2100, identical except tri=0/tripri=0 vs tri=-0.4/tripri=-0.8, shat=1.6, nperiod=1, boundary=linked",
+  "error_bar": "sigma_R from the matched-estimator formula; the success bar (2*sigma_R) is computed from the runs themselves so it self-consistently exceeds the error bar; expect ~0.06-0.12 based on scaled-up short-window SEMs."
+ },
+ "jobs": [
+  {
+   "job": "nl_shat16_trim04_t2100_fresh",
+   "est_min": 65.0,
+   "dir": "/workspace/agent_runs/E20261216-03/nl_shat16_trim04_t2100_fresh",
+   "submitted": "2026-12-16T06:27:40+00:00",
+   "by_run": "E20261216-03-simulator-1938f7",
+   "reserved_usd": 0.5031,
+   "build": "stock",
+   "status": "killed",
+   "gpu_s": 7860
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261216-03",
+  "n_jobs": 1,
+  "n_ok": 0,
+  "gpu_s_total": 7860,
+  "jobs": [
+   {
+    "job": "nl_shat16_trim04_t2100_fresh",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [
+     "killed by the time limit (2x the estimate)"
+    ],
+    "exit_code": 124,
+    "gpu_s": 7860,
+    "n_times": 1122,
+    "t_end": 1906.3241318606304,
+    "nonlinear": {
+     "Q_mean_2nd_half": 2.0466151237487793,
+     "Q_sigma_block": 0.043152177698975204,
+     "Q_3rd_quarter": 2.0118050575256348,
+     "Q_4th_quarter": 2.08130145072937,
+     "saturated": true
+    },
+    "status": "killed"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261216-03 (NT step 7a-alt, R(1.6) at shat=1.6): PRE-REGISTERED METRIC NOT COMPUTABLE; verdict per the frozen fail rule = \"Any job gate fails -> unsupported\".\n\nEvidence:\n1. Only ONE of the two pre-registered jobs exists: nl_shat16_trim04_t2100_fresh (NT arm). The PT arm nl_shat16_tri0_t2100_fresh was never run (absent from verifier output; no folder in /workspace/agent_runs/E20261216-03/), so Q_PT(1.6) and R(1.6) cannot be formed. The registry's approved plan (step 7a-alt) lists both runs, so this is a simulator-side omission, not a plan change.\n2. The NT job was killed by the time limit: exit_code 124, t_end = 1906.32 < 2100 gate, 1122 samples, finite Q. It thus fails the pre-registered job gates (exit 0, t_end >= 2100) and the pre-registered window [2000,2100) contains ZERO samples in both arms by construction (even a completed PT run would have matched only against a killed NT arm).\n3. Descriptive (NOT pre-registered, fallback windows since [2000,2100) is empty) NT numbers, estimator as registered (HeatFlux_st summed over ky; 10 equal np.array_split blocks, ddof=1; script /workspace/agent_runs/E20261216-03/analysis.py):\n   - [953.2, 1906.3) (= 2nd half): Q_NT = 2.0467, 2*SEM = 0.0818 (2*SEM/Q = 4.0%), n=560, drift = +3.4% -> passes the relaxed 15% saturation and 20% drift gates on this window.\n   - [1700, 1906.3): Q_NT = 2.0368, 2*SEM = 0.0634 (3.1%), n=121, drift = +2.7%.\n   - Quarter trend (verifier): 2.012 (3rd quarter) vs 2.081 (4th quarter), ~3.5% difference — quasi-stationary, consistent with the verifier's \"saturated: true\".\n4. No verdict on the physics: R(1.6) is undefined, so neither the success rule (R < 1 - 2*sigma_R) nor the null/refute branches apply; the fail rule \"any job gate fails -> unsupported\" fires.\n\nNo failed jobs beyond the one killed job; no suspicious data (finite, saturated, low block noise). The NT output (t up to 1906, quasi-saturated Q~2.05) is usable as a comparator for a future PT shat=1.6 run if a later plan pre-registers that cross-day comparison with a matched window.",
+  "numbers": {
+   "verdict_per_preregistered_fail_rule": "unsupported (NT job gate fails: exit_code=124, t_end=1906.32 < 2100; PT arm absent, R(1.6) not computable)",
+   "nl_shat16_trim04_t2100_fresh": {
+    "status": "killed at GPU time limit (exit 124)",
+    "t_end": 1906.3241318606304,
+    "n_times": 1122,
+    "preregistered_window_[2000,2100)": "EMPTY (0 samples, run ended before 2000)",
+    "fallback_Q_NT_[953.2,1906.3)_2nd_half": {
+     "Q": 2.046678304672241,
+     "2SEM": 0.08180514914463796,
+     "rel_2SEM_over_Q": 0.03996971529814422,
+     "n": 560
+    },
+    "fallback_Q_NT_[1700,1906)": {
+     "Q": 2.0368220806121826,
+     "2SEM": 0.06341514952930546,
+     "rel_2SEM_over_Q": 0.03113435882934142,
+     "n": 121,
+     "drift_last5_minus_first5_over_mean": 0.02731506264701843
+    },
+    "verifier_Q_3rd_quarter": 2.0118050575256348,
+    "verifier_Q_4th_quarter": 2.08130145072937,
+    "verifier_Q_mean_2nd_half": 2.0466151237487793
+   },
+   "nl_shat16_tri0_t2100_fresh": "NOT RUN (not in verifier output; no job folder on the instance)",
+   "R_1.6": "not computed (PT arm missing)",
+   "computation": "Q = time mean of netCDF Diagnostics/HeatFlux_st (dims (time, s), 1122x1) summed over ky; SEM from 10 equal np.array_split block means, ddof=1; script /workspace/agent_runs/E20261216-03/analysis.py"
+  }
+ },
+ "verdict": null,
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261216-03-planner-b52575",
+   "role": "planner",
+   "duration_s": 200.3,
+   "usd_total": 0.1143,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261216-03-reviewer-4cdb29",
+   "role": "reviewer",
+   "duration_s": 78.6,
+   "usd_total": 0.10359,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261216-03-simulator-1938f7",
+   "role": "simulator",
+   "duration_s": 201.3,
+   "usd_total": 0.25524,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261216-03-analyst-05bde0",
+   "role": "analyst",
+   "duration_s": 69.7,
+   "usd_total": 0.04724,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-16T06:20:26+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-16T06:25:06+00:00",
+   "msg": "approved: NT step 7a-alt (one-day R(1.6)): both shat=1.6 arms at t_max=2100 with an equal [2000,2100) window, grading R(1.6) today within the 120 GPU-min cap"
+  },
+  {
+   "t": "2026-12-16T08:49:22+00:00",
+   "msg": "unfinished at day end (budget: no budget for the next agent)"
+  }
+ ],
+ "harvested": "2026-12-16T08:50:22+00:00",
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.23222222222222222,
+  "gx_commit": "3865a537",
+  "build_check": {
+   "job": "cbc_build_check_1797368965",
+   "status": "ok",
+   "gamma_max": 0.14311637347747339,
+   "ky_at_max": 0.4000000059604645,
+   "pass": true
+  }
+ }
+}
