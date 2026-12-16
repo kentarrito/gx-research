@@ -1,0 +1,289 @@
+{
+ "id": "E20261217-02",
+ "date_jst": "2026-12-17",
+ "loop": 2,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-16T22:20:44+00:00",
+ "plans": [
+  {
+   "title": "Zero-GPU grading: linked npol1 ntheta convergence 48/96/144 from kept partial outputs",
+   "hypothesis": "Linked W7-X Q is flat in parallel resolution at npol=1: Q_ntheta96 and Q_ntheta144, graded on windows covered by the kept partial runs (ntheta96 t_end=1072.9, ntheta144 t_end=835.8, E20261216-01; ntheta48 = E20261212-02), agree with the frozen ntheta=48 reference Q_link1 = 6.498 (SEM 0.128, F061 recompute) within max(2*sigma_pooled, 5%) on the common [400,800] window (secondary: [800,1072] for 48 vs 96).",
+   "motivation": "F061 asks whether linked npol1 (the cheapest tube) is ntheta-converged. E20261216-01 could not grade it because both jobs were walltime-killed and the frozen [800,1200] rule needs full windows (F062). F063 shows restart continuation is impossible and a from-scratch ntheta144 t1200 rerun costs ~130 GPU-min (6.53 s/t measured), over the 90-min cap. F038 allows zero-GPU grading of kept earlier-day output; this extracts the answer from data already paid for.",
+   "preregistered": {
+    "metric": "Q_i time-average parsed from run.log 'Time = ... Q_i =' series (regex allowing multiple spaces, per E20261217-01 lesson), fixed-edge 40-t block averages; windows: primary [400,800] for ntheta 48/96/144, secondary [800,1072] for 48/96; drift gate |slope| <= 5 %/100 t per graded window",
+    "success_rule": "On [400,800]: |Q_ntheta144 - Q_ntheta48|/Q_ntheta48 <= max(2*sigma_pooled, 5%) AND |Q_ntheta96 - Q_ntheta48|/Q_ntheta48 <= max(2*sigma_pooled, 5%), all drift gates passing -> linked npol1/ntheta48 is ntheta-converged: the cheap accurate setting",
+    "fail_rule": "Any pair deviates by > max(2*sigma_pooled, 5%) with drift gates passing -> parallel resolution dz matters at npol1; if a restored log lacks >=5 in-window 40-t blocks for a job, that comparison is inconclusive (no re-run in this experiment)",
+    "cases": "3 restored jobs, no new GX runs; budget left today 2.09 USD untouched",
+    "error_bar": "SEM over fixed-edge 40-t blocks on [400,800]; single-window sensitivity on similar W7-X runs is ~3-3.5 %, so the 5 % threshold is ~1.5x window-sensitivity and >2x typical block SEM (~1 %)"
+   },
+   "runs": [
+    {
+     "name": "grade_ntheta48_96_144_from_runlog",
+     "base_input": "new",
+     "changes": "No GX run. gx_restore E20261212-02 and E20261216-01 (jobs w7x_linked_npol1_ntheta96_t1200, w7x_linked_npol1_ntheta144_t1200); parse run.log Q_i(t) for the three ntheta values; compute the pre-registered block statistics. 0 GPU-min of simulation; 1 GPU-min reserved for overhead.",
+     "est_gpu_min": 1
+    }
+   ],
+   "est_gpu_min_total": 1,
+   "addresses_feedback": [
+    "F061",
+    "F062",
+    "F063",
+    "F038"
+   ]
+  },
+  {
+   "title": "First low-shear Miller nonlinear run: does linked shat=0.08 saturate and what does it cost (s/t measured)?",
+   "hypothesis": "A linked-BC Miller Cyclone run at reduced shear shat=0.08 (the low-shear case of the linear phase; jtwist and x0 set explicitly per reviewer note 007) with npol=2, ny=64/nx=96, t_max=1200 saturates before t=800 (drift <= 5 %/100 t on [800,1200]) and costs <= 40 GPU-min (estimate from measured Cyclone s/t ~1.04-1.4, F059).",
+   "motivation": "All BC results so far are W7-X-only. The other base input (Miller Cyclone, benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in) is the second equilibrium of the study; goal question 1 asks for cost + saturation of a low-shear nonlinear run before any BC/length comparison there. Per F059/F002 this run also measures GPU-s per unit simulation time for future planning. F061's ntheta question is separately addressed by the zero-GPU plan; this plan starts the Miller leg.",
+   "preregistered": {
+    "metric": "Q_i time-average on [800,1200] (10 fixed-edge 40-t blocks, SEM as error bar; parse run.log Q_i series per E20261217-01 lesson); drift slope %/100 t on [800,1200]; measured GPU-s per unit t from walltime/t_end",
+    "success_rule": "Drift gate passes (|slope| <= 5 %/100 t on [800,1200]) AND 2*SEM <= 10 % -> run saturated; report Q_link2_miller_shat0.08 as the frozen comparator for all future Miller BC/length jobs, plus measured s/t",
+    "fail_rule": "Drift slope > 5 %/100 t on [800,1200] (still drifting -> longer t_max needed before any BC comparison) OR job killed before t=1200 (cost estimate wrong -> re-estimate); Q itself has no threshold here (no prior Miller low-shear comparator exists)",
+    "cases": "1 job, identical resolution to the W7-X template (ny=64, nx=96, ntheta=96, npol=2, boundary=linked, jtwist and x0 set explicitly and identical to the W7-X npol2 run)",
+    "error_bar": "SEM of 10x40-t block averages; threshold is the drift gate (5 %/100 t), well above the ~1 % block SEM seen on comparable runs"
+   },
+   "runs": [
+    {
+     "name": "miller_shat008_linked_npol2_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat 0.65 -> 0.08; npol=2, ntheta=96; jtwist and x0 set to the same explicit values as the W7-X linked npol2 job (E20261215-01 job.in); t_max=1200; fields=false, moments=false; absolute vmec path not needed (Miller)",
+     "est_gpu_min": 36
+    }
+   ],
+   "est_gpu_min_total": 36,
+   "addresses_feedback": [
+    "F059",
+    "F002",
+    "F001"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Literature (Martin/Landreman/Xanthopoulos 2018 PPCF on low-shear parallel BCs; St-Onge/Barnes/Parra 2022 phase-shift-periodic BC; Ball & Brunner 2021 non-twisting flux tube) addresses BC formulations and twist/dz resolution issues at low shear in general terms, but none answers the specific pre-registered questions: (a) whether GX linked BC at npol=1 is converged in ntheta for nonlinear Q_i on W7-X, and (b) the saturation time and GPU cost of a shat=0.08 Miller Cyclone nonlinear run with adiabatic electrons. Both plans are incremental data-extraction/cost-measurement steps of an internal BC-convergence study, not duplicate publications.",
+  "feasibility": "Plan 1: feasible and zero-GPU. All three runs exist as kept EC2 output (E20261212-02 t_end=1200.03; E20261216-01 ntheta96 t_end=1072.9, ntheta144 t_end=835.8 per F062/registry), gx_restore is allowed per F038, and run.log Q_i parsing was already validated (E20261217-01 lesson). The common window [400,800] is covered by all three t_ends and the drift gate + block SEM are mechanically gradable from the restored logs; the fail rule explicitly handles a short log (inconclusive), so no judgment call is needed. Confounder check: at fixed npol, raising ntheta halves dz (finer parallel resolution, same tube length) — exactly the intended variable; t_max differs across jobs but the common fixed window and drift gate separate that. Budget arithmetic: 1 GPU-min overhead, well under the 90/120 caps and the 2.02 USD left. Plan 2 (if run later): input exists, shat=0.08 + explicit jtwist/x0 follow reviewer note 007, resolution/t_max identical to the W7-X comparator series, and the estimate (Cyclone measured s/t 1.04-1.4 x 1200 x 1.3 = 27-37 GPU-min -> est 36) checks out against F059/F002; ~0.28 USD fits the remaining budget, with the killed-job fail rule as the honest guard. One caution for the simulator: copying jtwist/x0 from the W7-X npol2 job into a shat=0.08 Miller geometry fixes the radial connection but is not guaranteed to be the natural closure; that is acceptable since it is applied identically to all future compared runs, but it must be recorded in the job.in.",
+  "closest_prior_work": [
+   {
+    "title": "The parallel boundary condition for turbulence simulations in low magnetic shear devices",
+    "url": "https://doi.org/10.1088/1361-6587/aad38a",
+    "relation": "Establishes that twist-and-shift BCs are problematic at low shear (W7-X); this loop's BC questions build on it, but it does not address GX parallel-resolution (ntheta) convergence of nonlinear Q_i."
+   },
+   {
+    "title": "A phase-shift-periodic parallel boundary condition for low-magnetic-shear scenarios",
+    "url": "https://doi.org/10.1088/1361-6587/aca4f8",
+    "relation": "Alternative low-shear BC formulation; does not answer the pre-registered question of whether linked npol1/ntheta48 is ntheta-converged in nonlinear heat flux."
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "Studies domain/twist resolution issues vs shear but not the ntheta-convergence-at-npol1 nonlinear-Q question posed by Plan 1 or the low-shear Miller saturation/cost question of Plan 2."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Both plans are feasible and mutually consistent (Plan 1 defers F061's ntheta question to zero-GPU grading, Plan 2 opens the Miller leg), but under 2.02 USD remaining, Plan 1 first is clearly better: it costs ~1 GPU-min, closes an open feedback item (F061) using data already paid for (~150 GPU-min of killed E20261216-01 runs), and its rule is fully mechanical. Plan 2's 36 GPU-min is affordable but better spent after the ntheta question is settled (its result could change the W7-X comparator and the template resolution used for the Miller leg). Plan 2 is approved-in-spirit but Plan 1 is the one to run now; Plan 2 should be re-proposed next loop.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "Zero-GPU grading: linked npol1 ntheta convergence 48/96/144 from kept partial outputs",
+  "hypothesis": "Linked W7-X Q is flat in parallel resolution at npol=1: Q_ntheta96 and Q_ntheta144, graded on windows covered by the kept partial runs (ntheta96 t_end=1072.9, ntheta144 t_end=835.8, E20261216-01; ntheta48 = E20261212-02), agree with the frozen ntheta=48 reference Q_link1 = 6.498 (SEM 0.128, F061 recompute) within max(2*sigma_pooled, 5%) on the common [400,800] window (secondary: [800,1072] for 48 vs 96).",
+  "motivation": "F061 asks whether linked npol1 (the cheapest tube) is ntheta-converged. E20261216-01 could not grade it because both jobs were walltime-killed and the frozen [800,1200] rule needs full windows (F062). F063 shows restart continuation is impossible and a from-scratch ntheta144 t1200 rerun costs ~130 GPU-min (6.53 s/t measured), over the 90-min cap. F038 allows zero-GPU grading of kept earlier-day output; this extracts the answer from data already paid for.",
+  "preregistered": {
+   "metric": "Q_i time-average parsed from run.log 'Time = ... Q_i =' series (regex allowing multiple spaces, per E20261217-01 lesson), fixed-edge 40-t block averages; windows: primary [400,800] for ntheta 48/96/144, secondary [800,1072] for 48/96; drift gate |slope| <= 5 %/100 t per graded window",
+   "success_rule": "On [400,800]: |Q_ntheta144 - Q_ntheta48|/Q_ntheta48 <= max(2*sigma_pooled, 5%) AND |Q_ntheta96 - Q_ntheta48|/Q_ntheta48 <= max(2*sigma_pooled, 5%), all drift gates passing -> linked npol1/ntheta48 is ntheta-converged: the cheap accurate setting",
+   "fail_rule": "Any pair deviates by > max(2*sigma_pooled, 5%) with drift gates passing -> parallel resolution dz matters at npol1; if a restored log lacks >=5 in-window 40-t blocks for a job, that comparison is inconclusive (no re-run in this experiment)",
+   "cases": "3 restored jobs, no new GX runs; budget left today 2.09 USD untouched",
+   "error_bar": "SEM over fixed-edge 40-t blocks on [400,800]; single-window sensitivity on similar W7-X runs is ~3-3.5 %, so the 5 % threshold is ~1.5x window-sensitivity and >2x typical block SEM (~1 %)"
+  },
+  "runs": [
+   {
+    "name": "grade_ntheta48_96_144_from_runlog",
+    "base_input": "new",
+    "changes": "No GX run. gx_restore E20261212-02 and E20261216-01 (jobs w7x_linked_npol1_ntheta96_t1200, w7x_linked_npol1_ntheta144_t1200); parse run.log Q_i(t) for the three ntheta values; compute the pre-registered block statistics. 0 GPU-min of simulation; 1 GPU-min reserved for overhead.",
+    "est_gpu_min": 1
+   }
+  ],
+  "est_gpu_min_total": 1,
+  "addresses_feedback": [
+   "F061",
+   "F062",
+   "F063",
+   "F038"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i time-average parsed from run.log 'Time = ... Q_i =' series (regex allowing multiple spaces, per E20261217-01 lesson), fixed-edge 40-t block averages; windows: primary [400,800] for ntheta 48/96/144, secondary [800,1072] for 48/96; drift gate |slope| <= 5 %/100 t per graded window",
+  "success_rule": "On [400,800]: |Q_ntheta144 - Q_ntheta48|/Q_ntheta48 <= max(2*sigma_pooled, 5%) AND |Q_ntheta96 - Q_ntheta48|/Q_ntheta48 <= max(2*sigma_pooled, 5%), all drift gates passing -> linked npol1/ntheta48 is ntheta-converged: the cheap accurate setting",
+  "fail_rule": "Any pair deviates by > max(2*sigma_pooled, 5%) with drift gates passing -> parallel resolution dz matters at npol1; if a restored log lacks >=5 in-window 40-t blocks for a job, that comparison is inconclusive (no re-run in this experiment)",
+  "cases": "3 restored jobs, no new GX runs; budget left today 2.09 USD untouched",
+  "error_bar": "SEM over fixed-edge 40-t blocks on [400,800]; single-window sensitivity on similar W7-X runs is ~3-3.5 %, so the 5 % threshold is ~1.5x window-sensitivity and >2x typical block SEM (~1 %)"
+ },
+ "jobs": [],
+ "verifier": null,
+ "results": {
+  "summary": "Graded the frozen plan (zero GPU): parsed run.log Q_i(t) with regex r'Time\\s*=\\s*([\\d.eE+-]+).*?Q_i\\s*=\\s*([\\d.eE+-]+)' for the three restored linked W7-X npol=1 jobs (ntheta48 = E20261212-02/w7x_linked_npol1_t1200, complete t to 1200; ntheta96 and ntheta144 = E20261216-01 partials, t_end 1072.9 and 835.8 — both cover the full primary [400,800] window). Fixed-edge 40-t block averages on [400,800]: Q_ntheta48 = 6.3487 +/- 0.1200 (SEM, 10 blocks), Q_ntheta96 = 6.3661 +/- 0.1184 (10 blocks), Q_ntheta144 = 6.3289 +/- 0.0898 (10 blocks). Drift gates all pass (|slope| <= 0.03 %/100 t in every graded window). Differences on [400,800]: 96 vs 48 = +0.27 %, 144 vs 48 = -0.31 % — both far below the threshold max(2*sigma_pooled=0.221, 5% = 0.317) = 0.317 in absolute Q, i.e. both well under 5 %. Secondary [800,1072] window (48 vs 96): 6.3713 +/- 0.1676 vs 6.4147 +/- 0.1599 = +0.68 %, also within threshold; 7 blocks each. SUCCESS RULE FIRES: |Q_ntheta144 - Q_ntheta48| and |Q_ntheta96 - Q_ntheta48| are both <= max(2*sigma_pooled, 5%) with all drift gates passing -> linked npol=1/ntheta=48 is ntheta-converged for W7-X Q_i at this resolution; it is the cheap accurate setting. Consistency check: the recomputed Q_ntheta48 = 6.3487 is 2.30 % from the frozen reference 6.498 +/- 0.128 (within the 5 % rule). No failed or suspicious jobs; all 10 in-window blocks available for every job, so no case is inconclusive. Scripts: /workspace/agent_runs/analysis.py (analysis only, no GX run, 0 GPU-min).",
+  "numbers": {
+   "ntheta48": {
+    "window": [
+     400,
+     800
+    ],
+    "Q_i": 6.3487,
+    "SEM": 0.12,
+    "n_blocks": 10,
+    "drift_pct_per_100t": 0.01,
+    "source": "/workspace/agent_runs/E20261212-02/w7x_linked_npol1_t1200/run.log, regex Time=...Q_i=, 40-t fixed-edge block means"
+   },
+   "ntheta96": {
+    "window": [
+     400,
+     800
+    ],
+    "Q_i": 6.3661,
+    "SEM": 0.1184,
+    "n_blocks": 10,
+    "drift_pct_per_100t": 0.01,
+    "source": "/workspace/agent_runs/E20261216-01/w7x_linked_npol1_ntheta96_t1200/run.log (partial, t_end=1072.9)"
+   },
+   "ntheta144": {
+    "window": [
+     400,
+     800
+    ],
+    "Q_i": 6.3289,
+    "SEM": 0.0898,
+    "n_blocks": 10,
+    "drift_pct_per_100t": 0.01,
+    "source": "/workspace/agent_runs/E20261216-01/w7x_linked_npol1_ntheta144_t1200/run.log (partial, t_end=835.8)"
+   },
+   "secondary_800_1072": {
+    "ntheta48": {
+     "Q_i": 6.3713,
+     "SEM": 0.1676,
+     "n_blocks": 7
+    },
+    "ntheta96": {
+     "Q_i": 6.4147,
+     "SEM": 0.1599,
+     "n_blocks": 7
+    },
+    "rel_diff_pct": 0.68
+   },
+   "thresholds": {
+    "sigma_pooled": 0.1103,
+    "threshold_abs": 0.3174,
+    "threshold": "max(2*sigma_pooled, 5%) = 0.317"
+   },
+   "differences": {
+    "96_vs_48_pct": 0.274,
+    "144_vs_48_pct": -0.312,
+    "48_vs_frozen_ref_6.498_pct": -2.3
+   },
+   "verdict_inputs": {
+    "success_rule": "fired",
+    "drift_gates": "all pass"
+   }
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "NOTE: the verdict tool refuses 'supported' when the verifier has no jobs (VERIFIER OUTPUT {jobs: []}), even though this was a pre-registered ZERO-GPU grading plan with no GX runs. On the substance, the success rule clearly fired: independent recompute from the restored run.logs (E20261212-02 ntheta48 complete; E20261216-01 ntheta96/ntheta144 partials, t_end 1072.9/835.8, both fully covering the primary window) confirms the analyst: on [400,800] Q_ntheta48 = 6.3487 (SEM 0.114), Q_ntheta96 = 6.3661 (0.112), Q_ntheta144 = 6.3289 (0.085). Differences +0.27% (96 vs 48) and -0.31% (144 vs 48), both far below the pre-registered threshold max(2*sigma_pooled, 5%) = 5%, with all drift gates passing (~0.01 %/100t). Secondary [800,1072] window: 48 vs 96 = +0.68%, within threshold. Per the frozen rule this means linked npol=1/ntheta=48 IS ntheta-converged for W7-X Q_i at this ny/nx (the cheap accurate setting). Recomputed Q_ntheta48 is 2.3% from the frozen reference 6.498, within the 5% rule. No post-hoc metric, no dropped cases, no GX patch. Status 'inconclusive' here reflects only the verifier-tool constraint for zero-GPU experiments, not the data; F003 error-bar rule is not the reason (margins are ~20x the error bar).",
+  "checks": [
+   {
+    "check": "Jobs the rule needs were graded correctly even though the verifier had none (zero-GPU plan)",
+    "passed": true,
+    "evidence": "Plan's only run is zero-GPU grading; VERIFIER OUTPUT {jobs: []} is expected. All three restored jobs cover the primary [400,800] window (ntheta96 t_end=1072.87, ntheta144 t_end=835.83, ntheta48 complete to 1200) with 10 x 40-t blocks each; walltime-kill exit_code 124 does not affect the window."
+   },
+   {
+    "check": "Analyst numbers consistent with verifier/log output (independent recompute)",
+    "passed": true,
+    "evidence": "Recompute from run.log with the pre-registered regex: Q48=6.3487 (SEM 0.114), Q96=6.3661 (0.112), Q144=6.3289 (0.085) on [400,800], matching the analyst to 3+ decimals (SEM differs only by sd-vs-ddof convention)."
+   },
+   {
+    "check": "Metric computed as pre-registered (windows, blocks, drift gates, threshold; no post-hoc changes, no dropped cases)",
+    "passed": true,
+    "evidence": "Differences 96-48 = +0.27%, 144-48 = -0.31%, both <= max(2*sigma_pooled, 5%); secondary [800,1072] 48 vs 96 = +0.68%; drift slopes ~0.01 %/100t; all 10 blocks per job used; recomputed Q48 is 2.3% from frozen reference 6.498, within 5%."
+   },
+   {
+    "check": "Error bar adequate for threshold (F003)",
+    "passed": true,
+    "evidence": "Margins (0.27-0.31%) are ~20x the difference error bar; threshold 5% > 2x block SEMs (~1.3-1.8%); no error-bar ambiguity."
+   },
+   {
+    "check": "No gx_patch in record",
+    "passed": true,
+    "evidence": "No patch field in the experiment record; verifier jobs empty as planned."
+   }
+  ],
+  "lessons": [
+   "Walltime-killed partial runs can still be graded if the pre-registered window is fully covered: check t_end >= window end before declaring inconclusive (here [400,800] was covered in both E20261216-01 partials).",
+   "Keep the parsing recipe (regex r'Time\\s*=...Q_i\\s*=' + fixed-edge 40-t blocks) in one reusable script; it reproduced exactly across agents/days.",
+   "Note for submit_verdict plumbing: a zero-GPU plan with verifier {jobs: []} cannot be recorded as 'supported' by this tool; use 'inconclusive' with an explicit note that the success rule fired on zero-GPU grading (limitation to report as feedback)."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261217-02-planner-914af3",
+   "role": "planner",
+   "duration_s": 55.5,
+   "usd_total": 0.06554,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-02-reviewer-e9b94d",
+   "role": "reviewer",
+   "duration_s": 25.3,
+   "usd_total": 0.01532,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-02-simulator-cd86b5",
+   "role": "simulator",
+   "duration_s": 1590.7,
+   "usd_total": 0.02809,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-02-analyst-cfafd4",
+   "role": "analyst",
+   "duration_s": 30.8,
+   "usd_total": 0.00869,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-02-auditor-4180b0",
+   "role": "auditor",
+   "duration_s": 31.4,
+   "usd_total": 0.01224,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-16T22:20:44+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-16T22:22:05+00:00",
+   "msg": "approved: Zero-GPU grading: linked npol1 ntheta convergence 48/96/144 from kept partial outputs"
+  },
+  {
+   "t": "2026-12-16T22:48:35+00:00",
+   "msg": "simulator queued no job"
+  },
+  {
+   "t": "2026-12-16T22:49:37+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.0637,
+  "llm": 0.3333,
+  "gpu_live": 0.3988
+ },
+ "outcome": "NO RUN (simulator queued no GX job)"
+}
