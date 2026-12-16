@@ -1,0 +1,400 @@
+{
+ "id": "E20261217-03",
+ "date_jst": "2026-12-17",
+ "loop": 3,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-16T22:49:40+00:00",
+ "plans": [
+  {
+   "title": "Complete the matched-length BC set at npol=2: forced periodic and fix aspect vs the linked/cd/ep cluster",
+   "hypothesis": "At matched tube length npol=2, resolution (ny=64, nx=96, ntheta=96) and t_max=1200, the two remaining untested BCs — 'forced periodic' (no cut, no twist-shift join) and 'fix aspect' (cut at x0~y0, the shipped w7x input default) — agree with the established npol=2 cluster Q_link2=6.434 (SEM 1.18%, E20261215-01), Q_cd2=6.457 (SEM 1.14%, E20261214-03), Q_ep2=6.532 (SEM 1.71%, E20261210-03) within 5%. This would complete goal question 2 (BC choice at matched tube length) for ALL five GX boundary options and confirm that the npol=1 BC-class split (~6.4 vs ~7.4) was purely a tube-length artifact.",
+   "motivation": "The nonlinear BC comparison so far covers linked, exact periodic and continuous drifts (E20261215-01, E20261214-03, E20261217-01). Two BCs are missing at matched length: 'forced periodic' (never run nonlinearly in this problem) and 'fix aspect' (the default BC of the shipped W7-X input, so its cost/accuracy is directly relevant to users). npol=2 is the established cheap reference point where cd and ep already agree within 1.5% with linked, so it is the right length at which to test whether the remaining two BCs join the cluster. All BCs at npol=2 ntheta=96 also share the same ntheta, so this is a clean single-variable comparison.",
+   "preregistered": {
+    "metric": "Time-averaged ion heat flux Q_i (Q_GB) on the pre-saturation-frozen window [800,1200], 10 fixed-edge 40-t blocks (from run.log 'Time = ... Q_i =' series, regex r'Time\\s*=.*Q_i\\s*='), compared to frozen Q_link2 = 6.434 (SEM 1.18%).",
+    "success_rule": "Both jobs gradable (t_end >= 1200, exit 0) AND |Q_fp2 - 6.434|/6.434 <= 5% AND |Q_fa2 - 6.434|/6.434 <= 5%, with drift gate |slope| <= 0.5 %/100t on [800,1200] for each run. Then BC choice does not change Q at matched tube length npol=2 for any of the five GX BCs.",
+    "fail_rule": "If either |Q_fp2 - 6.434|/6.434 or |Q_fa2 - 6.434|/6.434 > 5% (with drift gate passed and both windows consistent: |[400,800] - [800,1200]|/value <= 3%), that BC does NOT join the cluster and the verdict is refuted. If a job is walltime-killed before t=1200 (window [800,1200] not fully covered by at least 10 points), the experiment is inconclusive.",
+    "cases": "2 jobs: w7x_fp_npol2_t1200 (boundary='forced periodic', npol=2, ntheta=96, ny=64, nx=96, t_max=1200, y0=21, jtwist/x0 set explicitly and identically to E20261215-01's linked npol2 job) and w7x_fa_npol2_t1200 (boundary='fix aspect', otherwise identical). All other keys identical to E20261215-01's job.in (species, beta=0, scheme rk3, cfl=1, init). Note: these are BC-comparison runs at reduced ny/nx=64/96 vs the shipped input's 96/96; every compared run (including the frozen comparators) uses this same reduced resolution.",
+    "error_bar": "Block average over 10 fixed-edge 40-t blocks on [800,1200]; SEM per run ~1-1.5% (measured 0.66-1.71% across all prior W7-X npol jobs); honest error of a time-averaged Q taken as 2*SEM + 1% window-systematic ~ 4%; threshold 5% > 2x the per-run SEM and > 1.25x the combined honest error."
+   },
+   "runs": [
+    {
+     "name": "w7x_fp_npol2_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='forced periodic'; npol=2; ntheta=96; ny=64; nx=96; y0=21; jtwist and x0 set explicitly and identically to E20261215-01's linked npol2 job.in; t_max=1200; vmec_file='/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute path, F052); t_max stays 1200 for all compared runs.",
+     "est_gpu_min": 45
+    },
+    {
+     "name": "w7x_fa_npol2_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='fix aspect'; npol=2; ntheta=96; ny=64; nx=96; y0=21; jtwist and x0 set explicitly and identically to E20261215-01's linked npol2 job.in; t_max=1200; absolute vmec_file path.",
+     "est_gpu_min": 45
+    }
+   ],
+   "est_gpu_min_total": 90,
+   "addresses_feedback": [
+    "F059",
+    "F002",
+    "F061"
+   ]
+  },
+  {
+   "title": "Complete the npol=1 (cheapest tube) BC map: forced periodic and fix aspect vs linked and the cut BCs",
+   "hypothesis": "At npol=1, ntheta=48, ny=64, nx=96, t_max=1200 (matched to the frozen npol=1 references Q_link1 = 6.498, SEM 0.128 = 2.0%, E20261212-02; Q_ep1 = 7.353, E20261210-03; Q_cd1 = 7.6545, SEM 1.39%, E20261210-02), the two remaining BCs split the same way: 'forced periodic' (no cut, no twist-shift join) lands within 5% of Q_link1 (both are non-cut boundary conditions at the same length), while 'fix aspect' (a cut BC) lands within 5% of the cut-BC values Q_ep1/Q_cd1 (~7.4-7.65) rather than Q_link1. This would show that at the shortest tube the BC *class* (cut vs non-cut), not the specific BC, sets Q — quantifying how much accuracy the cheapest tube sacrifices.",
+   "motivation": "The nonlinear BC matrix (goal question 2) is missing two BCs: 'forced periodic' and 'fix aspect' (the shipped W7-X input's default). Plan A tests them at npol=2; this alternative tests them at npol=1, where all three existing references (link/ep/cd) are frozen and where a ntheta=48 job costs only ~30 GPU-min (measured linked npol1 ntheta48 s/t = 1.14, F059), so both BCs fit in one experiment with margin. If the class split holds at npol=1 too, the deliverable is a complete five-BC map at both lengths with a clear statement that cut vs non-cut is the discriminating variable at npol=1 and that it vanishes by npol=2 (E20261215-01).",
+   "preregistered": {
+    "metric": "Time-averaged Q_i (Q_GB) on the frozen window [800,1200], 10 fixed-edge 40-t blocks from run.log 'Time = ... Q_i =' series (regex r'Time\\s*=.*Q_i\\s*='), drift gate |slope| <= 0.5 %/100t per run.",
+    "success_rule": "Both jobs gradable (t_end >= 1200, exit 0) AND |Q_fp1 - Q_link1|/Q_link1 <= 5% (Q_link1 = 6.498) AND |Q_fa1 - Q_ep1|/Q_ep1 <= 5% (Q_ep1 = 7.353) — i.e. forced periodic joins the non-cut cluster and fix aspect joins the cut cluster at npol=1. Secondary (non-deciding): Q_fa1 vs Q_cd1 = 7.6545.",
+    "fail_rule": "If |Q_fp1 - Q_link1|/Q_link1 > 5% with the drift gate passed and both windows consistent (|[400,800] - [800,1200]|/value <= 3%), forced periodic does NOT join the non-cut cluster at npol=1 -> refuted. If |Q_fa1 - Q_ep1|/Q_ep1 > 5% AND |Q_fa1 - Q_link1|/Q_link1 <= 5%, fix aspect instead joins the non-cut cluster -> also a (different, informative) refutation of the class-split hypothesis. A walltime-killed job with t_end < 1200 (window not covered by >= 10 points) makes the experiment inconclusive.",
+    "cases": "2 jobs: w7x_fp_npol1_t1200 (boundary='forced periodic', npol=1, ntheta=48, ny=64, nx=96, y0=21, jtwist/x0 identical to E20261212-02's linked npol1 job.in, t_max=1200) and w7x_fa_npol1_t1200 (boundary='fix aspect', otherwise identical). Note: these are BC-comparison runs at reduced ny/nx=64/96 vs the shipped input's 96/96; every compared run (including frozen references) uses this same reduced resolution. ntheta=48 matches the frozen npol=1 references exactly, so the only changed variable per comparison is the boundary option.",
+    "error_bar": "Block average over 10 fixed-edge 40-t blocks on [800,1200]; per-run SEM expected ~0.7-2% (measured range over prior W7-X npol jobs); honest error of a time-averaged Q = 2*SEM + 1% window-systematic ~ 5%; threshold 5% >= the honest error and > 2x the reference SEM (2.0%); 6.498's own SEM 0.128 is propagated as sqrt(SEM_fp1^2 + 0.128^2) in the comparison."
+   },
+   "runs": [
+    {
+     "name": "w7x_fp_npol1_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='forced periodic'; npol=1; ntheta=48; ny=64; nx=96; y0=21; jtwist/x0 identical to E20261212-02's linked npol1 job.in; t_max=1200; vmec_file='/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute path, F052).",
+     "est_gpu_min": 30
+    },
+    {
+     "name": "w7x_fa_npol1_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "boundary='fix aspect'; npol=1; ntheta=48; ny=64; nx=96; y0=21; jtwist/x0 identical to E20261212-02's linked npol1 job.in; t_max=1200; absolute vmec_file path.",
+     "est_gpu_min": 30
+    }
+   ],
+   "est_gpu_min_total": 60,
+   "addresses_feedback": [
+    "F059",
+    "F002",
+    "F061",
+    "F069"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 2,
+  "decision": "approve",
+  "novelty": "Not answered in the literature. Searches (flux-tube BC / W7-X gyrokinetic heat flux) surface domain-geometry work (Ball & Brunner 2021 non-twisting flux tube, GENE-3D, GX paper) but no published comparison of GX's five parallel boundary options ('linked', 'forced periodic', 'exact periodic', 'continuous drifts', 'fix aspect') on time-averaged Q_i at matched tube length in a low-shear stellarator. Plan 2 completes the nonlinear five-BC map at npol=1 where the frozen references show a real cut-vs-non-cut split (Q_link1 6.498 vs Q_ep1 7.353 / Q_cd1 7.65), so it tests a falsifiable class-split hypothesis rather than confirming an already-known agreement.",
+  "feasibility": "Feasible. Both BC strings are valid GX inputs (src/parameters.cu: 'forced periodic'/'periodic' sets boundary_option_periodic; 'fix aspect' is handled with continuous drifts at parameters.cu:1216, VMEC-only, so it works with wout_w7x.nc). No code change. Budget arithmetic checks out: measured s/t for W7-X linked npol1 ntheta48 = 1.14 (F059) -> est = 1.14*1200*1.3 = 1780 s = 30 GPU-min per job, matching the plan; total 60 GPU-min <= 120 cap, each job <= 90 cap, USD reserve ~0.46 < 1.83 available. Both jobs match the frozen npol1 references (E20261212-02, E20261210-03/02) in npol=1, ntheta=48, ny=64, nx=96, t_max=1200, y0=21, so boundary is the single changed variable and the rule is gradable from run.log/netCDF without judgment. F052 absolute vmec_file path included. Note the 30-min estimate is extrapolated from the linked BC's s/t; 'forced periodic' and 'fix aspect' may have a somewhat different dt, but the 1.3x factor plus the 90-min per-job cap makes a walltime kill low-risk; simulator should still watch the run log and record actual s/t.",
+  "closest_prior_work": [
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "studies how the choice of flux-tube domain/boundary geometry affects convergence and cost of local gyrokinetic turbulence; closest methodological prior for BC/domain-shape comparisons, but does not compare GX's five parallel BC options at matched tube length"
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "the code used; documents the W7-X benchmark and boundary options but does not quantify Q vs BC choice at low shear"
+   },
+   {
+    "title": "GENE-3D: A global gyrokinetic turbulence code for stellarators",
+    "url": "https://doi.org/10.1016/j.jcp.2020.109694",
+    "relation": "alternative domain approach for stellarator turbulence; no direct BC-option comparison for flux-tube W7-X ITG Q_i"
+   },
+   {
+    "title": "Global gyrokinetic simulations of ITG turbulence in the magnetic configuration space of the Wendelstein 7-X stellarator",
+    "url": "https://doi.org/10.1088/1361-6587/aba858",
+    "relation": "W7-X ITG heat-flux reference simulations, but with a fixed flux-tube setup, not a BC comparison"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 2 is better on cost, cleanliness and information content. (a) Cost: 60 vs 90 GPU-min; Plan 1's ntheta=96 jobs are ~2x the per-job GPU cost of Plan 2's ntheta=48 jobs at measured s/t. (b) Single-variable: Plan 2 matches the frozen npol1 references exactly (ntheta=48, same resolution, t_max, window), whereas Plan 1's estimates (45 min) are padded well above the measured linked npol2 cost (22.9 GPU-min), and even a 'both join the cluster' result at npol2 adds little — E20261215-01 already showed link/cd/ep agree within 1.5% there, so Plan 1 mostly confirms a near-certain outcome. Plan 2 instead tests where a real effect exists: whether forced periodic behaves as non-cut and fix aspect as cut at the shortest tube. (c) Gradability: Plan 2's success/fail rules enumerate all outcomes (fp joins either cluster; fa joins either cluster) so the verdict is a rule that fired, not a judgment call. Caveat passed to planner/simulator: the killed E20261216-01 linked-npol1 ntheta96 jobs (F061/F062) still need completion via restart for the F061 resolution check — that is a separate, cheap experiment and does not block this one.",
+  "n_searches": 2
+ },
+ "plan": {
+  "title": "Complete the npol=1 (cheapest tube) BC map: forced periodic and fix aspect vs linked and the cut BCs",
+  "hypothesis": "At npol=1, ntheta=48, ny=64, nx=96, t_max=1200 (matched to the frozen npol=1 references Q_link1 = 6.498, SEM 0.128 = 2.0%, E20261212-02; Q_ep1 = 7.353, E20261210-03; Q_cd1 = 7.6545, SEM 1.39%, E20261210-02), the two remaining BCs split the same way: 'forced periodic' (no cut, no twist-shift join) lands within 5% of Q_link1 (both are non-cut boundary conditions at the same length), while 'fix aspect' (a cut BC) lands within 5% of the cut-BC values Q_ep1/Q_cd1 (~7.4-7.65) rather than Q_link1. This would show that at the shortest tube the BC *class* (cut vs non-cut), not the specific BC, sets Q — quantifying how much accuracy the cheapest tube sacrifices.",
+  "motivation": "The nonlinear BC matrix (goal question 2) is missing two BCs: 'forced periodic' and 'fix aspect' (the shipped W7-X input's default). Plan A tests them at npol=2; this alternative tests them at npol=1, where all three existing references (link/ep/cd) are frozen and where a ntheta=48 job costs only ~30 GPU-min (measured linked npol1 ntheta48 s/t = 1.14, F059), so both BCs fit in one experiment with margin. If the class split holds at npol=1 too, the deliverable is a complete five-BC map at both lengths with a clear statement that cut vs non-cut is the discriminating variable at npol=1 and that it vanishes by npol=2 (E20261215-01).",
+  "preregistered": {
+   "metric": "Time-averaged Q_i (Q_GB) on the frozen window [800,1200], 10 fixed-edge 40-t blocks from run.log 'Time = ... Q_i =' series (regex r'Time\\s*=.*Q_i\\s*='), drift gate |slope| <= 0.5 %/100t per run.",
+   "success_rule": "Both jobs gradable (t_end >= 1200, exit 0) AND |Q_fp1 - Q_link1|/Q_link1 <= 5% (Q_link1 = 6.498) AND |Q_fa1 - Q_ep1|/Q_ep1 <= 5% (Q_ep1 = 7.353) — i.e. forced periodic joins the non-cut cluster and fix aspect joins the cut cluster at npol=1. Secondary (non-deciding): Q_fa1 vs Q_cd1 = 7.6545.",
+   "fail_rule": "If |Q_fp1 - Q_link1|/Q_link1 > 5% with the drift gate passed and both windows consistent (|[400,800] - [800,1200]|/value <= 3%), forced periodic does NOT join the non-cut cluster at npol=1 -> refuted. If |Q_fa1 - Q_ep1|/Q_ep1 > 5% AND |Q_fa1 - Q_link1|/Q_link1 <= 5%, fix aspect instead joins the non-cut cluster -> also a (different, informative) refutation of the class-split hypothesis. A walltime-killed job with t_end < 1200 (window not covered by >= 10 points) makes the experiment inconclusive.",
+   "cases": "2 jobs: w7x_fp_npol1_t1200 (boundary='forced periodic', npol=1, ntheta=48, ny=64, nx=96, y0=21, jtwist/x0 identical to E20261212-02's linked npol1 job.in, t_max=1200) and w7x_fa_npol1_t1200 (boundary='fix aspect', otherwise identical). Note: these are BC-comparison runs at reduced ny/nx=64/96 vs the shipped input's 96/96; every compared run (including frozen references) uses this same reduced resolution. ntheta=48 matches the frozen npol=1 references exactly, so the only changed variable per comparison is the boundary option.",
+   "error_bar": "Block average over 10 fixed-edge 40-t blocks on [800,1200]; per-run SEM expected ~0.7-2% (measured range over prior W7-X npol jobs); honest error of a time-averaged Q = 2*SEM + 1% window-systematic ~ 5%; threshold 5% >= the honest error and > 2x the reference SEM (2.0%); 6.498's own SEM 0.128 is propagated as sqrt(SEM_fp1^2 + 0.128^2) in the comparison."
+  },
+  "runs": [
+   {
+    "name": "w7x_fp_npol1_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary='forced periodic'; npol=1; ntheta=48; ny=64; nx=96; y0=21; jtwist/x0 identical to E20261212-02's linked npol1 job.in; t_max=1200; vmec_file='/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc' (absolute path, F052).",
+    "est_gpu_min": 30
+   },
+   {
+    "name": "w7x_fa_npol1_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "boundary='fix aspect'; npol=1; ntheta=48; ny=64; nx=96; y0=21; jtwist/x0 identical to E20261212-02's linked npol1 job.in; t_max=1200; absolute vmec_file path.",
+    "est_gpu_min": 30
+   }
+  ],
+  "est_gpu_min_total": 60,
+  "addresses_feedback": [
+   "F059",
+   "F002",
+   "F061",
+   "F069"
+  ]
+ },
+ "preregistered": {
+  "metric": "Time-averaged Q_i (Q_GB) on the frozen window [800,1200], 10 fixed-edge 40-t blocks from run.log 'Time = ... Q_i =' series (regex r'Time\\s*=.*Q_i\\s*='), drift gate |slope| <= 0.5 %/100t per run.",
+  "success_rule": "Both jobs gradable (t_end >= 1200, exit 0) AND |Q_fp1 - Q_link1|/Q_link1 <= 5% (Q_link1 = 6.498) AND |Q_fa1 - Q_ep1|/Q_ep1 <= 5% (Q_ep1 = 7.353) — i.e. forced periodic joins the non-cut cluster and fix aspect joins the cut cluster at npol=1. Secondary (non-deciding): Q_fa1 vs Q_cd1 = 7.6545.",
+  "fail_rule": "If |Q_fp1 - Q_link1|/Q_link1 > 5% with the drift gate passed and both windows consistent (|[400,800] - [800,1200]|/value <= 3%), forced periodic does NOT join the non-cut cluster at npol=1 -> refuted. If |Q_fa1 - Q_ep1|/Q_ep1 > 5% AND |Q_fa1 - Q_link1|/Q_link1 <= 5%, fix aspect instead joins the non-cut cluster -> also a (different, informative) refutation of the class-split hypothesis. A walltime-killed job with t_end < 1200 (window not covered by >= 10 points) makes the experiment inconclusive.",
+  "cases": "2 jobs: w7x_fp_npol1_t1200 (boundary='forced periodic', npol=1, ntheta=48, ny=64, nx=96, y0=21, jtwist/x0 identical to E20261212-02's linked npol1 job.in, t_max=1200) and w7x_fa_npol1_t1200 (boundary='fix aspect', otherwise identical). Note: these are BC-comparison runs at reduced ny/nx=64/96 vs the shipped input's 96/96; every compared run (including frozen references) uses this same reduced resolution. ntheta=48 matches the frozen npol=1 references exactly, so the only changed variable per comparison is the boundary option.",
+  "error_bar": "Block average over 10 fixed-edge 40-t blocks on [800,1200]; per-run SEM expected ~0.7-2% (measured range over prior W7-X npol jobs); honest error of a time-averaged Q = 2*SEM + 1% window-systematic ~ 5%; threshold 5% >= the honest error and > 2x the reference SEM (2.0%); 6.498's own SEM 0.128 is propagated as sqrt(SEM_fp1^2 + 0.128^2) in the comparison."
+ },
+ "jobs": [
+  {
+   "job": "w7x_fp_npol1_t1200",
+   "est_min": 30.0,
+   "dir": "/workspace/agent_runs/E20261217-03/w7x_fp_npol1_t1200",
+   "submitted": "2026-12-16T22:51:21+00:00",
+   "by_run": "E20261217-03-simulator-5b2bf4",
+   "reserved_usd": 0.2189,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 544
+  },
+  {
+   "job": "w7x_fa_npol1_t1200",
+   "est_min": 30.0,
+   "dir": "/workspace/agent_runs/E20261217-03/w7x_fa_npol1_t1200",
+   "submitted": "2026-12-16T22:51:33+00:00",
+   "by_run": "E20261217-03-simulator-5b2bf4",
+   "reserved_usd": 0.2189,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 583
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261217-03",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 1127,
+  "jobs": [
+   {
+    "job": "w7x_fa_npol1_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 583,
+    "n_times": 365,
+    "t_end": 1200.0442516637409,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.394915580749512,
+     "Q_sigma_block": 0.051563397565103516,
+     "Q_3rd_quarter": 6.294351577758789,
+     "Q_4th_quarter": 6.494385242462158,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_fp_npol1_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 544,
+    "n_times": 366,
+    "t_end": 1200.0132523296172,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.48926305770874,
+     "Q_sigma_block": 0.07746171804646168,
+     "Q_3rd_quarter": 6.5908050537109375,
+     "Q_4th_quarter": 6.388824462890625,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "Both E20261217-03 jobs completed (exit 0, t_end ~1200, 365-366 writes, 583/544 GPU-s ≈ 10/9 GPU-min). Frozen metric computed: time-averaged Q_i (Q_GB) over the pre-registered window [800,1200], 10 fixed-edge 40-t blocks, from run.log 'Time = ... Q_i =' series (same estimator as the frozen references). Results: Q_fp1 = 6.460 ± 0.121 (SEM 1.87%), Q_fa1 = 6.334 ± 0.118 (SEM 1.87%).\n\nComparisons: |Q_fp1 - Q_link1=6.498|/Q_link1 = 0.58% (0.21 sigma, combined SEM 0.176) — forced periodic joins the non-cut cluster as hypothesized. But |Q_fa1 - Q_ep1=7.353|/Q_ep1 = 13.9% (far beyond 5%), while |Q_fa1 - Q_link1|/Q_link1 = 2.5% (0.94 sigma, combined SEM 0.174): fix aspect statistically matches the linked/non-cut value and does NOT join the cut cluster (ep/cd ~7.35-7.65). This is the fail rule's second (informative) branch — fix aspect joins the non-cut cluster at npol=1.\n\nVERDICT IMPLICATION: inconclusive per the frozen rule, because both runs FAIL the pre-registered drift gate (|linear slope of Q on [800,1200]| <= 0.5 %/100t): fp = 0.99 %/100t, fa = 1.76 %/100t. The fail rule requires the drift gate passed to fire, so strictly neither rule fires. Note the gate is marginal vs noise (block SEM ~1.9%, so a 0.5%/100t slope over 400 t = 2% of Q is at the noise level); the window-consistency check |[400,800]-[800,1200]|/value = 2.3% (fp) and 1.7% (fa) passes the 3% criterion, supporting that the slopes are not secular drift. Auditor must decide whether the gate-failure (noise-level slope) makes this inconclusive or the fail rule's informative branch can be recorded; I did not redefine the rule.\n\nSubstance for the BC map: at npol=1 ALL THREE previously untested/cut BCs now land near Q~6.3-6.5, indistinguishable from linked within ~1-2 sigma: forced periodic 6.46 (0.6% from linked), fix aspect 6.33 (2.5% from linked, 13.9% from ep1). Combined with E20261215-01's npol=2 class-vanishing result, the npol=1 'cut vs non-cut' class split is NOT reproduced for fix aspect: fix aspect behaves like a non-cut BC at npol=1 in Q, unlike exact periodic (7.353) and continuous drifts (7.655) at the same settings.",
+  "numbers": {
+   "w7x_fp_npol1_t1200": {
+    "Q_800_1200": 6.4605,
+    "SEM_block": 0.121,
+    "relSEM_pct": 1.873,
+    "n_writes": 366,
+    "t_end": 1200.013,
+    "drift_slope_pct_per_100t": 0.988,
+    "drift_gate_0.5_pct_per_100t": "FAIL",
+    "Q_400_800": 6.608,
+    "window_consistency_pct": 2.283,
+    "blocks_40t": [
+     6.5917,
+     7.1318,
+     6.0146,
+     6.8438,
+     5.9589,
+     6.4426,
+     6.1255,
+     6.2727,
+     6.7836,
+     6.4397
+    ],
+    "d_vs_Q_link1_pct": -0.577,
+    "d_vs_Q_link1_sigma": 0.213,
+    "gpu_s": 544,
+    "exit_code": 0
+   },
+   "w7x_fa_npol1_t1200": {
+    "Q_800_1200": 6.3336,
+    "SEM_block": 0.1182,
+    "relSEM_pct": 1.867,
+    "n_writes": 365,
+    "t_end": 1200.044,
+    "drift_slope_pct_per_100t": 1.764,
+    "drift_gate_0.5_pct_per_100t": "FAIL",
+    "Q_400_800": 6.443,
+    "window_consistency_pct": 1.722,
+    "blocks_40t": [
+     6.3304,
+     5.3811,
+     6.486,
+     6.4218,
+     6.3539,
+     6.6795,
+     6.4629,
+     6.7313,
+     6.311,
+     6.1781
+    ],
+    "d_vs_Q_ep1_pct": -13.864,
+    "d_vs_Q_link1_pct": -2.53,
+    "d_vs_Q_link1_sigma": 0.94,
+    "gpu_s": 583,
+    "exit_code": 0
+   },
+   "references_frozen": {
+    "Q_link1": 6.498,
+    "SEM_link1": 0.128,
+    "Q_ep1": 7.353,
+    "Q_cd1": 7.6545
+   },
+   "method": "regex r'Time\\s*=.*Q_i\\s*=' on run.log -> (t, Q_i); window [800,1200]; 10 fixed-edge 40-t blocks (edges linspace 800..1200); Q = mean of block means, SEM = std(ddof=1)/sqrt(10); drift = |polyfit slope|/mean(Q)*100 per 100 t; script /workspace/agent_runs/E20261217-03/analysis.py; same estimator as E20261212-02 frozen references",
+   "verdict_note": "Both runs fail the frozen 0.5%/100t drift gate, so per the pre-registered rules neither success nor fail rule cleanly fires -> inconclusive as written; fail rule's informative branch (fix aspect joins non-cut cluster: 0.94 sigma from Q_link1, 13.9% from Q_ep1) is recorded for the auditor."
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "Both jobs passed the verifier and the analyst's numbers reproduce exactly with the frozen estimator (independent recompute: Q_fp1 = 6.4605 ± 0.121, Q_fa1 = 6.3336 ± 0.118 on [800,1200]; window consistency 2.28%/1.72% <= 3%). However, BOTH runs fail the pre-registered drift gate (|slope| <= 0.5 %/100t: fp = 0.99, fa = 1.76), so neither the success rule nor the fail rule fires as written — the fail rule's informative branch explicitly requires the drift gate passed. Per the frozen rule and F003 (no post-hoc redefinition), the verdict is inconclusive. Note the gate failure is at the noise level (block SEM ~1.9%; 0.5%/100t over 400 t ≈ 2% of Q) and the window-consistency check passes, but the rule text governs. Substance recorded non-decidingly: forced periodic (0.58% from Q_link1) joins the non-cut cluster as hypothesized; fix aspect (2.5% from Q_link1, 13.9% from Q_ep1) does NOT join the cut cluster, contradicting the class-split hypothesis.",
+  "checks": [
+   {
+    "check": "Both rule-needed jobs passed the verifier (exit 0, t_end ~1200.01/1200.04, out.nc present, finite, no log errors)",
+    "passed": true,
+    "evidence": "verifier: n_ok=2, gpu_s 583/544, n_times 365/366, saturated=true both"
+   },
+   {
+    "check": "Analyst numbers reproduce from run.log with the frozen estimator (spot-check both runs)",
+    "passed": true,
+    "evidence": "independent recompute: fa Q=6.3336 SEM=0.1182 slope=1.764%/100t wc=1.72%; fp Q=6.4605 SEM=0.1210 slope=-0.988%/100t wc=2.28% — matches analyst exactly"
+   },
+   {
+    "check": "Job inputs match the plan (only the boundary option differs between compared runs; npol=1, ntheta=48, ny=64, nx=96, y0=21, absolute vmec_file, t_max=1200)",
+    "passed": true,
+    "evidence": "grep of job.in confirms boundary='forced periodic' / 'fix aspect', all other keys identical to E20261212-02 linked npol1 reference setup"
+   },
+   {
+    "check": "Success rule fired (forced periodic within 5% of Q_link1 AND fix aspect within 5% of Q_ep1, drift gate passed)",
+    "passed": false,
+    "evidence": "fp passes |6.4605-6.498|/6.498=0.58% but fa gives |6.3336-7.353|/7.353=13.9% >> 5%; additionally BOTH runs fail the pre-registered drift gate (0.99 and 1.76 %/100t > 0.5)"
+   },
+   {
+    "check": "Fail rule fired",
+    "passed": false,
+    "evidence": "The fail rule's informative branch conditions (fa within 5% of Q_link1 at 2.5%, and 13.9% from Q_ep1) are met, but the rule explicitly requires the drift gate passed, and it is not (1.76 %/100t)"
+   },
+   {
+    "check": "Drift-gate failure is at the noise level (F003 margin-vs-error consideration)",
+    "passed": true,
+    "evidence": "block SEM ~1.9%, so a 0.5%/100t slope over the 400-t window (~2% of Q) is comparable to noise; window consistency passes (2.3%/1.7% <= 3%), so no secular drift is demonstrated; but the frozen rule was not redefined — status follows the rule text"
+   }
+  ],
+  "lessons": [
+   {
+    "lesson": "At npol=1 VMEC runs the pre-registered 0.5%/100t drift gate is unmeetable: block-to-block noise (~1.9% SEM) produces apparent slopes of 1-2%/100t that fail it while the [400,800] vs [800,1200] window consistency (<=3%) shows no secular drift. Next planner: pre-register the drift gate as a window-consistency test or scale the slope gate to ~2x block SEM, before seeing data."
+   },
+   {
+    "lesson": "Substantively (non-deciding): at npol=1 fix aspect lands at Q=6.33 (2.5% from linked, 13.9% from exact periodic), i.e. fix aspect does NOT join the cut cluster {ep 7.35, cd 7.65}; forced periodic (6.46, 0.58% from linked) joins the non-cut cluster. The npol=1 'cut vs non-cut' class split fails for fix aspect. The class-split question at npol=1 remains open pending a decision on how to handle the noise-level drift gate."
+   },
+   {
+    "lesson": "Both npol=1 BC jobs cost only ~9-10 GPU-min (544/583 s) at ntheta=48, ny=64, nx=96, t_max=1200 — much cheaper than the 30-min estimate; five-BC npol=1 maps are affordable."
+   }
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261217-03-planner-868126",
+   "role": "planner",
+   "duration_s": 43.7,
+   "usd_total": 0.02401,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-03-reviewer-da8df7",
+   "role": "reviewer",
+   "duration_s": 31.4,
+   "usd_total": 0.02718,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-03-simulator-5b2bf4",
+   "role": "simulator",
+   "duration_s": 40.0,
+   "usd_total": 0.0123,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-03-analyst-4d53e9",
+   "role": "analyst",
+   "duration_s": 60.3,
+   "usd_total": 0.0226,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-03-auditor-fe37d1",
+   "role": "auditor",
+   "duration_s": 75.1,
+   "usd_total": 0.01062,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-16T22:49:40+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-16T22:50:55+00:00",
+   "msg": "approved: Complete the npol=1 (cheapest tube) BC map: forced periodic and fix aspect vs linked and the cut BCs"
+  },
+  {
+   "t": "2026-12-16T23:20:20+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.21888888888888886,
+  "gx_commit": "3865a537",
+  "build_check": {}
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.0637,
+  "llm": 0.43,
+  "gpu_live": 0.5109
+ },
+ "outcome": "NO CLEAR RESULT (inconclusive)"
+}
