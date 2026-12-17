@@ -1,0 +1,108 @@
+{
+ "date_jst": "2026-12-17",
+ "cap_usd": 5.0,
+ "spent_usd": 2.2958,
+ "reserved_usd": 0,
+ "by_kind": {
+  "gpu_uncounted": 0.0637,
+  "llm": 1.0061,
+  "gpu": 1.2897
+ },
+ "stop_reason": "8 loops finished",
+ "infra_errors": [
+  "reranker attempt 1: Command '['ssh', '-i', '/home/kentarrito-plasma/.ssh/id_ed25519', '-p', '14687', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'LogLevel=ERROR', 'root@38.34.175.110', 'cat /workspace/boot.rc 2>/dev/null']' timed out after 30 seconds",
+  "reranker attempt 2: reranker boot failed (rc=1): \nTo fix this you could try to:\n1. loosen the range of package versions you've specified\n2. remove package versions to allow pip to attempt to solve the dependency conflict\n\nERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/#dealing-with-dependency-conflicts\n--- vllm\n--- rmsearch\n1 MiB, 24576 MiB\n",
+  "teardown harvest failed: Connection to 38.34.175.110 closed by remote host.\nrsync: connection unexpectedly closed (123160286 bytes received so far) [receiver]\nrsync error: error in rsync protocol data stream (code 12) at io.c(303) [receiver=3.5.2]\nrsync: connection unexpectedly closed (19897 bytes received so far) [generato",
+  "E20261217-01: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 45157: Connection refused\n)",
+  "E20261217-03: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 45157: Connection refused\n)",
+  "E20261217-04: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 45157: Connection refused\n)",
+  "E20261217-05: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 45157: Connection refused\n)",
+  "E20261217-06: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 45157: Connection refused\n)",
+  "E20261217-07: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 45157: Connection refused\n)",
+  "E20261217-08: job state unknown at teardown (verifier output unreadable (ssh rc 255):  ssh: connect to host 38.34.175.110 port 45157: Connection refused\n)"
+ ],
+ "problems": {
+  "bc": {
+   "loops": 4,
+   "usd": 1.2581,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "4 loops done"
+  },
+  "nt": {
+   "loops": 4,
+   "usd": 0.93,
+   "limit_usd": 2.5,
+   "max_loops": 4,
+   "stop": "4 loops done"
+  }
+ },
+ "experiments": [
+  {
+   "id": "E20261217-01",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "W7-X continuous drifts npol=4 t_max=1200: does the second cut BC converge toward the flat linked value? (goal Q2+Q3)"
+  },
+  {
+   "id": "E20261217-02",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO RUN (simulator queued no GX job)",
+   "title": "Zero-GPU grading: linked npol1 ntheta convergence 48/96/144 from kept partial outputs"
+  },
+  {
+   "id": "E20261217-03",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "Complete the npol=1 (cheapest tube) BC map: forced periodic and fix aspect vs linked and the cut BCs"
+  },
+  {
+   "id": "E20261217-04",
+   "problem": "bc",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "Complete the matched-length (npol=2) five-BC map on W7-X: forced periodic and fix aspect vs the frozen linked/cd/ep references"
+  },
+  {
+   "id": "E20261217-05",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "NT step 7b-cheap: shat=1.6 R from restored NT output of E20261216-03 (window [1600,1800)) + one fresh PT arm at t_max=1800"
+  },
+  {
+   "id": "E20261217-06",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "inconclusive",
+   "outcome": "NO CLEAR RESULT (inconclusive)",
+   "title": "NT step 8b-cheap: complete the linear r(shat) curve with zero-GPU r(1.6) grading + two tiny fresh linear jobs at shat=0.65 (the nonlinear-null shear)"
+  },
+  {
+   "id": "E20261217-07",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "refuted",
+   "outcome": "RESULT (hypothesis refuted, meaningful negative)",
+   "title": "NT step 9-lin (cheap): complete the comparable linear r(shat) curve \u2014 F071 nperiod=2 shat=1.6 pair + new shat=0.7 pair \u2014 with literal pre-registered sigmas (fallback if the nonlinear day is unaffordable)"
+  },
+  {
+   "id": "E20261217-08",
+   "problem": "nt",
+   "status": "done",
+   "verdict": "supported",
+   "outcome": "SUCCESS (hypothesis supported)",
+   "title": "NT step 9-lin-fix (F072/F074): run the missing shat=0.7 NT arm + a shat=1.4 pair to test whether r(shat) is locally monotone on 0.5-1.2 and locate the 1.2-1.6 outlier"
+  }
+ ],
+ "uncounted_reranker_gpu_usd": 0.0637,
+ "finished_at": "2026-12-17T02:53:48+00:00"
+}
