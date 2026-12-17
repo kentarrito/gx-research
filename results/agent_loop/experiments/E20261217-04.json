@@ -1,0 +1,373 @@
+{
+ "id": "E20261217-04",
+ "date_jst": "2026-12-17",
+ "loop": 4,
+ "problem": "bc",
+ "goal": "Problem BC (notes/research_ideas/03_low_shear_boundary_conditions.md): at low magnetic shear, which GX parallel\nboundary condition (`[Domain] boundary`: \"linked\" twist-and-shift, \"periodic\"/\"forced periodic\", and for VMEC geometry\n\"exact periodic\", \"continuous drifts\", \"fix aspect\") and which flux-tube length give accurate results at the lowest GPU cost?\n\nThe LINEAR phase is finished (experiments E20261202-03 .. E20261204-08 in the registry; summary in\nnotes/agents/feedback/001_*.md). Do not plan more linear gamma(ky) experiments unless a nonlinear result needs one.\n\nNEW SCOPE (user decision 2026-12-05): NONLINEAR runs with adiabatic electrons. Metric: time-averaged ion heat flux\nQ_i (Q_GB) after saturation, plus its spectrum Q(ky) when useful. Questions, roughly in this order:\n 1. What does a low-shear nonlinear run cost on our GPU and does it saturate? Measure s/step with a short run before a\n    long one; never guess the runtime of a 1-2 h job.\n 2. At matched tube length, does the BC choice change Q beyond its statistical error?\n 3. How does Q converge with tube length (npol / nperiod) for linked vs periodic? (Linear needed npol~10.)\n 4. Does \"exact periodic\" (VMEC) differ in Q the way it differed in linear gamma (up to 37 % at ky 0.3-0.5)?\nBase inputs: /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (Miller; 7 min on a 3090\nat its default resolution and t_max=400; lower shat for low shear, and set jtwist or x0 explicitly and identically in\nevery compared run, see notes/agents/reviewer/007_*.md) and /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in\n(VMEC W7-X, wout_w7x.nc in the same folder; GX paper: ~28 min on one A100, so roughly 1 h on a 3090).\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nPre-register the averaging window (after saturation), the saturation test and the error bar (block average over\ncorrelated samples; the honest error of a time-averaged Q is ~5-10 %), and put thresholds above 2x the error bar.\nReduced resolution is acceptable for a BC comparison if every compared run uses the same resolution; say so in the\nplan. Each experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-16T23:20:22+00:00",
+ "plans": [
+  {
+   "title": "Complete the matched-length (npol=2) five-BC map on W7-X: forced periodic and fix aspect vs the frozen linked/cd/ep references",
+   "hypothesis": "At matched tube length npol=2 (ntheta=96, ny=64, nx=96, t_max=1200) the remaining two BCs land in the same tight cluster already established by linked/cd/ep: |Q_fp2 - Q_link2|/Q_link2 <= 5% and |Q_fa2 - Q_link2|/Q_link2 <= 5%, with frozen comparators Q_link2 = 6.4339 (SEM 1.18%, E20261215-01), Q_cd2 = 6.4571 (SEM 1.14%, E20261214-03), Q_ep2 = 6.532 (SEM 1.71%, E20261210-03). At npol=1 (E20261217-03) fp joined the non-cut cluster (0.58% from linked) but fix aspect did NOT (2.5% from linked, 13.9% from ep); this tests whether that npol=1 split is a tube-length artifact, i.e. whether the full 5-BC map is length-independent at npol=2.",
+   "motivation": "Goal question 2 (does BC choice change Q at matched tube length beyond statistical error?) is one job short of a complete answer: at npol=2 we have linked, continuous drifts and exact periodic agreeing within 1.5%, but forced periodic and fix aspect have never been run at npol=2. This is the cheapest decisive step (two ~30 GPU-min jobs vs any npol>=3 or ntheta-scaling run), directly extends E20261217-03's npol=1 map, and if it confirms the cluster, the remaining cost question is only convergence for the cut BCs (already shown non-converged to npol=4).",
+   "preregistered": {
+    "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200], graded as the mean of 10 fixed-edge 40-t blocks from run.log 'Time = ... Q_i =' lines (frozen estimator of E20261212-02/E20261215-01); error bar = block-average SEM. Saturation test replaced by window-consistency gate (E20261217-03 lesson: a slope drift gate is unmeetable at this noise level): |Q[800,1200] - Q[400,800]|/Q[800,1200] <= 4%.",
+    "success_rule": "Both jobs pass the window-consistency gate AND |Q_fp2 - Q_link2|/Q_link2 <= 5% AND |Q_fa2 - Q_link2|/Q_link2 <= 5% (threshold 5% > 2x the ~1.2-1.7% comparator SEMs). If it fires, the 5-BC map is length-independent at npol=2 and npol=2 linked is the cheap accurate setting.",
+    "fail_rule": "If either job fails the window gate (non-saturated), that job is inconclusive and only the other is graded; if either gate-passing job differs from Q_link2 by > 5% (if both do, or if exactly one does, record which), the BC-class/length-independence hypothesis is refuted and the next step is a fix-aspect length scan.",
+    "cases": "2 jobs: (a) w7x_fp_npol2_t1200, (b) w7x_fa_npol2_t1200. Base input /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with the exact keys of E20261215-01's w7x_linked_npol2_t1200 job.in (ny=64, nx=96, npol=2, ntheta=96, t_max=1200, absolute vmec_file=/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc), changing ONLY boundary = 'forced periodic' (a) / 'fix aspect' (b). If fix aspect requires a y0/x0 target key, set it identically to the value documented in E20261217-03's w7x_fa_npol1_t1200 job.in.",
+    "error_bar": "Block-average SEM over 10x40-t blocks in [800,1200] (~1.2-1.9% per prior runs); decision threshold 5% > 2x the largest comparator SEM (1.71%)."
+   },
+   "runs": [
+    {
+     "name": "w7x_fp_npol2_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "Copy E20261215-01 w7x_linked_npol2_t1200 job.in settings (ny=64 nx=96 npol=2 ntheta=96 t_max=1200, absolute vmec_file); change boundary to \"forced periodic\"",
+     "est_gpu_min": 30
+    },
+    {
+     "name": "w7x_fa_npol2_t1200",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+     "changes": "Same as (a) but boundary = \"fix aspect\" with the same y0/x0 target key as E20261217-03's w7x_fa_npol1_t1200",
+     "est_gpu_min": 30
+    }
+   ],
+   "est_gpu_min_total": 60,
+   "code_change": null,
+   "addresses_feedback": [
+    "F002",
+    "F059",
+    "F061"
+   ]
+  },
+  {
+   "title": "Generality check on Miller geometry: is linked Q flat in tube length at low shear (shat=0.1)?",
+   "hypothesis": "On the Cyclone Miller base input with shat lowered to 0.1 (a second, cheap low-shear geometry with explicit jtwist/x0, per reviewer note 007), the linked BC shows the same tube-length flatness seen on W7-X: |Q_link_npol2 - Q_link_npol1|/Q_link_npol1 <= max(2*sigma_pooled, 5%) on matched resolution (ny=64, nx=96, ntheta=48 via 2*ntheta from npol=1 convention, t_max=1000). If instead Q moves > 5%, the W7-X flatness is geometry-specific and the npol=1 cheap setting is not transferable.",
+   "motivation": "Every nonlinear BC result so far is on the single W7-X VMEC equilibrium. Before drawing the BC-selection conclusion, one cheap tokamak-geometry (Miller) check at low shear tests whether 'linked is flat and converged at npol<=2' generalizes. Cyclone Miller adiabatic-electron runs are ~7 min at t_max=400 on a 3090, so this is affordable within the remaining budget (~1.58 USD ~ 200 GPU-min). F059 requires a measured s/t before any long job, so the plan starts with a short timing job and the two science jobs use its measured s/t x t_max x 1.3; if the measured estimate pushes either job over 90 GPU-min, t_max is reduced to 800 for BOTH jobs (equal t_max is preserved).",
+   "preregistered": {
+    "metric": "Q_i = time-average of HeatFlux_st over t in [800,1000] (or [600,800] if t_max=800), 5 fixed-edge 40-t blocks from run.log 'Time = ... Q_i =' lines, block-average SEM as error bar. Saturation test: window consistency |Q[window2] - Q[window1]|/Q[window2] <= 4% where window1/2 are the first/second half of the averaging span.",
+    "success_rule": "Both jobs pass the window gate and |Q_link_npol2 - Q_link_npol1|/Q_link_npol1 <= max(2*sigma_pooled, 5%) with sigma_pooled the SEMs of the two runs; linked low-shear flatness generalizes to Miller geometry.",
+    "fail_rule": "If either job fails the window gate -> that job inconclusive, grade the other alone. If the gate-passing difference > 5% -> refuted: next step is a linked npol scan on Miller (npol=4) before any BC conclusion is drawn.",
+    "cases": "3 jobs: (0) w7x... no - miller_shat01_npol1_timing: t_max=100 short timing run to measure s/t (est 3 min); (1) miller_shat01_link_npol1_t1000; (2) miller_shat01_link_npol2_t1000. Base input /workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in; identical changes in jobs 1-2: shat = 0.1 in the geometry input, jtwist and x0 set explicitly and IDENTICALLY in both (jtwist from npol/y0 consistency as in reviewer note 007; npol=1 vs 2 is the only difference), same ny/nx/ntheta/t_max, boundary='linked'.",
+    "error_bar": "Block-average SEM (expected ~2-3% at this shorter window); threshold 5% > 2x SEM."
+   },
+   "runs": [
+    {
+     "name": "miller_shat01_npol1_timing",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.1, explicit jtwist/x0, npol=1, t_max=100 (timing only, not graded)",
+     "est_gpu_min": 3
+    },
+    {
+     "name": "miller_shat01_link_npol1_t1000",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "same as timing job but t_max=1000",
+     "est_gpu_min": 30
+    },
+    {
+     "name": "miller_shat01_link_npol2_t1000",
+     "base_input": "/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "same but npol=2 (ntheta doubled to keep ntheta per 2pi segment identical)",
+     "est_gpu_min": 45
+    }
+   ],
+   "est_gpu_min_total": 78,
+   "code_change": null,
+   "addresses_feedback": [
+    "F059",
+    "F002"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 1,
+  "decision": "approve",
+  "novelty": "Plan 1 completes the five-BC nonlinear Q_i map at matched tube length (npol=2) on W7-X by adding forced periodic and fix aspect. No published work compares GX's VMEC boundary options (linked / forced periodic / exact periodic / continuous drifts / fix aspect) on nonlinear heat flux at matched length; the closest literature (Ball & Brunner 2020 on BC self-interaction; Ball & Brunner 2021 non-twisting tube) studies BC/length effects conceptually and in different codes, and does not answer this question. Plan 2 (Miller shat=0.1 linked npol1-vs-2 flatness) is also not directly in the literature, but is a weaker generality check that depends on an unmeasured saturation time in a new geometry.",
+  "feasibility": "Plan 1: both boundary values are valid GX inputs (docs/Inputs.rst lines 145/148; \"fix aspect\" is VMEC-only, and W7-X is VMEC). Base input and the E20261215-01 npol2 job.in exist; the frozen estimator and comparators (Q_link2=6.4339 SEM 1.18%, Q_cd2, Q_ep2) are in the registry, so the rule is gradable without judgment. Cost arithmetic: E20261215-01's linked npol2 t1200 job took 22.9 GPU-min; 22.9 x 1.3 = 29.8 min per job, so est 30 min each, 60 total, is consistent with F059/F002 (same BC family? fp/fa may differ slightly in dt — the 1.3 factor covers it; a walltime kill on one job still leaves the other gradable per the fail rule). 60 GPU-min ~ 0.46 USD, within the 1.56 USD left. Caveat to simulator: for job (b) confirm that the fix-aspect target key (y0/x0) taken from the E20261217-03 fa npol1 job.in is physically the same cut criterion at npol=2; if the npol2 run needs a different consistent value, note it — the comparison is vs Q_link2 at the same npol, so matched-length is what matters. Plan 2 is feasible (timing job first per F059, equal t_max fallback pre-registered, jtwist/x0 explicit per note 007) but the science windows [800,1000] assume saturation by t=800 at shat=0.1, which is unmeasured on Miller; if saturation is later, both jobs land inconclusive — a real risk Plan 1 does not carry.",
+  "closest_prior_work": [
+   {
+    "title": "Eliminating turbulent self-interaction through the parallel boundary condition in local gyrokinetic simulations",
+    "url": "https://doi.org/10.1017/s0022377820000197",
+    "relation": "closest prior work on how the parallel BC (domain length / self-interaction) changes nonlinear turbulence statistics; does not cover GX's five VMEC BC options or a W7-X Q_i BC map"
+   },
+   {
+    "title": "A non-twisting flux tube for local gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/abf8f4",
+    "relation": "alternative flux-tube domain/BC construction and convergence in tube length; different code and BC set, does not answer the plan's question"
+   },
+   {
+    "title": "GX: a GPU-native gyrokinetic turbulence code for tokamak and stellarator design",
+    "url": "https://doi.org/10.1017/s0022377824000631",
+    "relation": "the code and its BC options; no systematic nonlinear Q_i comparison of linked/forced-periodic/fix-aspect at matched length"
+   },
+   {
+    "title": "Electrostatic microturbulence in W7-X: comparison of local gyrokinetic simulations with Doppler reflectometry measurements",
+    "url": "https://doi.org/10.1088/1741-4326/ad411a",
+    "relation": "nonlinear W7-X flux-tube gyrokinetics, but with a single BC choice; no BC-vs-BC heat-flux comparison"
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Plan 1 is the cheaper, more decisive step toward goal question 2: it needs only two ~30 GPU-min jobs anchored to frozen, already-graded comparators (Q_link2/Q_cd2/Q_ep2 from E20261215-01/E20261214-03/E20261210-03), so the verdict is gradable from day one, and it directly resolves the open anomaly from E20261217-03 (fix aspect off-cluster at npol1 — length artifact or not). It also addresses F061's open thread (fa/ep split). Plan 2 introduces a new geometry (Miller shat=0.1) with an unmeasured saturation time, thinner averaging window (200t, 5 blocks), and estimates that are guesses until the timing run; it burns more budget for a yes/no generality statement that is only meaningful once the BC map itself is complete. Plan 1 first, Plan 2 later if budget remains.",
+  "n_searches": 3
+ },
+ "plan": {
+  "title": "Complete the matched-length (npol=2) five-BC map on W7-X: forced periodic and fix aspect vs the frozen linked/cd/ep references",
+  "hypothesis": "At matched tube length npol=2 (ntheta=96, ny=64, nx=96, t_max=1200) the remaining two BCs land in the same tight cluster already established by linked/cd/ep: |Q_fp2 - Q_link2|/Q_link2 <= 5% and |Q_fa2 - Q_link2|/Q_link2 <= 5%, with frozen comparators Q_link2 = 6.4339 (SEM 1.18%, E20261215-01), Q_cd2 = 6.4571 (SEM 1.14%, E20261214-03), Q_ep2 = 6.532 (SEM 1.71%, E20261210-03). At npol=1 (E20261217-03) fp joined the non-cut cluster (0.58% from linked) but fix aspect did NOT (2.5% from linked, 13.9% from ep); this tests whether that npol=1 split is a tube-length artifact, i.e. whether the full 5-BC map is length-independent at npol=2.",
+  "motivation": "Goal question 2 (does BC choice change Q at matched tube length beyond statistical error?) is one job short of a complete answer: at npol=2 we have linked, continuous drifts and exact periodic agreeing within 1.5%, but forced periodic and fix aspect have never been run at npol=2. This is the cheapest decisive step (two ~30 GPU-min jobs vs any npol>=3 or ntheta-scaling run), directly extends E20261217-03's npol=1 map, and if it confirms the cluster, the remaining cost question is only convergence for the cut BCs (already shown non-converged to npol=4).",
+  "preregistered": {
+   "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200], graded as the mean of 10 fixed-edge 40-t blocks from run.log 'Time = ... Q_i =' lines (frozen estimator of E20261212-02/E20261215-01); error bar = block-average SEM. Saturation test replaced by window-consistency gate (E20261217-03 lesson: a slope drift gate is unmeetable at this noise level): |Q[800,1200] - Q[400,800]|/Q[800,1200] <= 4%.",
+   "success_rule": "Both jobs pass the window-consistency gate AND |Q_fp2 - Q_link2|/Q_link2 <= 5% AND |Q_fa2 - Q_link2|/Q_link2 <= 5% (threshold 5% > 2x the ~1.2-1.7% comparator SEMs). If it fires, the 5-BC map is length-independent at npol=2 and npol=2 linked is the cheap accurate setting.",
+   "fail_rule": "If either job fails the window gate (non-saturated), that job is inconclusive and only the other is graded; if either gate-passing job differs from Q_link2 by > 5% (if both do, or if exactly one does, record which), the BC-class/length-independence hypothesis is refuted and the next step is a fix-aspect length scan.",
+   "cases": "2 jobs: (a) w7x_fp_npol2_t1200, (b) w7x_fa_npol2_t1200. Base input /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with the exact keys of E20261215-01's w7x_linked_npol2_t1200 job.in (ny=64, nx=96, npol=2, ntheta=96, t_max=1200, absolute vmec_file=/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc), changing ONLY boundary = 'forced periodic' (a) / 'fix aspect' (b). If fix aspect requires a y0/x0 target key, set it identically to the value documented in E20261217-03's w7x_fa_npol1_t1200 job.in.",
+   "error_bar": "Block-average SEM over 10x40-t blocks in [800,1200] (~1.2-1.9% per prior runs); decision threshold 5% > 2x the largest comparator SEM (1.71%)."
+  },
+  "runs": [
+   {
+    "name": "w7x_fp_npol2_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "Copy E20261215-01 w7x_linked_npol2_t1200 job.in settings (ny=64 nx=96 npol=2 ntheta=96 t_max=1200, absolute vmec_file); change boundary to \"forced periodic\"",
+    "est_gpu_min": 30
+   },
+   {
+    "name": "w7x_fa_npol2_t1200",
+    "base_input": "/workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in",
+    "changes": "Same as (a) but boundary = \"fix aspect\" with the same y0/x0 target key as E20261217-03's w7x_fa_npol1_t1200",
+    "est_gpu_min": 30
+   }
+  ],
+  "est_gpu_min_total": 60,
+  "code_change": null,
+  "addresses_feedback": [
+   "F002",
+   "F059",
+   "F061"
+  ]
+ },
+ "preregistered": {
+  "metric": "Q_i = time-average of HeatFlux_st over t in [800,1200], graded as the mean of 10 fixed-edge 40-t blocks from run.log 'Time = ... Q_i =' lines (frozen estimator of E20261212-02/E20261215-01); error bar = block-average SEM. Saturation test replaced by window-consistency gate (E20261217-03 lesson: a slope drift gate is unmeetable at this noise level): |Q[800,1200] - Q[400,800]|/Q[800,1200] <= 4%.",
+  "success_rule": "Both jobs pass the window-consistency gate AND |Q_fp2 - Q_link2|/Q_link2 <= 5% AND |Q_fa2 - Q_link2|/Q_link2 <= 5% (threshold 5% > 2x the ~1.2-1.7% comparator SEMs). If it fires, the 5-BC map is length-independent at npol=2 and npol=2 linked is the cheap accurate setting.",
+  "fail_rule": "If either job fails the window gate (non-saturated), that job is inconclusive and only the other is graded; if either gate-passing job differs from Q_link2 by > 5% (if both do, or if exactly one does, record which), the BC-class/length-independence hypothesis is refuted and the next step is a fix-aspect length scan.",
+  "cases": "2 jobs: (a) w7x_fp_npol2_t1200, (b) w7x_fa_npol2_t1200. Base input /workspace/gx/benchmarks/nonlinear/w7x/w7x_adiabatic_electrons.in with the exact keys of E20261215-01's w7x_linked_npol2_t1200 job.in (ny=64, nx=96, npol=2, ntheta=96, t_max=1200, absolute vmec_file=/workspace/gx/benchmarks/nonlinear/w7x/wout_w7x.nc), changing ONLY boundary = 'forced periodic' (a) / 'fix aspect' (b). If fix aspect requires a y0/x0 target key, set it identically to the value documented in E20261217-03's w7x_fa_npol1_t1200 job.in.",
+  "error_bar": "Block-average SEM over 10x40-t blocks in [800,1200] (~1.2-1.9% per prior runs); decision threshold 5% > 2x the largest comparator SEM (1.71%)."
+ },
+ "jobs": [
+  {
+   "job": "w7x_fp_npol2_t1200",
+   "est_min": 30.0,
+   "dir": "/workspace/agent_runs/E20261217-04/w7x_fp_npol2_t1200",
+   "submitted": "2026-12-16T23:34:59+00:00",
+   "by_run": "E20261217-04-simulator-b17561",
+   "reserved_usd": 0.2189,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 1494
+  },
+  {
+   "job": "w7x_fa_npol2_t1200",
+   "est_min": 30.0,
+   "dir": "/workspace/agent_runs/E20261217-04/w7x_fa_npol2_t1200",
+   "submitted": "2026-12-16T23:35:24+00:00",
+   "by_run": "E20261217-04-simulator-b17561",
+   "reserved_usd": 0.2189,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 1590
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261217-04",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 3084,
+  "jobs": [
+   {
+    "job": "w7x_fa_npol2_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1590,
+    "n_times": 517,
+    "t_end": 1200.0377681492016,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.371819496154785,
+     "Q_sigma_block": 0.04904420160443807,
+     "Q_3rd_quarter": 6.374127388000488,
+     "Q_4th_quarter": 6.369528293609619,
+     "saturated": true
+    },
+    "status": "ok"
+   },
+   {
+    "job": "w7x_fp_npol2_t1200",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 1494,
+    "n_times": 518,
+    "t_end": 1200.0251809955162,
+    "nonlinear": {
+     "Q_mean_2nd_half": 6.575859546661377,
+     "Q_sigma_block": 0.06232153894743541,
+     "Q_3rd_quarter": 6.465195655822754,
+     "Q_4th_quarter": 6.685672283172607,
+     "saturated": true
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261217-04 (W7-X npol=2, 5-BC map completion): both jobs ok (exit 0, t_end=1200, no log errors). Metric computed with the frozen estimator: mean of 10 fixed-edge 40-t blocks of run.log 'Q_i =' lines over t in [800,1200]; error bar = block-average SEM; window-consistency gate |Q[800,1200]-Q[400,800]|/Q[800,1200] <= 4%.\n\nw7x_fp_npol2_t1200 (forced periodic): Q = 6.5681 +/- 0.1117 (SEM 1.70%). Gate: 0.83% -> passes. vs Q_link2 6.4339: d = 2.09% <= 5%.\nw7x_fa_npol2_t1200 (fix aspect): Q = 6.3711 +/- 0.0844 (SEM 1.32%). Gate: 0.79% -> passes. vs Q_link2: d = 0.98% <= 5%.\n\nPre-registered SUCCESS RULE FIRES: both jobs pass the window gate and both are within 5% of Q_link2 (and within 1.7-2.1% also of Q_cd2=6.4571 and Q_ep2=6.532, margin > 2x comparator SEMs). The 5-BC map is length-independent at npol=2: linked/cd/ep/fp/fa all agree within ~2% (6.37-6.57), so npol=2 linked remains the cheap accurate setting. This also resolves the npol=1 fix-aspect outlier (E20261217-03) as a tube-length artifact. Costs: 1494 s (24.9 min) and 1590 s (26.5 min) GPU, ~0.057 s/step, both under the 30-min estimates.",
+  "numbers": {
+   "w7x_fp_npol2_t1200": {
+    "Q_i": 6.5681,
+    "SEM": 0.1117,
+    "SEM_pct": 1.7,
+    "window_gate_pct": 0.83,
+    "d_vs_Q_link2_pct": 2.09,
+    "d_vs_Q_cd2_pct": 1.72,
+    "d_vs_Q_ep2_pct": 0.55,
+    "gpu_min": 24.9
+   },
+   "w7x_fa_npol2_t1200": {
+    "Q_i": 6.3711,
+    "SEM": 0.0844,
+    "SEM_pct": 1.32,
+    "window_gate_pct": 0.79,
+    "d_vs_Q_link2_pct": 0.98,
+    "d_vs_Q_cd2_pct": 1.33,
+    "d_vs_Q_ep2_pct": 2.46,
+    "gpu_min": 26.5
+   },
+   "comparators": {
+    "Q_link2": 6.4339,
+    "SEM_pct": 1.18,
+    "Q_cd2": 6.4571,
+    "SEM_cd_pct": 1.14,
+    "Q_ep2": 6.532,
+    "SEM_ep_pct": 1.71
+   },
+   "estimator": "mean of 10 fixed-edge 40-t blocks of run.log Q_i lines, t in [800,1200]; SEM = std(blocks,sqrt(10)); script /workspace/agent_runs/E20261217-04/analysis.py",
+   "rule": "success: both pass gate (<=4%) and |Q-Q_link2|/Q_link2 <= 5% -> SUCCESS RULE FIRED for both"
+  }
+ },
+ "verdict": {
+  "status": "supported",
+  "summary": "E20261217-04: pre-registered SUCCESS RULE FIRED. Both jobs ok (exit 0, t_end~1200, no log errors). Independent recompute with the frozen estimator (10x40-t blocks of run.log Q_i on [800,1200]) reproduces the analyst exactly: fp Q=6.5681 +/- 0.1117 (SEM 1.70%), gate 0.83%; fa Q=6.3711 +/- 0.0844 (SEM 1.32%), gate 0.79%; both gates <=4%. |fp-Q_link2|/Q_link2 = 2.09% and |fa-Q_link2|/Q_link2 = 0.98%, both <=5% with margins well above the ~1.2-1.7% comparator SEMs. 5-BC map length-independent at npol=2 (all within ~2%); npol=1 fix-aspect outlier confirmed as a tube-length artifact. npol=2 linked remains the cheap accurate setting. Costs 24.9/26.5 GPU-min, within the 30-min estimates.",
+  "checks": [
+   {
+    "check": "verifier jobs passed",
+    "passed": true,
+    "evidence": "n_jobs=2, n_ok=2; both exit_code=0, t_end~1200, out_nc/finite true, no log_errors"
+   },
+   {
+    "check": "metric computed as pre-registered",
+    "passed": true,
+    "evidence": "analysis.py implements mean of 10 fixed-edge 40-t blocks of run.log Q_i on [800,1200], SEM=std/sqrt(10); independent recompute matches analyst: 6.5681/0.1117 (fp), 6.3711/0.0844 (fa); gates 0.83%/0.79% match; no changed thresholds or dropped cases"
+   },
+   {
+    "check": "job.in keys match plan",
+    "passed": true,
+    "evidence": "both jobs: ny=64 nx=96 npol=2 ntheta=96 t_max=1200 y0=21.0, absolute vmec_file; only boundary differs (forced periodic / fix aspect)"
+   },
+   {
+    "check": "success rule fires",
+    "passed": true,
+    "evidence": "|fp-Q_link2|=2.09%<=5%, |fa-Q_link2|=0.98%<=5%; both window gates <=4%; margins >> error bars"
+   },
+   {
+    "check": "no code change",
+    "passed": true,
+    "evidence": "code_change null; no patched_cbc_check needed"
+   }
+  ],
+  "lessons": [
+   "W7-X npol=2 nonlinear Q is robust to BC choice at fixed tube length (fp 6.57, fa 6.37, linked 6.43, cd 6.46, ep 6.53): the E20261217-03 npol=1 fix-aspect outlier was a length artifact, so BC-comparison runs can use npol=2 linked as the cheap reference",
+   "The window-consistency gate (|Q[800,1200]-Q[400,800]|/Q<=4%) works where a slope-drift gate failed; reuse it for W7-X t_max=1200 runs",
+   "Forced-periodic Q[800,1200] quarters differ (6.47 vs 6.69, gate still 0.83%): fp noise is larger (SEM 1.70% vs linked ~1.2%), keep 5% thresholds for fp comparisons"
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261217-04-planner-bce6a7",
+   "role": "planner",
+   "duration_s": 126.5,
+   "usd_total": 0.05708,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-04-planner_r2-d23c9c",
+   "role": "planner",
+   "duration_s": 51.4,
+   "usd_total": 0.02656,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-04-reviewer_r2-0e4ce6",
+   "role": "reviewer",
+   "duration_s": 53.5,
+   "usd_total": 0.02506,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-04-simulator-b17561",
+   "role": "simulator",
+   "duration_s": 673.4,
+   "usd_total": 0.01628,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-04-analyst-db026d",
+   "role": "analyst",
+   "duration_s": 20.3,
+   "usd_total": 0.00534,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-04-auditor-eb699d",
+   "role": "auditor",
+   "duration_s": 29.4,
+   "usd_total": 0.01107,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-16T23:20:22+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-16T23:22:29+00:00",
+   "msg": "planner produced no valid plan"
+  },
+  {
+   "t": "2026-12-16T23:24:14+00:00",
+   "msg": "approved: Complete the matched-length (npol=2) five-BC map on W7-X: forced periodic and fix aspect vs the frozen linked/cd/ep references"
+  },
+  {
+   "t": "2026-12-17T00:33:22+00:00",
+   "msg": "verdict: supported"
+  }
+ ],
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.21888888888888886,
+  "gx_commit": "3865a537",
+  "build_check": {}
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.0637,
+  "llm": 0.5714,
+  "gpu_live": 0.7773
+ },
+ "outcome": "SUCCESS (hypothesis supported)"
+}
