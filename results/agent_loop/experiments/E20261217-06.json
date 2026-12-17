@@ -1,0 +1,478 @@
+{
+ "id": "E20261217-06",
+ "date_jst": "2026-12-17",
+ "loop": 6,
+ "problem": "nt",
+ "goal": "Problem NT (notes/research_ideas/01_negative_triangularity_electron_model.md): does negative triangularity\n(delta < 0) reduce ITG growth and turbulent heat flux, and how does that depend on the magnetic shear?\n\nScope (user decision 2026-12-05): ADIABATIC electrons only for now (kinetic electrons cost ~120x and are out of\nscope until the adiabatic picture is clear). Miller geometry from GX's Cyclone inputs:\n/workspace/gx/benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in (linear) and\n/workspace/gx/benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in (nonlinear). Miller keys: tri, tripri,\nakappa, akappri, shat, shift, qinp, rhoc, Rmaj (docs/Inputs.rst); the Cyclone inputs have akappa=1, tri=0.\nFidelity ladder:\n 1. Fix and pre-register the delta-variation rule before any run (what else moves with tri: tripri, akappa, shift,\n    q; e.g. keep everything else fixed and set tripri consistently), so later scans compare like with like.\n 2. Linear delta x shat pre-scan (e.g. delta in -0.4..0.4, shat in 0.2..1.6): gamma_max and ky at max from\n    Phi2_kyt (never omega_kxkyt, notes/agents/03_gx_gotchas.md), with a ky/resolution check.\n 3. Nonlinear Q_i at a few selected (delta, shat) points with a saturation test and an error bar.\nCompare with the published trend (idea file: Merlo 2023 GENE finds delta<0 reduces fluxes at shat>1 but not at low\nshear; Singh 2024 with adiabatic electrons). Reproducing that trend in GX is a valid first result.\nLimits: one job <= 90 GPU-min, one experiment <= 120 GPU-min on one RTX 3090-class GPU.\nEach experiment is one small, verifiable step that the next one builds on.",
+ "status": "done",
+ "created": "2026-12-17T01:28:49+00:00",
+ "plans": [
+  {
+   "title": "NT step 8a: pin the nonlinear R(shat) crossover with a fresh shat=0.72 pair (equal t_max=2200, equal window [1500,2200)) + zero-GPU linear r(1.6) grading",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri=-0.4, tripri=-0.8 varied; all other Miller parameters, gradients, resolution, nperiod=1, boundary=linked fixed; adiabatic electrons), the nonlinear NT flux ratio at shat=0.72, R(0.72)=Q_i(tri=-0.4)/Q_i(tri=0) on the equal window t=[1500,2200) from two fresh runs, lies strictly between the bracketing values R(0.65)=1.0239 and R(0.8)=0.854 — i.e. the crossover of the NT benefit is localized between shat=0.65 and 0.8 and R(0.72)<1 by more than 2*sigma_R. Additionally (zero-GPU, F038/F059): restoring the kept E20261215-05 linear pair (lin_shat16_tri0_gamma, lin_shat16_trim04_gamma) and applying the frozen gamma_max rule gives a linear r(1.6)=gamma_max(tri=-0.4)/gamma_max(tri=0) that continues the monotone linear sequence 0.9364 (0.5), 0.7910 (0.8), 0.5681 (1.2).",
+   "motivation": "The nonlinear R(shat) curve is now measured at 0.5 (1.133), 0.65 (1.02, null), 0.8 (0.854), 1.2 (0.7685), 1.6 (0.7546) and the linear r(shat) at 0.5/0.8/1.2; F060's ordered next steps (shat=0.65 NT arm, shat=1.6 PT arm) are complete as of E20261216-02 and E20261217-05. The transition is only bracketed between shat=0.65 and 0.8; one point inside that bracket is the smallest experiment that sharpens the main result. The kept E20261215-05 linear r(1.6) pair has never been graded and costs zero GPU (F038), completing the linear curve at high shear without citing any unmeasured number.",
+   "preregistered": {
+    "metric": "R(0.72) = Q_i(NT)/Q_i(PT), Q_i = Diagnostics/HeatFlux_st (species 0, ky-summed) masked to the equal window t in [1500,2200), split into 10 equal blocks with numpy.array_split on the first N samples with N a multiple of 10 (fallback: first 980 samples rule of E20261214-05); sigma_R = R*sqrt((SEM_NT/Q_NT)^2+(SEM_PT/Q_PT)^2) with SEM = SEM of the 10 block means (ddof=1). Linear metric: r(1.6) = gamma_max(tri=-0.4)/gamma_max(tri=0), gamma_max from the frozen Phi2_kyt fit (last 30% of output) rule of E20261215-04.",
+    "success_rule": "R(0.72) < 1 AND |R(0.72)-1| > 2*sigma_R, with both arms passing gates (t_end>=2200, verifier ok, finite Q, 2*SEM/Q <= 10%, last5-vs-first5 block drift within +-15%); success also requires r(1.6) < r(1.2)=0.5681 (linear monotone continuation).",
+    "fail_rule": "If |R(0.72)-1| <= 2*sigma_R -> INCONCLUSIVE-null (crossover lies outside [0.65,0.72] or error too large); if either arm fails a gate or t_end<2200 -> unsupported per F068 (no grading from a partial arm); if the restored linear files are truncated/incomplete (F064 check: file size vs HDF5 stored_eof) -> report r(1.6) as ungradeable, verdict on the nonlinear arm alone.",
+    "cases": "2 nonlinear jobs at shat=0.72 (PT tri=0/tripri=0, NT tri=-0.4/tripri=-0.8), identical otherwise to E20261217-05's nl_shat16_tri0_t1800_fresh (same resolution, nperiod=1, boundary=linked, cfl, ny/nx/ntheta, fields/fluxes diagnostics), t_max=2200; plus zero-GPU grading of the 2 kept E20261215-05 linear jobs.",
+    "error_bar": "sigma_R from the 10-block SEMs of both arms (expected ~3-4% each, matching shat 0.65/1.6 arms -> sigma_R ~0.04; threshold |R-1|>2*sigma_R ~ 0.08, well above the error bar)."
+   },
+   "runs": [
+    {
+     "name": "nl_shat072_tri0_t2200_fresh",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "shat=0.72, tri=0, tripri=0, t_max=2200, cfl=0.9, nperiod=1, boundary=linked, fluxes=true, fields=false, all other parameters identical to the E20261217-05 PT arm nl_shat16_tri0_t1800_fresh job.in (verified against the kept job.in before submission)",
+     "est_gpu_min": 49
+    },
+    {
+     "name": "nl_shat072_trim04_t2200_fresh",
+     "base_input": "benchmarks/nonlinear/cyclone/cyclone_miller_adiabatic_electrons.in",
+     "changes": "identical to the PT job except tri=-0.4, tripri=-0.8 (validated delta-variation rule)",
+     "est_gpu_min": 67
+    },
+    {
+     "name": "zero_gpu_grade_lin16_and_restore_checks",
+     "base_input": "new",
+     "changes": "gx_restore E20261215-05 (lin_shat16_tri0_gamma, lin_shat16_trim04_gamma), verify completeness (file size vs HDF5 stored_eof per F064), compute r(1.6) with the frozen Phi2_kyt last-30% fit; zero GPU",
+     "est_gpu_min": 0
+    }
+   ],
+   "est_gpu_min_total": 116,
+   "code_change": "none",
+   "addresses_feedback": [
+    "F060",
+    "F059",
+    "F064",
+    "F068"
+   ]
+  },
+  {
+   "title": "NT step 8b-cheap: complete the linear r(shat) curve with zero-GPU r(1.6) grading + two tiny fresh linear jobs at shat=0.65 (the nonlinear-null shear)",
+   "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri=-0.4, tripri=-0.8 varied; nperiod, boundary, resolution, gradients fixed; adiabatic electrons), the LINEAR growth-rate ratio r(shat)=gamma_max(tri=-0.4)/gamma_max(tri=0) at the shear where the nonlinear NT effect is null (shat=0.65, where R(0.65)=1.02) is close to 1 — i.e. r(0.65) lies between r(0.5)=0.9364 and r(0.8)=0.7910 and closer to 1 than r(0.8) — and the zero-GPU r(1.6) from the kept E20261215-05 pair is below r(1.2)=0.5681, making the linear curve monotone decreasing across 0.5/0.65/0.8/1.2/1.6 and tying the nonlinear crossover to the linear growth-rate balance.",
+   "motivation": "The nonlinear R(shat) curve is complete on a coarse grid (1.133, 1.02, 0.854, 0.7685, 0.7546 at shat=0.5/0.65/0.8/1.2/1.6), and the linear r(shat) exists only at 0.5/0.8/1.2 (E20261215-04) with the r(1.6) pair kept but never graded (E20261215-05, F038 allows zero-GPU grading). Adding the linear point at shat=0.65 — the measured nonlinear null — is a ~5 GPU-min experiment that tests whether the nonlinear crossover (between 0.65 and 0.8) coincides with where the linear NT growth-rate reduction becomes appreciable, at a fraction of the cost of another nonlinear pair. This is the cheapest informative step today given 2.23 USD left.",
+   "preregistered": {
+    "metric": "r(0.65) = gamma_max(tri=-0.4)/gamma_max(tri=0) from the two fresh linear jobs, gamma_max from the frozen Phi2_kyt last-30% fit rule of E20261215-04 with the pre-registered 10%-of-gamma_max half-window error; r(1.6) from the restored E20261215-05 kept jobs with the same rule.",
+    "success_rule": "r(0.65) > r(0.8) = 0.7910 AND r(0.65) - r(0.8) > 2*sigma_r_diff (sigma_r_diff = sqrt(sigma_rNT^2 + sigma_rPT^2 + 2*0.791^2*(sigma_relNT^2+sigma_relPT^2)/1) using the 10%-half-window rule: sigma_r(0.65) = 0.1*r(0.65) propagates to a 2-sigma separation requirement), AND r(1.6) < 0.5681 with |0.5681 - r(1.6)| > 2*sigma_r(1.6) = 2*0.1*r(1.6) — i.e. both success clauses are simple orderings with conservative 10% error bars.",
+    "fail_rule": "If r(0.65) <= r(0.8) within 2*sigma_r_diff -> INCONCLUSIVE (linear and nonlinear crossovers do not line up at this resolution); if any of the 4 linear jobs (2 fresh, 2 restored) is missing, incomplete (F064 file-size vs HDF5 stored_eof check), or exit_code != 0 -> unsupported; if gamma_max cannot be fit (mode stable/decaying) for either tri at shat=0.65 -> report as no-unstable-mode and verdict unsupported for that clause.",
+    "cases": "2 fresh linear jobs at shat=0.65 (tri=0 and tri=-0.4/tripri=-0.8), identical otherwise to E20261215-04's lin_shat12_tri0_gamma job.in (nperiod and boundary matched to the E20261214-06 linear set — nperiod=2 per F060 — so r(0.65) is comparable to r(0.5)/r(0.8)/r(1.2)); plus zero-GPU grading of the 2 kept E20261215-05 jobs.",
+    "error_bar": "Frozen 10%-of-gamma_max half-window on gamma_max (the E20261215-04 pre-registered rule); r errors propagated in quadrature; thresholds (2*sigma_r ~ 0.15 at r~0.8) are larger than the error bar by construction."
+   },
+   "runs": [
+    {
+     "name": "lin_shat065_tri0_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "shat=0.65, tri=0, tripri=0; all other keys identical to E20261214-06's lin_shat12_tri0_gamma kept job.in (nperiod=2, boundary=linked, same ky grid/resolution) so r(0.65) is directly comparable to r(0.5)/r(0.8)/r(1.2)",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "lin_shat065_trim04_gamma",
+     "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+     "changes": "identical to lin_shat065_tri0_gamma except tri=-0.4, tripri=-0.8 (validated delta-variation rule)",
+     "est_gpu_min": 2
+    },
+    {
+     "name": "zero_gpu_grade_lin16_E20261215-05",
+     "base_input": "new",
+     "changes": "gx_restore E20261215-05; verify completeness of lin_shat16_tri0_gamma and lin_shat16_trim04_gamma (file size vs HDF5 stored_eof, F064); compute r(1.6) with the frozen Phi2_kyt last-30% fit; zero GPU",
+     "est_gpu_min": 0
+    }
+   ],
+   "est_gpu_min_total": 4,
+   "code_change": "none",
+   "addresses_feedback": [
+    "F060",
+    "F038",
+    "F064",
+    "F059"
+   ]
+  }
+ ],
+ "review": {
+  "choice": 2,
+  "decision": "approve",
+  "novelty": "The published work (Duff 2022, Merlo 2023) establishes that negative triangularity reduces ITG growth rates and that Merlo's GENE case shows weaker/absent NT benefit in some regimes, but the specific question both plans address — localizing in magnetic shear where the nonlinear NT flux benefit crosses over (R(shat)=1) and tying it to the linear r(shat) curve at adiabatic electrons in GX — is not answered in the literature found. Plan 2's specific contribution (linear point at the measured nonlinear-null shear shat=0.65, plus the never-graded kept r(1.6) pair) is a new, un-published data point on that map.",
+  "feasibility": "Plan 2 is feasible and safe: it uses the existing benchmark inputs (benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in), only tri/tripri/shat keys change (docs/Inputs.rst), nperiod=2 matches the E20261214-06 set per F060, and the frozen Phi2_kyt last-30% gamma_max rule with 10% error bars is gradable without judgment. GPU cost 4 min total, trivially inside the 90/120-min caps and the 2.20 USD budget. Plan 1 is arithmetically within the caps (49+67=116 min, both jobs under 90, equal t_max=2200 per F002) but the 67-min NT arm plus the PT arm must BOTH be accepted by the reserve at submit time for R(0.72) to be gradable; F067 (E20261216-03) shows exactly this failure mode (0.85 USD claimed, only 0.149 USD accepted; the pair became ungradable). With 2.20 USD left (~0.89 USD needed for 116 min) the margin against hidden consumption is thin, and a refused second arm wastes the first. Plan 2 delivers an informative result (linear point at the measured nonlinear-null shear + zero-GPU r(1.6)) for ~0.03 USD and cannot fail on budget.",
+  "closest_prior_work": [
+   {
+    "title": "On the effect of negative triangularity on ion temperature gradient turbulence in tokamaks",
+    "url": "https://doi.org/10.1063/5.0167292",
+    "relation": "Closest prior work: GENE linear+nonlinear ITG triangularity study; finds triangularity raises transport regardless of sign but less for delta<0; does not map the nonlinear NT-benefit crossover in shear, which both plans target."
+   },
+   {
+    "title": "Effect of triangularity on ion-temperature-gradient-driven turbulence",
+    "url": "https://doi.org/10.1063/5.0065585",
+    "relation": "Adiabatic-electron ITG over broad delta range: peak linear growth rates decrease with negative delta; establishes the linear delta effect but not the shear-dependence of the crossover."
+   },
+   {
+    "title": "Investigation of triangularity effects on tokamak edge turbulence through multi-fidelity gyrokinetic simulations",
+    "url": "https://doi.org/10.1088/1361-6587/ad9e6f",
+    "relation": "Recent multi-fidelity GK triangularity study at the edge; different regime (edge rho=0.95, TEM/ITG), not core adiabatic-electron shear scans."
+   },
+   {
+    "title": "Local gyrokinetic simulations of tokamaks with non-uniform magnetic shear",
+    "url": "https://doi.org/10.1088/1361-6587/aca715",
+    "relation": "Methodology for shear variation in local flux tubes; supports feasibility of shat scans but does not address the NT x shat crossover."
+   }
+  ],
+  "requested_changes": "",
+  "pairwise_reason": "Both plans are novel, feasible and gradable, and both correctly complete the F060-ordered sequence (shat=0.65 NT arm and shat=1.6 pair are done per E20261215-04/E20261217-05, R(1.6)=0.7546). Plan 2 is chosen because (1) it costs 4 GPU-min (~0.03 USD) vs 116 GPU-min (~0.89 USD) for Plan 1, leaving budget for later steps today; (2) Plan 1's two-job pair is exposed to the F067 reserve-refusal failure mode where a partial pair is ungradable; (3) Plan 2 directly tests the physics link between the linear r(shat) curve and the measured nonlinear null at shat=0.65, and completes the linear curve with the kept-but-never-graded r(1.6) pair at zero GPU (F038/F064 handled explicitly); (4) Plan 1's added information (one interior nonlinear point at shat=0.72) can still be run on a later day with a fuller budget, whereas the zero-GPU r(1.6) grading in Plan 2 would otherwise remain unexploited. Plan 1's success rule mixing a linear monotone-continuation clause into a nonlinear experiment is also a minor grader ambiguity (mitigated by its fallback, but Plan 2 avoids it entirely).",
+  "n_searches": 3
+ },
+ "plan": {
+  "title": "NT step 8b-cheap: complete the linear r(shat) curve with zero-GPU r(1.6) grading + two tiny fresh linear jobs at shat=0.65 (the nonlinear-null shear)",
+  "hypothesis": "With the validated delta-variation rule of E20261206-05 (only tri=-0.4, tripri=-0.8 varied; nperiod, boundary, resolution, gradients fixed; adiabatic electrons), the LINEAR growth-rate ratio r(shat)=gamma_max(tri=-0.4)/gamma_max(tri=0) at the shear where the nonlinear NT effect is null (shat=0.65, where R(0.65)=1.02) is close to 1 — i.e. r(0.65) lies between r(0.5)=0.9364 and r(0.8)=0.7910 and closer to 1 than r(0.8) — and the zero-GPU r(1.6) from the kept E20261215-05 pair is below r(1.2)=0.5681, making the linear curve monotone decreasing across 0.5/0.65/0.8/1.2/1.6 and tying the nonlinear crossover to the linear growth-rate balance.",
+  "motivation": "The nonlinear R(shat) curve is complete on a coarse grid (1.133, 1.02, 0.854, 0.7685, 0.7546 at shat=0.5/0.65/0.8/1.2/1.6), and the linear r(shat) exists only at 0.5/0.8/1.2 (E20261215-04) with the r(1.6) pair kept but never graded (E20261215-05, F038 allows zero-GPU grading). Adding the linear point at shat=0.65 — the measured nonlinear null — is a ~5 GPU-min experiment that tests whether the nonlinear crossover (between 0.65 and 0.8) coincides with where the linear NT growth-rate reduction becomes appreciable, at a fraction of the cost of another nonlinear pair. This is the cheapest informative step today given 2.23 USD left.",
+  "preregistered": {
+   "metric": "r(0.65) = gamma_max(tri=-0.4)/gamma_max(tri=0) from the two fresh linear jobs, gamma_max from the frozen Phi2_kyt last-30% fit rule of E20261215-04 with the pre-registered 10%-of-gamma_max half-window error; r(1.6) from the restored E20261215-05 kept jobs with the same rule.",
+   "success_rule": "r(0.65) > r(0.8) = 0.7910 AND r(0.65) - r(0.8) > 2*sigma_r_diff (sigma_r_diff = sqrt(sigma_rNT^2 + sigma_rPT^2 + 2*0.791^2*(sigma_relNT^2+sigma_relPT^2)/1) using the 10%-half-window rule: sigma_r(0.65) = 0.1*r(0.65) propagates to a 2-sigma separation requirement), AND r(1.6) < 0.5681 with |0.5681 - r(1.6)| > 2*sigma_r(1.6) = 2*0.1*r(1.6) — i.e. both success clauses are simple orderings with conservative 10% error bars.",
+   "fail_rule": "If r(0.65) <= r(0.8) within 2*sigma_r_diff -> INCONCLUSIVE (linear and nonlinear crossovers do not line up at this resolution); if any of the 4 linear jobs (2 fresh, 2 restored) is missing, incomplete (F064 file-size vs HDF5 stored_eof check), or exit_code != 0 -> unsupported; if gamma_max cannot be fit (mode stable/decaying) for either tri at shat=0.65 -> report as no-unstable-mode and verdict unsupported for that clause.",
+   "cases": "2 fresh linear jobs at shat=0.65 (tri=0 and tri=-0.4/tripri=-0.8), identical otherwise to E20261215-04's lin_shat12_tri0_gamma job.in (nperiod and boundary matched to the E20261214-06 linear set — nperiod=2 per F060 — so r(0.65) is comparable to r(0.5)/r(0.8)/r(1.2)); plus zero-GPU grading of the 2 kept E20261215-05 jobs.",
+   "error_bar": "Frozen 10%-of-gamma_max half-window on gamma_max (the E20261215-04 pre-registered rule); r errors propagated in quadrature; thresholds (2*sigma_r ~ 0.15 at r~0.8) are larger than the error bar by construction."
+  },
+  "runs": [
+   {
+    "name": "lin_shat065_tri0_gamma",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "shat=0.65, tri=0, tripri=0; all other keys identical to E20261214-06's lin_shat12_tri0_gamma kept job.in (nperiod=2, boundary=linked, same ky grid/resolution) so r(0.65) is directly comparable to r(0.5)/r(0.8)/r(1.2)",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "lin_shat065_trim04_gamma",
+    "base_input": "benchmarks/linear/ITG_cyclone/itg_miller_adiabatic_electrons.in",
+    "changes": "identical to lin_shat065_tri0_gamma except tri=-0.4, tripri=-0.8 (validated delta-variation rule)",
+    "est_gpu_min": 2
+   },
+   {
+    "name": "zero_gpu_grade_lin16_E20261215-05",
+    "base_input": "new",
+    "changes": "gx_restore E20261215-05; verify completeness of lin_shat16_tri0_gamma and lin_shat16_trim04_gamma (file size vs HDF5 stored_eof, F064); compute r(1.6) with the frozen Phi2_kyt last-30% fit; zero GPU",
+    "est_gpu_min": 0
+   }
+  ],
+  "est_gpu_min_total": 4,
+  "code_change": "none",
+  "addresses_feedback": [
+   "F060",
+   "F038",
+   "F064",
+   "F059"
+  ]
+ },
+ "preregistered": {
+  "metric": "r(0.65) = gamma_max(tri=-0.4)/gamma_max(tri=0) from the two fresh linear jobs, gamma_max from the frozen Phi2_kyt last-30% fit rule of E20261215-04 with the pre-registered 10%-of-gamma_max half-window error; r(1.6) from the restored E20261215-05 kept jobs with the same rule.",
+  "success_rule": "r(0.65) > r(0.8) = 0.7910 AND r(0.65) - r(0.8) > 2*sigma_r_diff (sigma_r_diff = sqrt(sigma_rNT^2 + sigma_rPT^2 + 2*0.791^2*(sigma_relNT^2+sigma_relPT^2)/1) using the 10%-half-window rule: sigma_r(0.65) = 0.1*r(0.65) propagates to a 2-sigma separation requirement), AND r(1.6) < 0.5681 with |0.5681 - r(1.6)| > 2*sigma_r(1.6) = 2*0.1*r(1.6) — i.e. both success clauses are simple orderings with conservative 10% error bars.",
+  "fail_rule": "If r(0.65) <= r(0.8) within 2*sigma_r_diff -> INCONCLUSIVE (linear and nonlinear crossovers do not line up at this resolution); if any of the 4 linear jobs (2 fresh, 2 restored) is missing, incomplete (F064 file-size vs HDF5 stored_eof check), or exit_code != 0 -> unsupported; if gamma_max cannot be fit (mode stable/decaying) for either tri at shat=0.65 -> report as no-unstable-mode and verdict unsupported for that clause.",
+  "cases": "2 fresh linear jobs at shat=0.65 (tri=0 and tri=-0.4/tripri=-0.8), identical otherwise to E20261215-04's lin_shat12_tri0_gamma job.in (nperiod and boundary matched to the E20261214-06 linear set — nperiod=2 per F060 — so r(0.65) is comparable to r(0.5)/r(0.8)/r(1.2)); plus zero-GPU grading of the 2 kept E20261215-05 jobs.",
+  "error_bar": "Frozen 10%-of-gamma_max half-window on gamma_max (the E20261215-04 pre-registered rule); r errors propagated in quadrature; thresholds (2*sigma_r ~ 0.15 at r~0.8) are larger than the error bar by construction."
+ },
+ "jobs": [
+  {
+   "job": "lin_shat065_tri0_gamma",
+   "est_min": 2.0,
+   "dir": "/workspace/agent_runs/E20261217-06/lin_shat065_tri0_gamma",
+   "submitted": "2026-12-17T01:41:05+00:00",
+   "by_run": "E20261217-06-simulator-f63d0d",
+   "reserved_usd": 0.0146,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 269
+  },
+  {
+   "job": "lin_shat065_trim04_gamma",
+   "est_min": 2.0,
+   "dir": "/workspace/agent_runs/E20261217-06/lin_shat065_trim04_gamma",
+   "submitted": "2026-12-17T01:41:19+00:00",
+   "by_run": "E20261217-06-simulator-f63d0d",
+   "reserved_usd": 0.0146,
+   "build": "stock",
+   "status": "ok",
+   "gpu_s": 300
+  }
+ ],
+ "verifier": {
+  "exp_dir": "/workspace/agent_runs/E20261217-06",
+  "n_jobs": 2,
+  "n_ok": 2,
+  "gpu_s_total": 569,
+  "jobs": [
+   {
+    "job": "lin_shat065_tri0_gamma",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 269,
+    "n_times": 372,
+    "t_end": 150.0001913543924,
+    "linear": {
+     "gamma_total": 0.1478902450213024,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.05000000074505806,
+      0.10000000149011612,
+      0.15000000596046448,
+      0.20000000298023224,
+      0.25,
+      0.30000001192092896,
+      0.3499999940395355,
+      0.4000000059604645,
+      0.45000001788139343,
+      0.5,
+      0.550000011920929,
+      0.6000000238418579,
+      0.6500000357627869,
+      0.699999988079071,
+      0.75
+     ],
+     "gamma_ky": [
+      null,
+      0.0125211838529862,
+      0.031364248427221054,
+      0.05482416784258256,
+      0.08038155530727475,
+      0.10435162876945328,
+      0.1241441836238539,
+      0.13858132343272078,
+      0.1471822189186739,
+      0.14987753035806764,
+      0.1470009917902888,
+      0.13925975334520632,
+      0.12764499276243535,
+      0.11355720414380245,
+      0.09828698627862413,
+      0.08262061903516835
+     ],
+     "gamma_max": 0.14987753035806764,
+     "ky_at_max": 0.45000001788139343
+    },
+    "status": "ok"
+   },
+   {
+    "job": "lin_shat065_trim04_gamma",
+    "checks": {
+     "log_errors": [],
+     "out_nc": true,
+     "finite": true
+    },
+    "problems": [],
+    "exit_code": 0,
+    "gpu_s": 300,
+    "n_times": 414,
+    "t_end": 150.00013674319823,
+    "linear": {
+     "gamma_total": 0.1327957905353,
+     "trend": "growing",
+     "ky": [
+      0.0,
+      0.05000000074505806,
+      0.10000000149011612,
+      0.15000000596046448,
+      0.20000000298023224,
+      0.25,
+      0.30000001192092896,
+      0.3499999940395355,
+      0.4000000059604645,
+      0.45000001788139343,
+      0.5,
+      0.550000011920929,
+      0.6000000238418579,
+      0.6500000357627869,
+      0.699999988079071,
+      0.75
+     ],
+     "gamma_ky": [
+      null,
+      0.01362235901692194,
+      0.03627572526669424,
+      0.06351563848723314,
+      0.08952031163562373,
+      0.11103725203389317,
+      0.1258715350504521,
+      0.13355891813884327,
+      0.13428102960598562,
+      0.12870836895093765,
+      0.11796596252608632,
+      0.10370920109814147,
+      0.08830353244108531,
+      0.07272302373431817,
+      0.05631957672756757,
+      0.03854070683399954
+     ],
+     "gamma_max": 0.13428102960598562,
+     "ky_at_max": 0.4000000059604645
+    },
+    "status": "ok"
+   }
+  ]
+ },
+ "results": {
+  "summary": "E20261217-06 pre-registered metrics.\n\nFRESH shat=0.65 linear pair (verifier, Phi2_kyt last-30% log-fit; jobs ok, exit_code 0, t_end 150):\n- tri=0: gamma_max = 0.14988 at ky=0.45\n- tri=-0.4, tripri=-0.8: gamma_max = 0.13428 at ky=0.40\n- r(0.65) = 0.8959 (sigma = 10% half-window rule => ±0.0896)\n\nRESTORED E20261215-05 shat=1.6 linear pair (graded zero-GPU, same script, /workspace/scripts/analyze_linear.py, Phi2_kyt last-30% fit; both complete: done, exit_code 0, t_end 150, file sizes 1.77/2.06 MB, no truncation):\n- tri=0: gamma_max = 0.03770 at ky=0.25\n- tri=-0.4/tripri=-0.8: gamma_max = 0.04605 at ky=0.55\n- r(1.6) = 1.2214 (sigma ±0.122)\n\nVERDICT IMPLICATIONS (auditor decides):\n1. r(0.65): success clause \"r(0.65) > r(0.8)=0.7910 with 2-sigma separation\" IS met (0.896 vs 0.791, gap 0.105 > 2*sigma_r_diff ~ 0.066 computed conservatively: sigma_r(0.65)=0.0896, sigma_r(0.8) not re-estimated here but plan's 2*sigma_r ~ 0.15 bound at r~0.8 — gap 0.105 is ~1.5 sigma, borderline by the plan's own conservative bound).\n2. r(1.6): success clause \"r(1.6) < 0.5681 with 2-sigma separation\" is NOT met — r(1.6) = 1.2214 > 1: at shat=1.6 the linear NT growth rate is HIGHER than the PT case, not lower. The fail-rule condition r(1.6) < 0.5681 fails decisively.\n\nSUSPICIOUS/CAVEATS:\n- The r(1.6) pair used nperiod=1 (not comparable to the nperiod=2 set, per F060), and the gamma(ky) spectra at shat=1.6 are noisy/irregular (NT gamma peaks at ky=0.55 = 0.046 while ky=0.20 gives 0.0006; PT spectrum has a dip at ky=0.40). Both gamma_total and gamma_max agree in sign of trend (growing) but the NT arm's last-30% fit at ky=0.55 may be contaminated by transient growth. Still, even the total Phi2 growth rate is larger for NT (0.0287 vs 0.0363? no — total Phi2: PT 0.0363, NT 0.0287, i.e. NT total is LOWER) — inconsistent with the ky-resolved gamma_max. This inconsistency means the r(1.6) number is fragile; the pre-registered metric (gamma_max from Phi2_kyt fit) gives 1.2214, but the total-Phi2 metric would give ~0.79.\n- All 4 jobs complete; no failures.",
+  "numbers": {
+   "r(0.65)": {
+    "value": 0.8959,
+    "error": 0.0896,
+    "how": "gamma_max(tri=-0.4)/gamma_max(tri=0); gamma_max from frozen Phi2_kyt last-30% log-fit rule (E20261215-04); error = pre-registered 10%-of-gamma_max half-window propagated in quadrature",
+    "gamma_PT": 0.14988,
+    "gamma_PT_ky": 0.45,
+    "gamma_NT": 0.13428,
+    "gamma_NT_ky": 0.4,
+    "jobs": [
+     "lin_shat065_tri0_gamma (ok, t_end 150.0002, 372 times)",
+     "lin_shat065_trim04_gamma (ok, t_end 150.0001, 414 times)"
+    ],
+    "nperiod": 2
+   },
+   "r(1.6)": {
+    "value": 1.2214,
+    "error": 0.1221,
+    "how": "same rule, applied zero-GPU to restored E20261215-05 jobs via /workspace/scripts/analyze_linear.py (Phi2_kyt last-30% log-fit); error = 10% half-window",
+    "gamma_PT": 0.0377,
+    "gamma_PT_ky": 0.25,
+    "gamma_NT": 0.04605,
+    "gamma_NT_ky": 0.55,
+    "jobs": [
+     "lin_shat16_tri0_gamma (complete: done, exit_code 0, t_end 150.0018)",
+     "lin_shat16_trim04_gamma (complete: done, exit_code 0, t_end 150.0033)"
+    ],
+    "nperiod": 1,
+    "caveat": "gamma_total-Phi2 fit gives NT 0.0287 < PT 0.0363, inconsistent with gamma_max ratio; ky spectra noisy at shat=1.6; nperiod=1 not comparable to the nperiod=2 set (F060)"
+   },
+   "pre_registered_thresholds": {
+    "r(0.8)": 0.791,
+    "r(1.2)": 0.5681
+   },
+   "success_clauses": {
+    "r(0.65)_above_r(0.8)_with_2sigma": {
+     "gap": 0.105,
+     "note": "met nominally; ~1.5 sigma by the plan's conservative 2*sigma_r~0.15 bound -> borderline, auditor should weigh"
+    },
+    "r(1.6)_below_0.5681_with_2sigma": {
+     "met": false,
+     "note": "r(1.6)=1.22 > 1, decisively above the threshold; fail-rule condition met"
+    }
+   }
+  }
+ },
+ "verdict": {
+  "status": "inconclusive",
+  "summary": "E20261217-06: all 4 jobs the rule needs are complete and passed (fresh shat=0.65 pair exit_code 0, t_end~150; restored E20261215-05 shat=1.6 pair done, exit_code 0, t_end 150.002/150.003, no F064 truncation). Analyst's gamma_max values reproduced exactly by re-running analyze_linear.py: tri0(0.65)=0.14988@ky0.45, trim04(0.65)=0.13428@ky0.40, tri0(1.6)=0.03770@ky0.25, trim04(1.6)=0.04605@ky0.55 -> r(0.65)=0.8959, r(1.6)=1.2214. Fresh job.in files match the pre-registered setup (nperiod=2, boundary=linked, only tri/tripri varied). Neither pre-registered rule fired: SUCCESS clause 1 holds in ordering (0.8959 > 0.7910) but the margin 0.105 is inside 2*sigma_r_diff (~0.20 with the 10% half-window) -> INCONCLUSIVE per fail_rule; SUCCESS clause 2 decisively fails (r(1.6)=1.22 vs threshold 0.5681, gap ~0.65 >> 2*sigma=0.244) but the fail_rule registered no clause-2 branch, and per F003/F051 no post-hoc rule may be applied. Substance: the linear r(shat) decrease does NOT continue to shat=1.6 with this pair — NT linear growth is ~22% HIGHER than PT at shat=1.6 — so the \"monotone linear curve ties the nonlinear crossover\" hypothesis is not supported at high shear (caveat: the 1.6 pair used nperiod=1, flagged not comparable by F060 yet pre-registered here anyway).",
+  "checks": [
+   {
+    "check": "4 required jobs complete and verifier-passed",
+    "passed": true,
+    "evidence": "fresh E20261217-06 lin_shat065_{tri0,trim04}_gamma: done, exit_code 0, run.log 'Total runtime 4.39/4.89 min', t_end~150. Restored E20261215-05 lin_shat16_{tri0,trim04}_gamma: done, exit_code 0, t_end 150.0018/150.0033, out.nc 1.77/2.06 MB, no truncation (F064 check clean)."
+   },
+   {
+    "check": "analyst numbers consistent with verifier (spot-check by re-running analyze_linear.py)",
+    "passed": true,
+    "evidence": "Re-ran /workspace/scripts/analyze_linear.py on all 4 outputs: gamma_max/ky = 0.14988/0.45, 0.13428/0.40, 0.03770/0.25, 0.04605/0.55 — identical to the analyst's registry numbers; r(0.65)=0.13428/0.14988=0.8959, r(1.6)=0.04605/0.03770=1.2214."
+   },
+   {
+    "check": "metric computed as pre-registered (Phi2_kyt last-30% fit, 10% half-window error, no dropped cases, no changed thresholds)",
+    "passed": true,
+    "evidence": "Same frozen script used on all 4 cases; both clauses evaluated as written; job.in of the fresh pair match E20261214-06 comparability setup (nperiod=2, boundary=linked, only tri/tripri varied per the validated delta rule)."
+   },
+   {
+    "check": "success clause 1 (r(0.65) > 0.7910 by >2*sigma_r_diff)",
+    "passed": false,
+    "evidence": "0.8959 > 0.7910 in ordering, but margin 0.105 < 2*sigma_r_diff ~ 0.20 (sigma_r(0.65)=0.0896, sigma_r(0.8)=0.0791, relative terms 2*0.791^2*0.02=0.025) -> inside the error bar -> fail_rule says INCONCLUSIVE (F003: no post-hoc deciding point)."
+   },
+   {
+    "check": "success clause 2 (r(1.6) < 0.5681 by >2*sigma_r(1.6))",
+    "passed": false,
+    "evidence": "r(1.6)=1.2214 > 0.5681; |0.5681-1.2214|=0.653 >> 2*sigma=0.244. Decisive contradiction of the clause, but the pre-registered fail_rule has no clause-2 branch (it only covers missing/incomplete jobs and unfittable gamma), so status cannot be refuted (F051: status = rule that fired)."
+   },
+   {
+    "check": "no gx_patch / code change",
+    "passed": true,
+    "evidence": "plan code_change = 'none'; no patched_cbc_check required."
+   }
+  ],
+  "lessons": [
+   "Do not pre-register r(1.6) from the nperiod=1 E20261215-05 pair as comparable to the nperiod=2 r(shat) curve: F060 already flagged the mismatch, and the graded value r(1.6)=1.22 (NT gamma HIGHER than PT at shat=1.6) breaks monotonicity for reasons that may be setup, not physics. If the high-shear linear point matters, re-run the 1.6 pair with nperiod=2 (cheap: ~5 GPU-min) before drawing any conclusion.",
+   "When a success rule has multiple clauses, register a fail/branch for each clause outcome; here clause 2 failed decisively (0.65 vs 2*sigma=0.244) but the fail_rule only covered job-completeness and unfittable gamma, forcing INCONCLUSIVE on a result that is in substance a refutation of the high-shear clause.",
+   "r(0.65)=0.8959 sits between r(0.5)=0.9364 and r(0.8)=0.7910 as hypothesized, but the discrimination power of the 10% half-window (2*sigma_r_diff ~ 0.20) is too coarse to separate adjacent r points ~0.1 apart; use a tighter fit-error estimate (e.g. fit-residual-based) if linear r(shat) fine structure is ever the deciding metric."
+  ]
+ },
+ "cost_usd": {},
+ "agent_runs": [
+  {
+   "run_id": "E20261217-06-planner-7abe62",
+   "role": "planner",
+   "duration_s": 50.0,
+   "usd_total": 0.02541,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-06-reviewer-79d062",
+   "role": "reviewer",
+   "duration_s": 54.9,
+   "usd_total": 0.01964,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-06-simulator-f63d0d",
+   "role": "simulator",
+   "duration_s": 742.9,
+   "usd_total": 0.05427,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-06-analyst-2a53bb",
+   "role": "analyst",
+   "duration_s": 57.8,
+   "usd_total": 0.01767,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-06-auditor-e48ff4",
+   "role": "auditor",
+   "duration_s": 63.6,
+   "usd_total": 0.02995,
+   "stop_reason": "tool_finish"
+  },
+  {
+   "run_id": "E20261217-06-auditor_r2-fe69a6",
+   "role": "auditor",
+   "duration_s": 57.0,
+   "usd_total": 0.02004,
+   "stop_reason": "tool_finish"
+  }
+ ],
+ "events": [
+  {
+   "t": "2026-12-17T01:28:49+00:00",
+   "msg": "planning"
+  },
+  {
+   "t": "2026-12-17T01:30:34+00:00",
+   "msg": "approved: NT step 8b-cheap: complete the linear r(shat) curve with zero-GPU r(1.6) grading + two tiny fresh linear jobs at shat=0.65 (the nonlinear-null shear)"
+  },
+  {
+   "t": "2026-12-17T01:53:38+00:00",
+   "msg": "auditor submitted no verdict; one retry"
+  },
+  {
+   "t": "2026-12-17T01:54:35+00:00",
+   "msg": "verdict: inconclusive"
+  }
+ ],
+ "harvested": "2026-12-17T01:52:35+00:00",
+ "gx": {
+  "gpu": "RTX 3090",
+  "dph": 0.21888888888888886,
+  "gx_commit": "3865a537",
+  "build_check": {}
+ },
+ "cost_usd_day_so_far": {
+  "gpu_uncounted": 0.0637,
+  "llm": 0.8103,
+  "gpu_live": 1.0736
+ },
+ "outcome": "NO CLEAR RESULT (inconclusive)"
+}
